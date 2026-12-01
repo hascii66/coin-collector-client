@@ -1,0 +1,284 @@
+import React from 'react';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import Feather from '@expo/vector-icons/Feather';
+import type { Translations } from '../utils/i18n';
+import type { ThemePalette } from '../utils/theme';
+
+const APP_ICON = require('../../assets/icon.png');
+
+export type AppTab = 'transactions' | 'categories' | 'reports' | 'settings';
+
+interface NavigationShellProps {
+  active: AppTab;
+  onSelect: (tab: AppTab) => void;
+  onQuickAdd: () => void;
+  isDesktop: boolean;
+  theme: ThemePalette;
+  t: Translations;
+  userEmail: string;
+  currency: string;
+  firstDayOfMonth: number;
+}
+
+export function NavigationShell({
+  active,
+  onSelect,
+  onQuickAdd,
+  isDesktop,
+  theme,
+  t,
+  userEmail,
+  currency,
+  firstDayOfMonth,
+}: NavigationShellProps) {
+  const navItems: { key: AppTab; label: string; icon: React.ComponentProps<typeof Feather>['name'] }[] = [
+    { key: 'transactions', label: t.navLedger, icon: 'list' },
+    { key: 'reports', label: t.navReports, icon: 'bar-chart-2' },
+    { key: 'categories', label: t.navCategories, icon: 'tag' },
+    { key: 'settings', label: t.navSettings, icon: 'sliders' },
+  ];
+
+  if (isDesktop) {
+    return (
+      <View style={[styles.sidebar, { backgroundColor: theme.card, borderColor: theme.border }]}>
+        <View>
+          <View style={styles.brandBlock}>
+            <Image source={APP_ICON} style={styles.brandIcon} />
+            <View>
+              <Text style={[styles.brandTitle, { color: theme.text }]}>{t.appName}</Text>
+              <Text style={[styles.brandSub, { color: theme.textMuted }]}>{t.tagline}</Text>
+            </View>
+          </View>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t.addTransaction}
+            onPress={onQuickAdd}
+            style={({ pressed }) => [
+              styles.desktopAddBtn,
+              { backgroundColor: theme.action, opacity: pressed ? 0.9 : 1 },
+            ]}
+          >
+            <Feather name="plus" size={18} color={theme.actionText} />
+            <Text style={[styles.desktopAddText, { color: theme.actionText }]}>
+              {t.addTransaction}
+            </Text>
+          </Pressable>
+
+          <View style={styles.navList}>
+            {navItems.map((item) => {
+              const isActive = active === item.key;
+              return (
+                <Pressable
+                  key={item.key}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: isActive }}
+                  onPress={() => onSelect(item.key)}
+                  style={({ pressed }) => [
+                    styles.desktopNavItem,
+                    isActive && { backgroundColor: theme.actionSoft },
+                    pressed && !isActive && { backgroundColor: theme.surface },
+                  ]}
+                >
+                  <Feather
+                    name={item.icon}
+                    size={18}
+                    color={isActive ? theme.action : theme.textSecondary}
+                  />
+                  <Text
+                    style={[
+                      styles.desktopNavText,
+                      { color: isActive ? theme.action : theme.textSecondary },
+                      isActive && styles.desktopNavTextActive,
+                    ]}
+                  >
+                    {item.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        <View style={[styles.sidebarFooter, { borderColor: theme.border }]}>
+          <Text style={[styles.footerMeta, { color: theme.textMuted }]}>
+            {currency} · {t.dayPrefix} {firstDayOfMonth}
+          </Text>
+          <Text numberOfLines={1} style={[styles.footerEmail, { color: theme.textSecondary }]}>
+            {userEmail}
+          </Text>
+        </View>
+      </View>
+    );
+  }
+
+  const leftTabs = navItems.slice(0, 2);
+  const rightTabs = navItems.slice(2, 4);
+
+  return (
+    <View style={[styles.bottomBar, { backgroundColor: theme.card, borderColor: theme.border }]}>
+      {leftTabs.map((item) => {
+        const isActive = active === item.key;
+        return (
+          <Pressable
+            key={item.key}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: isActive }}
+            onPress={() => onSelect(item.key)}
+            style={styles.mobileTab}
+          >
+            <Feather
+              name={item.icon}
+              size={20}
+              color={isActive ? theme.action : theme.textMuted}
+            />
+            <Text
+              numberOfLines={1}
+              style={[
+                styles.mobileTabText,
+                { color: isActive ? theme.action : theme.textMuted },
+              ]}
+            >
+              {item.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+
+      <View style={styles.fabSlot}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t.addTransaction}
+          onPress={onQuickAdd}
+          style={({ pressed }) => [
+            styles.fab,
+            {
+              backgroundColor: theme.action,
+              shadowColor: '#000000',
+              transform: [{ scale: pressed ? 0.95 : 1 }],
+            },
+          ]}
+        >
+          <Feather name="plus" size={24} color={theme.actionText} />
+        </Pressable>
+      </View>
+
+      {rightTabs.map((item) => {
+        const isActive = active === item.key;
+        return (
+          <Pressable
+            key={item.key}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: isActive }}
+            onPress={() => onSelect(item.key)}
+            style={styles.mobileTab}
+          >
+            <Feather
+              name={item.icon}
+              size={20}
+              color={isActive ? theme.action : theme.textMuted}
+            />
+            <Text
+              numberOfLines={1}
+              style={[
+                styles.mobileTabText,
+                { color: isActive ? theme.action : theme.textMuted },
+              ]}
+            >
+              {item.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  sidebar: {
+    width: 248,
+    borderRightWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 22,
+    justifyContent: 'space-between',
+  },
+  brandBlock: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 6,
+    marginBottom: 20,
+  },
+  brandIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+  },
+  brandTitle: { fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
+  brandSub: { fontSize: 11, marginTop: 1 },
+  desktopAddBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 13,
+    borderRadius: 12,
+    marginBottom: 18,
+  },
+  desktopAddText: { fontSize: 14, fontWeight: '700' },
+  navList: { gap: 4 },
+  desktopNavItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 12,
+    minHeight: 46,
+  },
+  desktopNavText: { fontSize: 14, fontWeight: '600' },
+  desktopNavTextActive: { fontWeight: '700' },
+  sidebarFooter: {
+    borderTopWidth: 1,
+    paddingTop: 14,
+    paddingHorizontal: 6,
+    gap: 3,
+  },
+  footerMeta: { fontSize: 12, fontWeight: '600' },
+  footerEmail: { fontSize: 12 },
+
+  bottomBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderTopWidth: 1,
+    paddingHorizontal: 6,
+    paddingTop: 6,
+    paddingBottom: 10,
+    minHeight: 68,
+  },
+  mobileTab: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 48,
+    gap: 3,
+  },
+  mobileTabText: { fontSize: 11, fontWeight: '600' },
+  fabSlot: {
+    width: 66,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  fab: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: -22,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.22,
+    shadowRadius: 10,
+    elevation: 6,
+  },
+});

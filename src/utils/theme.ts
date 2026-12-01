@@ -1,0 +1,82 @@
+import type { ThemePreference } from '../types/settings';
+
+export interface ThemePalette {
+  mode: 'light' | 'dark';
+  ground: string;
+  card: string;
+  surface: string;
+  surfaceMuted: string;
+  border: string;
+  borderStrong: string;
+  text: string;
+  textSecondary: string;
+  textMuted: string;
+  action: string;
+  actionText: string;
+  actionSoft: string;
+  income: string;
+  incomeSoft: string;
+  expense: string;
+  expenseSoft: string;
+  warningBg: string;
+  warningText: string;
+  backdrop: string;
+  skeleton: string;
+}
+
+export const LIGHT_THEME: ThemePalette = {
+  mode: 'light',
+  ground: '#F5F5F7',
+  card: '#FFFFFF',
+  surface: '#ECECEF',
+  surfaceMuted: '#E2E2E7',
+  border: '#E0E0E5',
+  borderStrong: '#C8C8D0',
+  text: '#111113',
+  textSecondary: '#52525B',
+  textMuted: '#71717A',
+  action: '#1B6B46',
+  actionText: '#FFFFFF',
+  actionSoft: '#E8F3ED',
+  income: '#157347',
+  incomeSoft: '#E8F5EE',
+  expense: '#C02E2E',
+  expenseSoft: '#FDECEC',
+  warningBg: '#FEF3C7',
+  warningText: '#78350F',
+  backdrop: 'rgba(0, 0, 0, 0.45)',
+  skeleton: '#E4E4E7',
+};
+
+export const DARK_THEME: ThemePalette = {
+  mode: 'dark',
+  ground: '#0E0E10',
+  card: '#18181B',
+  surface: '#232327',
+  surfaceMuted: '#2D2D33',
+  border: '#2C2C32',
+  borderStrong: '#3F3F46',
+  text: '#F4F4F5',
+  textSecondary: '#A1A1AA',
+  textMuted: '#7E7E87',
+  action: '#34B374',
+  actionText: '#0A1610',
+  actionSoft: '#1B2B23',
+  income: '#3FD088',
+  incomeSoft: '#192920',
+  expense: '#F87171',
+  expenseSoft: '#2D1B1B',
+  warningBg: '#332814',
+  warningText: '#FDE68A',
+  backdrop: 'rgba(0, 0, 0, 0.68)',
+  skeleton: '#27272A',
+};
+
+export function resolveTheme(
+  preference: ThemePreference,
+  systemScheme: 'light' | 'dark' | null | undefined
+): ThemePalette {
+  if (preference === 'dark') return DARK_THEME;
+  if (preference === 'light') return LIGHT_THEME;
+  return systemScheme === 'dark' ? DARK_THEME : LIGHT_THEME;
+}

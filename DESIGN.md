@@ -1,0 +1,37 @@
+# CoinCollector Design System
+
+Visual system: **Banknote Dollar Green** palette on the **Consumer Surface** adaptive layout (`seed:e10c9321b7465b36`, palette pinned by user), supporting **Light/Dark** modes and **English (`en`) / Thai (`th`)**.
+
+## Color Tokens (`src/utils/theme.ts`)
+
+| Token | Light (`#F5F5F7` ground) | Dark (`#0E0E10` ground) | Usage |
+|---|---|---|---|
+| `ground` | `#F5F5F7` | `#0E0E10` | Pure neutral app canvas and web document background |
+| `card` | `#FFFFFF` | `#18181B` | Elevated soft-cornered containers (`radius: 16–20px`) |
+| `surface` | `#ECECEF` | `#232327` | Neutral icon wells, segmented track, secondary pills |
+| `border` | `#E0E0E5` | `#2C2C32` | 1px card, input, and divider hairlines |
+| `text` | `#111113` | `#F4F4F5` | Primary headings, labels, balances |
+| `textSecondary` | `#52525B` | `#A1A1AA` | Descriptions, notes, inactive controls |
+| `textMuted` | `#71717A` | `#7E7E87` | Dates, counts, placeholders |
+| `action` | `#1B6B46` | `#34B374` | Dollar green reserved strictly for buttons, active states, and input focus |
+| `actionText` | `#FFFFFF` | `#0A1610` | High-contrast label text on `action` buttons |
+| `actionSoft` | `#E8F3ED` | `#1B2B23` | Active nav pill and selected chip fill |
+| `income` / `incomeSoft` | `#157347` / `#E8F5EE` | `#3FD088` / `#192920` | Money-in figures and inflow badges |
+| `expense` / `expenseSoft` | `#C02E2E` / `#FDECEC` | `#F87171` / `#2D1B1B` | Money-out figures, outflow badges, errors |
+
+## Typography & Numerals
+- Platform system sans-serif across iOS (SF Pro), Android (Roboto), and Web for native clarity and Thai script legibility.
+- All currency figures and step counters apply `fontVariant: ['tabular-nums']` so totals align vertically across rows and months.
+- Scale: Primary balance `28px/800`, view titles `21–23px/800`, card figures `20px/800`, body/rows `14–15px/600–700`, metadata `12px/600`.
+
+## Adaptive Layout Topology
+- **Desktop / Tablet (`width >= 768px`):** Persistent `248px` left sidebar rail (`NavigationShell`) with primary `+ Add Transaction` CTA, 4 destinations, and cycle/account footer beside a `maxWidth: 1040` scrollable workspace.
+- **Mobile (`width < 768px`):** Compact top brand/cycle bar + thumb-reachable bottom bar with 4 destinations flanking a raised center `+` quick-capture FAB (`52×52`, minimum `48px` hit targets on all tabs).
+
+## Iconography & States
+- Icons use `Feather` (`@expo/vector-icons/Feather`) exclusively — consistent stroke weight, single 56 KB font asset on web, zero raw emoji icons.
+- Loading uses `SkeletonRows` instead of bare mid-screen spinners; empty ledger/filter/category states explain the next action with a direct CTA.
+
+## Localization (`src/utils/i18n.ts`)
+- Full bilingual `en` and `th` dictionary persisted in `AsyncStorage` (`AppSettings.language`) and switchable both on `AuthView` and `SettingsView`.
+- Month headings, short dates, and currency strings format via `Intl` using `en-US` or `th-TH`.

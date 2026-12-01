@@ -1,0 +1,325 @@
+import type { AppLanguage } from '../types/settings';
+
+export interface Translations {
+  appName: string;
+  tagline: string;
+  navLedger: string;
+  navCategories: string;
+  navReports: string;
+  navSettings: string;
+  addTransaction: string;
+  quickAdd: string;
+  prev: string;
+  next: string;
+  all: string;
+  income: string;
+  expense: string;
+  netBalance: string;
+  moneyIn: string;
+  moneyOut: string;
+  transactions: string;
+  searchPlaceholder: string;
+  exportCSV: string;
+  exportJSON: string;
+  edit: string;
+  delete: string;
+  cancel: string;
+  save: string;
+  saving: string;
+  confirmDelete: string;
+  newTransaction: string;
+  editTransaction: string;
+  amountLabel: string;
+  amountPlaceholder: string;
+  categoryLabel: string;
+  categoryPlaceholder: string;
+  dateLabel: string;
+  today: string;
+  yesterday: string;
+  noteLabel: string;
+  notePlaceholder: string;
+  errAmountPositive: string;
+  errCategoryRequired: string;
+  errInvalidDate: string;
+  emptyTransactionsTitle: string;
+  emptyTransactionsBody: string;
+  emptyFilteredTitle: string;
+  emptyFilteredBody: string;
+  clearFilters: string;
+  entrySingle: string;
+  entryPlural: string;
+  customCategories: string;
+  categoriesSubtitle: string;
+  categoryNamePlaceholder: string;
+  iconLabel: string;
+  addCategory: string;
+  updateCategory: string;
+  emptyCategoriesTitle: string;
+  emptyCategoriesBody: string;
+  monthly: string;
+  yearly: string;
+  savingsRate: string;
+  spentRate: string;
+  byCategory: string;
+  monthlyComparison: string;
+  emptyReport: string;
+  settingsTitle: string;
+  settingsSubtitle: string;
+  appearanceSection: string;
+  themeSystem: string;
+  themeLight: string;
+  themeDark: string;
+  languageSection: string;
+  langEnglish: string;
+  langThai: string;
+  currencySection: string;
+  billingCycleSection: string;
+  billingCycleHint: string;
+  pickBillingDay: string;
+  dayPrefix: string;
+  accountSection: string;
+  signOut: string;
+  signIn: string;
+  createAccount: string;
+  emailLabel: string;
+  emailPlaceholder: string;
+  passwordLabel: string;
+  passwordPlaceholder: string;
+  pleaseWait: string;
+  needAccount: string;
+  haveAccount: string;
+  supabaseNotConfigured: string;
+  authErrEmailRequired: string;
+  authErrPasswordLength: string;
+  billingRangeTo: string;
+}
+
+const EN: Translations = {
+  appName: 'CoinCollector',
+  tagline: 'Personal income & expense ledger',
+  navLedger: 'Ledger',
+  navCategories: 'Categories',
+  navReports: 'Reports',
+  navSettings: 'Settings',
+  addTransaction: 'Add Transaction',
+  quickAdd: 'Add',
+  prev: 'Prev',
+  next: 'Next',
+  all: 'All',
+  income: 'Income',
+  expense: 'Expense',
+  netBalance: 'Net Balance',
+  moneyIn: 'Money In',
+  moneyOut: 'Money Out',
+  transactions: 'Transactions',
+  searchPlaceholder: 'Search category or note...',
+  exportCSV: 'CSV',
+  exportJSON: 'JSON',
+  edit: 'Edit',
+  delete: 'Delete',
+  cancel: 'Cancel',
+  save: 'Save',
+  saving: 'Saving...',
+  confirmDelete: 'Delete entry?',
+  newTransaction: 'New Transaction',
+  editTransaction: 'Edit Transaction',
+  amountLabel: 'Amount',
+  amountPlaceholder: '0.00',
+  categoryLabel: 'Category',
+  categoryPlaceholder: 'e.g. Groceries, Salary',
+  dateLabel: 'Date',
+  today: 'Today',
+  yesterday: 'Yesterday',
+  noteLabel: 'Note (optional)',
+  notePlaceholder: 'Add a short memo...',
+  errAmountPositive: 'Enter an amount greater than 0.',
+  errCategoryRequired: 'Choose or type a category.',
+  errInvalidDate: 'Use a valid YYYY-MM-DD calendar date.',
+  emptyTransactionsTitle: 'No transactions in this cycle',
+  emptyTransactionsBody: 'Log your first income or expense to start tracking this billing period.',
+  emptyFilteredTitle: 'No matching transactions',
+  emptyFilteredBody: 'Try clearing your search or switching the filter back to All.',
+  clearFilters: 'Clear filters',
+  entrySingle: 'entry',
+  entryPlural: 'entries',
+  customCategories: 'Categories',
+  categoriesSubtitle: 'Organize income and expenses with reusable labels.',
+  categoryNamePlaceholder: 'Category name (e.g. Coffee)',
+  iconLabel: 'Icon',
+  addCategory: 'Add Category',
+  updateCategory: 'Save Changes',
+  emptyCategoriesTitle: 'No custom categories yet',
+  emptyCategoriesBody: 'Create a few categories like Food, Transit, or Salary for one-tap logging.',
+  monthly: 'Monthly',
+  yearly: 'Yearly',
+  savingsRate: 'Saved',
+  spentRate: 'Spent',
+  byCategory: 'Spending & Income by Category',
+  monthlyComparison: 'Monthly Income vs Expense',
+  emptyReport: 'No transactions recorded for this period yet.',
+  settingsTitle: 'Settings',
+  settingsSubtitle: 'Customize appearance, language, currency, and billing cycle.',
+  appearanceSection: 'Appearance',
+  themeSystem: 'System',
+  themeLight: 'Light',
+  themeDark: 'Dark',
+  languageSection: 'Language',
+  langEnglish: 'English',
+  langThai: 'ไทย',
+  currencySection: 'Currency',
+  billingCycleSection: 'First Day of Month',
+  billingCycleHint: 'Shifts your monthly ledger and reports to match your payday (1–28).',
+  pickBillingDay: 'Choose Start Day',
+  dayPrefix: 'Day',
+  accountSection: 'Account',
+  signOut: 'Sign Out',
+  signIn: 'Sign In',
+  createAccount: 'Create Account',
+  emailLabel: 'Email',
+  emailPlaceholder: 'you@example.com',
+  passwordLabel: 'Password',
+  passwordPlaceholder: 'At least 6 characters',
+  pleaseWait: 'Please wait...',
+  needAccount: 'New here? Create an account',
+  haveAccount: 'Already have an account? Sign in',
+  supabaseNotConfigured:
+    'Set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY in .env to enable sign in.',
+  authErrEmailRequired: 'Please enter a valid email address.',
+  authErrPasswordLength: 'Password must be at least 6 characters.',
+  billingRangeTo: 'to',
+};
+
+const TH: Translations = {
+  appName: 'CoinCollector',
+  tagline: 'บันทึกรายรับ-รายจ่ายส่วนตัว',
+  navLedger: 'รายการ',
+  navCategories: 'หมวดหมู่',
+  navReports: 'สรุปผล',
+  navSettings: 'ตั้งค่า',
+  addTransaction: 'เพิ่มรายการ',
+  quickAdd: 'เพิ่ม',
+  prev: 'ก่อนหน้า',
+  next: 'ถัดไป',
+  all: 'ทั้งหมด',
+  income: 'รายรับ',
+  expense: 'รายจ่าย',
+  netBalance: 'คงเหลือสุทธิ',
+  moneyIn: 'รายรับรวม',
+  moneyOut: 'รายจ่ายรวม',
+  transactions: 'รายการธุรกรรม',
+  searchPlaceholder: 'ค้นหาหมวดหมู่หรือบันทึก...',
+  exportCSV: 'ส่งออก CSV',
+  exportJSON: 'ส่งออก JSON',
+  edit: 'แก้ไข',
+  delete: 'ลบ',
+  cancel: 'ยกเลิก',
+  save: 'บันทึก',
+  saving: 'กำลังบันทึก...',
+  confirmDelete: 'ลบรายการนี้?',
+  newTransaction: 'เพิ่มรายการใหม่',
+  editTransaction: 'แก้ไขรายการ',
+  amountLabel: 'จำนวนเงิน',
+  amountPlaceholder: '0.00',
+  categoryLabel: 'หมวดหมู่',
+  categoryPlaceholder: 'เช่น อาหาร, เงินเดือน',
+  dateLabel: 'วันที่',
+  today: 'วันนี้',
+  yesterday: 'เมื่อวาน',
+  noteLabel: 'บันทึกเพิ่มเติม (ไม่บังคับ)',
+  notePlaceholder: 'รายละเอียดสั้นๆ...',
+  errAmountPositive: 'กรุณาระบุจำนวนเงินมากกว่า 0',
+  errCategoryRequired: 'กรุณาเลือกหรือพิมพ์ชื่อหมวดหมู่',
+  errInvalidDate: 'กรุณาใช้วันที่ที่ถูกต้องในรูปแบบ YYYY-MM-DD',
+  emptyTransactionsTitle: 'ยังไม่มีรายการในรอบนี้',
+  emptyTransactionsBody: 'เริ่มบันทึกรายรับหรือรายจ่ายรายการแรกของรอบบิลนี้ได้เลย',
+  emptyFilteredTitle: 'ไม่พบรายการที่ตรงเงื่อนไข',
+  emptyFilteredBody: 'ลองล้างคำค้นหาหรือเปลี่ยนตัวกรองกลับเป็น "ทั้งหมด"',
+  clearFilters: 'ล้างตัวกรอง',
+  entrySingle: 'รายการ',
+  entryPlural: 'รายการ',
+  customCategories: 'หมวดหมู่',
+  categoriesSubtitle: 'สร้างหมวดหมู่รายรับ-รายจ่ายที่ใช้บ่อยเพื่อกดเลือกได้ทันที',
+  categoryNamePlaceholder: 'ชื่อหมวดหมู่ (เช่น กาแฟ, เดินทาง)',
+  iconLabel: 'ไอคอน',
+  addCategory: 'เพิ่มหมวดหมู่',
+  updateCategory: 'บันทึกการแก้ไข',
+  emptyCategoriesTitle: 'ยังไม่มีหมวดหมู่ที่สร้างเอง',
+  emptyCategoriesBody: 'เพิ่มหมวดหมู่ที่ใช้บ่อย เช่น อาหาร เดินทาง หรือเงินเดือน เพื่อให้บันทึกได้เร็วขึ้น',
+  monthly: 'รายเดือน',
+  yearly: 'รายปี',
+  savingsRate: 'ออมได้',
+  spentRate: 'ใช้ไป',
+  byCategory: 'สรุปตามหมวดหมู่',
+  monthlyComparison: 'เทียบรายรับ-รายจ่ายรายเดือน',
+  emptyReport: 'ยังไม่มีข้อมูลธุรกรรมในช่วงเวลานี้',
+  settingsTitle: 'ตั้งค่า',
+  settingsSubtitle: 'ปรับธีม ภาษา สกุลเงิน และวันเริ่มต้นรอบเดือน',
+  appearanceSection: 'ธีมการแสดงผล',
+  themeSystem: 'ตามระบบ',
+  themeLight: 'สว่าง',
+  themeDark: 'มืด',
+  languageSection: 'ภาษา',
+  langEnglish: 'English',
+  langThai: 'ไทย',
+  currencySection: 'สกุลเงิน',
+  billingCycleSection: 'วันเริ่มต้นรอบเดือน',
+  billingCycleHint: 'ปรับช่วงวันที่ของหน้ารายการและรายงานให้ตรงกับวันเงินเดือนออก (1–28)',
+  pickBillingDay: 'เลือกวันเริ่มต้นรอบเดือน',
+  dayPrefix: 'วันที่',
+  accountSection: 'บัญชีผู้ใช้',
+  signOut: 'ออกจากระบบ',
+  signIn: 'เข้าสู่ระบบ',
+  createAccount: 'สมัครสมาชิก',
+  emailLabel: 'อีเมล',
+  emailPlaceholder: 'you@example.com',
+  passwordLabel: 'รหัสผ่าน',
+  passwordPlaceholder: 'อย่างน้อย 6 ตัวอักษร',
+  pleaseWait: 'กรุณารอสักครู่...',
+  needAccount: 'ยังไม่มีบัญชี? สมัครสมาชิก',
+  haveAccount: 'มีบัญชีแล้ว? เข้าสู่ระบบ',
+  supabaseNotConfigured:
+    'กรุณาตั้งค่า EXPO_PUBLIC_SUPABASE_URL และ EXPO_PUBLIC_SUPABASE_ANON_KEY ในไฟล์ .env',
+  authErrEmailRequired: 'กรุณากรอกอีเมลให้ถูกต้อง',
+  authErrPasswordLength: 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร',
+  billingRangeTo: 'ถึง',
+};
+
+export function getTranslations(lang: AppLanguage): Translations {
+  return lang === 'th' ? TH : EN;
+}
+
+export function formatMonthDisplay(monthKey: string, lang: AppLanguage): string {
+  const [yStr, mStr] = monthKey.split('-');
+  const y = Number(yStr);
+  const m = Number(mStr);
+  if (!y || !m) return monthKey;
+  const date = new Date(Date.UTC(y, m - 1, 1));
+  try {
+    return new Intl.DateTimeFormat(lang === 'th' ? 'th-TH' : 'en-US', {
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }).format(date);
+  } catch {
+    return monthKey;
+  }
+}
+
+export function formatShortDate(isoDate: string, lang: AppLanguage): string {
+  const [yStr, mStr, dStr] = isoDate.split('-');
+  const y = Number(yStr);
+  const m = Number(mStr);
+  const d = Number(dStr);
+  if (!y || !m || !d) return isoDate;
+  const date = new Date(Date.UTC(y, m - 1, d));
+  try {
+    return new Intl.DateTimeFormat(lang === 'th' ? 'th-TH' : 'en-US', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      timeZone: 'UTC',
+    }).format(date);
+  } catch {
+    return isoDate;
+  }
+}

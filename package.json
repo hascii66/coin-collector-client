@@ -1,0 +1,31 @@
+{
+  "name": "coin-collector-client",
+  "version": "1.0.0",
+  "main": "index.ts",
+  "dependencies": {
+    "@expo/metro-runtime": "~58.0.17",
+    "@expo/vector-icons": "^15.0.2",
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "@supabase/supabase-js": "^2.120.0",
+    "expo": "~58.1.0",
+    "expo-status-bar": "~58.0.5",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-web": "^0.21.4"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0",
+    "typescript": "~6.0.3"
+  },
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "web": "expo start --web",
+    "export:web": "expo export -p web && node -e \"const fs=require('fs');const p='dist/index.html';let h=fs.readFileSync(p,'utf8');if(!h.includes('rel=\\\"manifest\\\"')){h=h.replace('</head>','<link rel=\\\"manifest\\\" href=\\\"./manifest.json\\\"/><link rel=\\\"apple-touch-icon\\\" href=\\\"./apple-touch-icon.png\\\"/></head>');fs.writeFileSync(p,h);}\"",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test src/utils/__tests__/utils.test.mts"
+  },
+  "private": true
+}

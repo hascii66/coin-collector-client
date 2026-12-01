@@ -1,0 +1,32 @@
+import type { TransactionType } from './transaction';
+
+export interface CategoryTotalDTO {
+  category: string;
+  type: TransactionType;
+  total: number;
+}
+
+export interface MonthlySummaryDTO {
+  month: string;
+  start_date: string;
+  end_date: string;
+  income: number;
+  expense: number;
+  balance: number;
+  by_category: CategoryTotalDTO[];
+}
+
+export interface MonthBucketDTO {
+  month: string;
+  income: number;
+  expense: number;
+  balance: number;
+}
+
+export interface YearlySummaryDTO {
+  year: number;
+  income: number;
+  expense: number;
+  balance: number;
+  months: MonthBucketDTO[];
+}

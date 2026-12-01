@@ -1,0 +1,350 @@
+import React, { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Feather from '@expo/vector-icons/Feather';
+import { BottomSheet } from '../components/BottomSheet';
+import {
+  SUPPORTED_CURRENCIES,
+  type AppLanguage,
+  type ThemePreference,
+} from '../types/settings';
+import type { SettingsViewModel } from '../hooks/useSettingsViewModel';
+
+interface SettingsViewProps {
+  vm: SettingsViewModel;
+  userEmail: string;
+  isDesktop: boolean;
+  onSignOut: () => Promise<void>;
+}
+
+const DAY_ROWS = [
+  [1, 2, 3, 4, 5, 6, 7],
+  [8, 9, 10, 11, 12, 13, 14],
+  [15, 16, 17, 18, 19, 20, 21],
+  [22, 23, 24, 25, 26, 27, 28],
+];
+
+export function SettingsView({ vm, userEmail, isDesktop, onSignOut }: SettingsViewProps) {
+  const { theme, t, settings } = vm;
+  const [daySheetOpen, setDaySheetOpen] = useState(false);
+
+  const themeOptions: {
+    key: ThemePreference;
+    label: string;
+    icon: React.ComponentProps<typeof Feather>['name'];
+  }[] = [
+    { key: 'system', label: t.themeSystem, icon: 'smartphone' },
+    { key: 'light', label: t.themeLight, icon: 'sun' },
+    { key: 'dark', label: t.themeDark, icon: 'moon' },
+  ];
+
+  const langOptions: { key: AppLanguage; label: string }[] = [
+    { key: 'en', label: t.langEnglish },
+    { key: 'th', label: t.langThai },
+  ];
+
+  return (
+    <ScrollView
+      style={styles.root}
+      contentContainerStyle={[styles.content, isDesktop && styles.contentDesktop]}
+      showsVerticalScrollIndicator={false}
+    >
+      <View style={styles.header}>
+        <Text style={[styles.title, { color: theme.text }]}>{t.settingsTitle}</Text>
+        <Text style={[styles.subtitle, { color: theme.textSecondary }]}>{t.settingsSubtitle}</Text>
+      </View>
+
+      <View style={[styles.twoCol, isDesktop && styles.twoColDesktop]}>
+        <View
+          style={[
+            styles.card,
+            isDesktop && styles.cardFlex,
+            { backgroundColor: theme.card, borderColor: theme.border },
+          ]}
+        >
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>{t.appearanceSection}</Text>
+          <View style={[styles.segmented, { backgroundColor: theme.surface }]}>
+            {themeOptions.map((opt) => {
+              const active = settings.theme === opt.key;
+              return (
+                <Pressable
+                  key={opt.key}
+                  onPress={() => void vm.updateTheme(opt.key)}
+                  style={[
+                    styles.segBtn,
+                    active && {
+                      backgroundColor: theme.card,
+                      borderColor: theme.border,
+                      borderWidth: 1,
+                    },
+                  ]}
+                >
+                  <Feather
+                    name={opt.icon}
+                    size={14}
+                    color={active ? theme.action : theme.textMuted}
+                  />
+                  <Text style={[styles.segText, { color: active ? theme.action : theme.textMuted }]}>
+                    {opt.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        <View
+          style={[
+            styles.card,
+            isDesktop && styles.cardFlex,
+            { backgroundColor: theme.card, borderColor: theme.border },
+          ]}
+        >
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>{t.languageSection}</Text>
+          <View style={[styles.segmented, { backgroundColor: theme.surface }]}>
+            {langOptions.map((opt) => {
+              const active = settings.language === opt.key;
+              return (
+                <Pressable
+                  key={opt.key}
+                  onPress={() => void vm.updateLanguage(opt.key)}
+                  style={[
+                    styles.segBtn,
+                    active && {
+                      backgroundColor: theme.card,
+                      borderColor: theme.border,
+                      borderWidth: 1,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.segText, { color: active ? theme.action : theme.textMuted }]}>
+                    {opt.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      </View>
+
+      <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+        <Text style={[styles.sectionTitle, { color: theme.text }]}>{t.currencySection}</Text>
+        <View style={styles.chips}>
+          {SUPPORTED_CURRENCIES.map((code) => {
+            const active = settings.currency === code;
+            return (
+              <Pressable
+                key={code}
+                style={[
+                  styles.chip,
+                  {
+                    backgroundColor: active ? theme.actionSoft : theme.surface,
+                    borderColor: active ? theme.action : theme.border,
+                  },
+                ]}
+                onPress={() => void vm.updateCurrency(code)}
+              >
+                <Text style={[styles.chipText, { color: active ? theme.action : theme.text }]}>
+                  {code}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+        <View style={styles.cycleHeader}>
+          <View style={styles.cycleTextCol}>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>
+              {t.billingCycleSection}
+            </Text>
+            <Text style={[styles.hint, { color: theme.textSecondary }]}>{t.billingCycleHint}</Text>
+          </View>
+        </View>
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setDaySheetOpen(true)}
+          style={({ pressed }) => [
+            styles.pickerRow,
+            {
+              backgroundColor: pressed ? theme.surfaceMuted : theme.surface,
+              borderColor: theme.border,
+            },
+          ]}
+        >
+          <View style={styles.pickerLeft}>
+            <View style={[styles.pickerIcon, { backgroundColor: theme.actionSoft }]}>
+              <Feather name="calendar" size={16} color={theme.action} />
+            </View>
+            <Text
+              style={[
+                styles.pickerValue,
+                { color: theme.text, fontVariant: ['tabular-nums'] },
+              ]}
+            >
+              {t.dayPrefix} {settings.firstDayOfMonth}
+            </Text>
+          </View>
+          <Feather name="chevron-right" size={18} color={theme.textMuted} />
+        </Pressable>
+      </View>
+
+      <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+        <Text style={[styles.sectionTitle, { color: theme.text }]}>{t.accountSection}</Text>
+        <View style={styles.accountRow}>
+          <View style={[styles.avatarWell, { backgroundColor: theme.surface }]}>
+            <Feather name="user" size={18} color={theme.textSecondary} />
+          </View>
+          <Text style={[styles.email, { color: theme.text }]}>{userEmail}</Text>
+        </View>
+        <Pressable
+          style={[styles.signOutBtn, { backgroundColor: theme.expenseSoft }]}
+          onPress={() => void onSignOut()}
+        >
+          <Feather name="log-out" size={16} color={theme.expense} />
+          <Text style={[styles.signOutText, { color: theme.expense }]}>{t.signOut}</Text>
+        </Pressable>
+      </View>
+
+      <BottomSheet
+        visible={daySheetOpen}
+        title={t.pickBillingDay}
+        closeLabel={t.cancel}
+        theme={theme}
+        onClose={() => setDaySheetOpen(false)}
+      >
+        <Text style={[styles.hint, { color: theme.textSecondary }]}>{t.billingCycleHint}</Text>
+        <View style={styles.dayGrid}>
+          {DAY_ROWS.map((row, rowIdx) => (
+            <View key={rowIdx} style={styles.dayRow}>
+              {row.map((day) => {
+                const active = settings.firstDayOfMonth === day;
+                return (
+                  <Pressable
+                    key={day}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => {
+                      void vm.updateFirstDayOfMonth(day);
+                      setDaySheetOpen(false);
+                    }}
+                    style={[
+                      styles.dayCell,
+                      {
+                        backgroundColor: active ? theme.action : theme.surface,
+                        borderColor: active ? theme.action : theme.border,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.dayCellText,
+                        {
+                          color: active ? theme.actionText : theme.text,
+                          fontVariant: ['tabular-nums'],
+                        },
+                      ]}
+                    >
+                      {day}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ))}
+        </View>
+      </BottomSheet>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  content: { padding: 16, paddingBottom: 32, gap: 14 },
+  contentDesktop: { paddingHorizontal: 32, paddingVertical: 24 },
+  header: { gap: 4 },
+  title: { fontSize: 23, fontWeight: '800', letterSpacing: -0.4 },
+  subtitle: { fontSize: 14 },
+  twoCol: { gap: 14 },
+  twoColDesktop: { flexDirection: 'row' },
+  card: { borderRadius: 16, borderWidth: 1, padding: 18, gap: 12 },
+  cardFlex: { flex: 1 },
+  sectionTitle: { fontSize: 15, fontWeight: '700' },
+  hint: { fontSize: 13, lineHeight: 19 },
+  segmented: { flexDirection: 'row', borderRadius: 12, padding: 4, gap: 4 },
+  segBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: 9,
+    minHeight: 42,
+  },
+  segText: { fontSize: 13, fontWeight: '700' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    borderWidth: 1.5,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    minHeight: 40,
+    justifyContent: 'center',
+  },
+  chipText: { fontSize: 13, fontWeight: '700' },
+  cycleHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  cycleTextCol: { flex: 1, gap: 4 },
+  pickerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    minHeight: 52,
+  },
+  pickerLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  pickerIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pickerValue: { fontSize: 15, fontWeight: '700' },
+  dayGrid: { gap: 8 },
+  dayRow: { flexDirection: 'row', gap: 8 },
+  dayCell: {
+    flex: 1,
+    aspectRatio: 1,
+    maxHeight: 48,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dayCellText: { fontSize: 15, fontWeight: '700' },
+  accountRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  avatarWell: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  email: { fontSize: 14, fontWeight: '600', flex: 1 },
+  signOutBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderRadius: 12,
+    paddingVertical: 12,
+    minHeight: 46,
+    marginTop: 4,
+  },
+  signOutText: { fontSize: 14, fontWeight: '700' },
+});
