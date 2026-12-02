@@ -1,5 +1,5 @@
 import React from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import type { Translations } from '../utils/i18n';
 import type { ThemePalette } from '../utils/theme';
@@ -118,7 +118,13 @@ export function NavigationShell({
   const rightTabs = [navItems[2], navItems[4]];
 
   return (
-    <View style={[styles.bottomBar, { backgroundColor: theme.card, borderColor: theme.border }]}>
+    <View
+      style={[
+        styles.bottomBar,
+        Platform.OS === 'web' && ({ paddingBottom: 'calc(10px + env(safe-area-inset-bottom))' } as object),
+        { backgroundColor: theme.card, borderColor: theme.border },
+      ]}
+    >
       {leftTabs.map((item) => {
         const isActive = active === item.key;
         return (
@@ -257,6 +263,7 @@ const styles = StyleSheet.create({
     paddingTop: 6,
     paddingBottom: 10,
     minHeight: 68,
+    flexShrink: 0,
   },
   mobileTab: {
     flex: 1,

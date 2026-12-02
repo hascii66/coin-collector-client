@@ -53,12 +53,23 @@ export default function App() {
   const repVM = useReportsViewModel(authed && tab === 'reports', settings.firstDayOfMonth);
   const recVM = useRecurring(authed && tab === 'settings' && showRecurring);
 
-  // Sync browser ground and color-scheme on web for cohesive light/dark chrome.
+  // Lock mobile web root to dynamic viewport height (100dvh) so top/bottom bars stay pinned.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     document.documentElement.style.backgroundColor = theme.ground;
     document.documentElement.style.colorScheme = theme.mode;
+    document.documentElement.style.height = '100dvh';
+    document.documentElement.style.overflow = 'hidden';
     document.body.style.backgroundColor = theme.ground;
+    document.body.style.height = '100dvh';
+    document.body.style.overflow = 'hidden';
+    document.body.style.overscrollBehavior = 'none';
+    const rootEl = document.getElementById('root');
+    if (rootEl) {
+      rootEl.style.height = '100dvh';
+      rootEl.style.maxHeight = '100dvh';
+      rootEl.style.overflow = 'hidden';
+    }
   }, [theme.ground, theme.mode]);
 
   const handleSelectTab = (next: AppTab) => {
@@ -195,6 +206,7 @@ export default function App() {
           <View
             style={[
               styles.mobileTopBar,
+              Platform.OS === 'web' && ({ paddingTop: 'calc(11px + env(safe-area-inset-top))' } as object),
               { backgroundColor: theme.card, borderColor: theme.border },
             ]}
           >
@@ -252,11 +264,11 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
+  root: { flex: 1, minHeight: 0, overflow: 'hidden' },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  desktopShell: { flex: 1, flexDirection: 'row' },
-  desktopMain: { flex: 1, alignItems: 'center' },
-  mobileShell: { flex: 1 },
+  desktopShell: { flex: 1, flexDirection: 'row', minHeight: 0 },
+  desktopMain: { flex: 1, alignItems: 'center', minHeight: 0, overflow: 'hidden' },
+  mobileShell: { flex: 1, minHeight: 0, overflow: 'hidden' },
   mobileTopBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -264,6 +276,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 11,
     borderBottomWidth: 1,
+    flexShrink: 0,
   },
   mobileBrandRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   mobileBrandIcon: {
@@ -273,7 +286,7 @@ const styles = StyleSheet.create({
   },
   mobileBrand: { fontSize: 17, fontWeight: '800', letterSpacing: -0.3 },
   mobileMeta: { fontSize: 12, fontWeight: '600' },
-  mobileBody: { flex: 1 },
-  workspace: { flex: 1, width: '100%' },
+  mobileBody: { flex: 1, minHeight: 0, overflow: 'hidden' },
+  workspace: { flex: 1, width: '100%', minHeight: 0 },
   workspaceDesktop: { maxWidth: 1120 },
 });
