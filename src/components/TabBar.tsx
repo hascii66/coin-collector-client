@@ -121,7 +121,7 @@ export function NavigationShell({
     <View
       style={[
         styles.bottomBar,
-        Platform.OS === 'web' && ({ paddingBottom: 'calc(10px + env(safe-area-inset-bottom))' } as object),
+        Platform.OS === 'web' && ({ paddingBottom: 'max(10px, env(safe-area-inset-bottom))' } as object),
         { backgroundColor: theme.card, borderColor: theme.border },
       ]}
     >

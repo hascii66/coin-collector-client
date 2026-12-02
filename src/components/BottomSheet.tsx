@@ -1,4 +1,4 @@
-import React from 'react';
+import React from "react";
 import {
   KeyboardAvoidingView,
   Modal,
@@ -8,9 +8,9 @@ import {
   StyleSheet,
   Text,
   View,
-} from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
-import type { ThemePalette } from '../utils/theme';
+} from "react-native";
+import Feather from "@expo/vector-icons/Feather";
+import type { ThemePalette } from "../utils/theme";
 
 interface BottomSheetProps {
   visible: boolean;
@@ -25,20 +25,32 @@ interface BottomSheetProps {
 export function BottomSheet({
   visible,
   title,
-  closeLabel = 'Close',
+  closeLabel = "Close",
   theme,
   onClose,
   footer,
   children,
 }: BottomSheetProps) {
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      onRequestClose={onClose}
+    >
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={[
           styles.wrapper,
-          Platform.OS === 'web' &&
-            ({ position: 'fixed', top: 0, right: 0, bottom: 0, left: 0, height: '100dvh' } as object),
+          Platform.OS === "web" &&
+            ({
+              position: "fixed",
+              top: 0,
+              right: 0,
+              bottom: 0,
+              left: 0,
+              height: "100dvh",
+            } as object),
         ]}
       >
         <Pressable
@@ -51,13 +63,17 @@ export function BottomSheet({
         <View
           style={[
             styles.sheet,
-            Platform.OS === 'web' &&
-              ({ paddingBottom: 'calc(16px + env(safe-area-inset-bottom))' } as object),
+            Platform.OS === "web" &&
+              ({
+                paddingBottom: "max(12px, env(safe-area-inset-bottom))",
+              } as object),
             { backgroundColor: theme.card, borderColor: theme.border },
           ]}
         >
           <View style={styles.handleRow}>
-            <View style={[styles.handle, { backgroundColor: theme.borderStrong }]} />
+            <View
+              style={[styles.handle, { backgroundColor: theme.borderStrong }]}
+            />
           </View>
 
           <View style={[styles.header, { borderColor: theme.border }]}>
@@ -81,7 +97,9 @@ export function BottomSheet({
           </ScrollView>
 
           {footer ? (
-            <View style={[styles.footer, { borderColor: theme.border }]}>{footer}</View>
+            <View style={[styles.footer, { borderColor: theme.border }]}>
+              {footer}
+            </View>
           ) : null}
         </View>
       </KeyboardAvoidingView>
@@ -92,29 +110,29 @@ export function BottomSheet({
 const styles = StyleSheet.create({
   wrapper: {
     flex: 1,
-    justifyContent: 'flex-end',
+    justifyContent: "flex-end",
   },
   backdrop: {
-    position: 'absolute',
+    position: "absolute",
     top: 0,
     right: 0,
     bottom: 0,
     left: 0,
   },
   sheet: {
-    width: '100%',
+    width: "100%",
     maxWidth: 560,
-    maxHeight: '88%',
-    alignSelf: 'center',
+    maxHeight: "88%",
+    alignSelf: "center",
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     borderTopWidth: 1,
     borderLeftWidth: 1,
     borderRightWidth: 1,
-    paddingBottom: Platform.OS === 'ios' ? 28 : 16,
+    paddingBottom: Platform.OS === "ios" ? 12 : 12,
   },
   handleRow: {
-    alignItems: 'center',
+    alignItems: "center",
     paddingTop: 10,
     paddingBottom: 4,
   },
@@ -124,9 +142,9 @@ const styles = StyleSheet.create({
     borderRadius: 99,
   },
   header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     paddingHorizontal: 20,
     paddingTop: 6,
     paddingBottom: 14,
@@ -134,15 +152,15 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: "800",
     letterSpacing: -0.3,
   },
   closeBtn: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   body: {
     paddingHorizontal: 20,
