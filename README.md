@@ -21,7 +21,14 @@ coin-collector-client/
 └── .gitignore
 ```
 
-- **Never embeds a Supabase secret key:** Only `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` are used for Supabase Auth. All transaction/category/report requests go to `EXPO_PUBLIC_API_BASE_URL` (the Go Cloudflare Worker) with the user's Supabase Bearer JWT.
+- **Never embeds a Supabase secret key:** Only `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` are used for Supabase Auth. All transaction/category/report/budget/recurring requests go to `EXPO_PUBLIC_API_BASE_URL` (the Go Cloudflare Worker) with the user's Supabase Bearer JWT.
+
+## Features & UX Tradeoffs
+
+- **Date Picker (`useDatePicker` + `DatePickerField`):** Uses `@react-native-community/datetimepicker` on iOS/Android and native `<input type="date" max={today}>` on Web, keeping `Today`/`Yesterday` quick chips and rejecting impossible or future transaction dates. *Tradeoff vs `react-native-calendars`:* native OS pickers keep the web bundle small and match platform ergonomics, at the cost of platform-native picker chrome rather than a single custom-themed calendar grid.
+- **Transaction Detail:** Desktop (`>=768px`) renders a side detail panel next to the ledger; mobile renders a Bottom Sheet showing amount, type, category + icon, date, note, `created_at`, `updated_at`, Edit (reusing the transaction Bottom Sheet), and confirmed Delete.
+- **Budgets (`useBudgets` + `BudgetsView`):** Monthly/yearly overall and per-category budgets aligned with `firstDayOfMonth`, with green (`<70%`), amber (`70–90%`), and red (`>90%`/over) progress bars plus a summary widget in Reports.
+- **Recurring Rules (`useRecurring` + `RecurringView` under Settings):** Reuses the transaction Bottom Sheet with frequency (`daily`/`weekly`/`monthly`/`yearly`), interval, day-of-month, start/end dates. Sends local UTC offset (`tz_offset`) so the Go Worker triggers lazy generation without Cron or `time/tzdata` WASM bloat.
 
 ## Mac & Windows Desktop Path (Simplest Free Option + Tradeoff)
 

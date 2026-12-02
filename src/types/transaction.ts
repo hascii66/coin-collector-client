@@ -9,6 +9,7 @@ export interface TransactionDTO {
   date: string; // YYYY-MM-DD
   note: string;
   created_at?: string;
+  updated_at?: string;
 }
 
 export interface UpsertTransactionRequestDTO {

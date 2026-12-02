@@ -9,6 +9,7 @@ const config: ExpoConfig = {
   orientation: 'portrait',
   icon: './assets/icon.png',
   userInterfaceStyle: 'automatic',
+  plugins: ['@react-native-community/datetimepicker'],
   ios: {
     supportsTablet: true,
   },

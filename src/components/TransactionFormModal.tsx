@@ -3,7 +3,9 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { BottomSheet } from './BottomSheet';
 import { CategoryIcon } from './CategoryIcon';
-import { getTodayISO, getYesterdayISO, isValidISODate } from '../utils/dateRange';
+import { DatePickerField } from './DatePickerField';
+import { useDatePicker } from '../hooks/useDatePicker';
+import { getTodayISO, isValidISODate } from '../utils/dateRange';
 import type { CategoryDTO } from '../types/category';
 import type {
   TransactionDTO,
@@ -13,6 +15,33 @@ import type {
 import type { Translations } from '../utils/i18n';
 import type { ThemePalette } from '../utils/theme';
 
+export type RecurringFrequency = 'daily' | 'weekly' | 'monthly' | 'yearly';
+
+export interface RecurringFormInitial {
+  id?: string;
+  type: TransactionType;
+  amount: number;
+  category_id: string;
+  note: string;
+  frequency: RecurringFrequency;
+  interval_count: number;
+  day_of_month?: number | null;
+  start_date: string;
+  end_date?: string | null;
+}
+
+export interface RecurringFormPayload {
+  type: TransactionType;
+  amount: number;
+  category_id: string;
+  note: string;
+  frequency: RecurringFrequency;
+  interval_count: number;
+  day_of_month?: number | null;
+  start_date: string;
+  end_date?: string | null;
+}
+
 interface TransactionFormModalProps {
   visible: boolean;
   editing: TransactionDTO | null;
@@ -21,8 +50,11 @@ interface TransactionFormModalProps {
   theme: ThemePalette;
   t: Translations;
   onClose: () => void;
-  onSubmit: (input: UpsertTransactionRequestDTO) => Promise<boolean>;
+  onSubmit?: (input: UpsertTransactionRequestDTO) => Promise<boolean>;
   onDelete?: (id: string) => Promise<void>;
+  recurringMode?: boolean;
+  editingRecurring?: RecurringFormInitial | null;
+  onSubmitRecurring?: (input: RecurringFormPayload) => Promise<boolean>;
 }
 
 export function TransactionFormModal({
@@ -35,23 +67,60 @@ export function TransactionFormModal({
   onClose,
   onSubmit,
   onDelete,
+  recurringMode = false,
+  editingRecurring = null,
+  onSubmitRecurring,
 }: TransactionFormModalProps) {
   const [type, setType] = useState<TransactionType>('expense');
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState('');
+  const [selectedCategoryId, setSelectedCategoryId] = useState('');
   const [date, setDate] = useState(getTodayISO());
+  const [endDate, setEndDate] = useState('');
   const [note, setNote] = useState('');
+  const [frequency, setFrequency] = useState<RecurringFrequency>('monthly');
+  const [intervalCount, setIntervalCount] = useState('1');
+  const [dayOfMonth, setDayOfMonth] = useState('1');
   const [focusedField, setFocusedField] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const todayISO = getTodayISO();
-  const yesterdayISO = getYesterdayISO();
+  const datePicker = useDatePicker(date, setDate);
+  const endDatePicker = useDatePicker(endDate, setEndDate);
 
   useEffect(() => {
     if (!visible) return;
     setLocalError(null);
     setFocusedField(null);
+
+    if (recurringMode) {
+      if (editingRecurring) {
+        setType(editingRecurring.type);
+        setAmount(String(editingRecurring.amount));
+        setSelectedCategoryId(editingRecurring.category_id);
+        const match = categories.find((c) => c.id === editingRecurring.category_id);
+        setCategory(match?.name ?? '');
+        setDate(editingRecurring.start_date);
+        setEndDate(editingRecurring.end_date ?? '');
+        setNote(editingRecurring.note);
+        setFrequency(editingRecurring.frequency);
+        setIntervalCount(String(editingRecurring.interval_count || 1));
+        setDayOfMonth(String(editingRecurring.day_of_month ?? 1));
+      } else {
+        setType('expense');
+        setAmount('');
+        setSelectedCategoryId('');
+        setCategory('');
+        setDate(getTodayISO());
+        setEndDate('');
+        setNote('');
+        setFrequency('monthly');
+        setIntervalCount('1');
+        setDayOfMonth(String(new Date().getDate()));
+      }
+      return;
+    }
+
     if (editing) {
       setType(editing.type);
       setAmount(String(editing.amount));
@@ -65,7 +134,7 @@ export function TransactionFormModal({
       setDate(getTodayISO());
       setNote('');
     }
-  }, [visible, editing]);
+  }, [visible, editing, recurringMode, editingRecurring, categories]);
 
   const filteredCategories = categories.filter((c) => c.type === type);
 
@@ -75,31 +144,83 @@ export function TransactionFormModal({
       setLocalError(t.errAmountPositive);
       return;
     }
+
+    if (recurringMode) {
+      const chosenCat =
+        filteredCategories.find((c) => c.id === selectedCategoryId) ??
+        filteredCategories.find((c) => c.name.toLowerCase() === category.trim().toLowerCase());
+      if (!chosenCat) {
+        setLocalError(t.errCategoryRequired);
+        return;
+      }
+      if (!isValidISODate(date.trim())) {
+        setLocalError(t.errInvalidDate);
+        return;
+      }
+      if (endDate.trim() && !isValidISODate(endDate.trim())) {
+        setLocalError(t.errInvalidDate);
+        return;
+      }
+      const parsedInterval = Math.max(1, Math.trunc(Number(intervalCount) || 1));
+      const parsedDom =
+        frequency === 'monthly'
+          ? Math.min(31, Math.max(1, Math.trunc(Number(dayOfMonth) || 1)))
+          : null;
+
+      setSaving(true);
+      setLocalError(null);
+      const ok = onSubmitRecurring
+        ? await onSubmitRecurring({
+            type,
+            amount: parsedAmount,
+            category_id: chosenCat.id,
+            note: note.trim(),
+            frequency,
+            interval_count: parsedInterval,
+            day_of_month: parsedDom,
+            start_date: date.trim(),
+            end_date: endDate.trim() || null,
+          })
+        : false;
+      setSaving(false);
+      if (ok) onClose();
+      return;
+    }
+
     if (!category.trim()) {
       setLocalError(t.errCategoryRequired);
       return;
     }
-    if (!isValidISODate(date.trim())) {
+    const dateStatus = datePicker.validate(false);
+    if (dateStatus === 'invalid') {
       setLocalError(t.errInvalidDate);
       return;
     }
+    if (dateStatus === 'future') {
+      setLocalError(t.errFutureDate);
+      return;
+    }
+
     setSaving(true);
     setLocalError(null);
-    const ok = await onSubmit({
-      type,
-      amount: parsedAmount,
-      category: category.trim(),
-      date: date.trim(),
-      note: note.trim(),
-    });
+    const ok = onSubmit
+      ? await onSubmit({
+          type,
+          amount: parsedAmount,
+          category: category.trim(),
+          date: date.trim(),
+          note: note.trim(),
+        })
+      : false;
     setSaving(false);
     if (ok) onClose();
   };
 
   const handleDelete = async () => {
-    if (!editing || !onDelete) return;
+    const id = recurringMode ? editingRecurring?.id : editing?.id;
+    if (!id || !onDelete) return;
     setSaving(true);
-    await onDelete(editing.id);
+    await onDelete(id);
     setSaving(false);
     onClose();
   };
@@ -113,9 +234,19 @@ export function TransactionFormModal({
     },
   ];
 
+  const sheetTitle = recurringMode
+    ? editingRecurring
+      ? t.editRecurring
+      : t.addRecurring
+    : editing
+    ? t.editTransaction
+    : t.newTransaction;
+
+  const canDelete = Boolean((recurringMode ? editingRecurring?.id : editing?.id) && onDelete);
+
   const footer = (
     <View style={styles.footerRow}>
-      {editing && onDelete ? (
+      {canDelete ? (
         <Pressable
           style={[styles.deleteBtn, { backgroundColor: theme.expenseSoft }]}
           onPress={() => void handleDelete()}
@@ -151,7 +282,7 @@ export function TransactionFormModal({
   return (
     <BottomSheet
       visible={visible}
-      title={editing ? t.editTransaction : t.newTransaction}
+      title={sheetTitle}
       closeLabel={t.cancel}
       theme={theme}
       onClose={onClose}
@@ -163,7 +294,10 @@ export function TransactionFormModal({
           return (
             <Pressable
               key={opt}
-              onPress={() => setType(opt)}
+              onPress={() => {
+                setType(opt);
+                if (recurringMode) setSelectedCategoryId('');
+              }}
               style={[
                 styles.segBtn,
                 active && {
@@ -212,19 +346,23 @@ export function TransactionFormModal({
 
       <View style={styles.fieldGroup}>
         <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>{t.categoryLabel}</Text>
-        <TextInput
-          style={inputStyle('category')}
-          placeholder={t.categoryPlaceholder}
-          placeholderTextColor={theme.textMuted}
-          value={category}
-          onChangeText={setCategory}
-          onFocus={() => setFocusedField('category')}
-          onBlur={() => setFocusedField(null)}
-        />
-        {filteredCategories.length > 0 && (
+        {!recurringMode && (
+          <TextInput
+            style={inputStyle('category')}
+            placeholder={t.categoryPlaceholder}
+            placeholderTextColor={theme.textMuted}
+            value={category}
+            onChangeText={setCategory}
+            onFocus={() => setFocusedField('category')}
+            onBlur={() => setFocusedField(null)}
+          />
+        )}
+        {filteredCategories.length > 0 ? (
           <View style={styles.chips}>
             {filteredCategories.map((c) => {
-              const selected = category.trim().toLowerCase() === c.name.toLowerCase();
+              const selected = recurringMode
+                ? selectedCategoryId === c.id
+                : category.trim().toLowerCase() === c.name.toLowerCase();
               return (
                 <Pressable
                   key={c.id}
@@ -235,7 +373,10 @@ export function TransactionFormModal({
                       borderColor: selected ? theme.action : theme.border,
                     },
                   ]}
-                  onPress={() => setCategory(c.name)}
+                  onPress={() => {
+                    setCategory(c.name);
+                    setSelectedCategoryId(c.id);
+                  }}
                 >
                   <CategoryIcon
                     icon={c.icon}
@@ -256,53 +397,106 @@ export function TransactionFormModal({
               );
             })}
           </View>
-        )}
+        ) : recurringMode ? (
+          <Text style={[styles.helperText, { color: theme.textMuted }]}>
+            {t.emptyCategoriesBody}
+          </Text>
+        ) : null}
       </View>
 
-      <View style={styles.fieldGroup}>
-        <View style={styles.dateHeader}>
-          <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>{t.dateLabel}</Text>
-          <View style={styles.dateQuickRow}>
-            {[
-              { label: t.today, value: todayISO },
-              { label: t.yesterday, value: yesterdayISO },
-            ].map((preset) => {
-              const active = date === preset.value;
-              return (
-                <Pressable
-                  key={preset.label}
-                  onPress={() => setDate(preset.value)}
-                  style={[
-                    styles.quickDateChip,
-                    {
-                      backgroundColor: active ? theme.actionSoft : theme.surface,
-                      borderColor: active ? theme.action : theme.border,
-                    },
-                  ]}
-                >
-                  <Text
+      {recurringMode && (
+        <>
+          <View style={styles.fieldGroup}>
+            <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
+              {t.frequencyLabel}
+            </Text>
+            <View style={styles.chips}>
+              {(
+                [
+                  { key: 'daily', label: t.freqDaily },
+                  { key: 'weekly', label: t.freqWeekly },
+                  { key: 'monthly', label: t.freqMonthly },
+                  { key: 'yearly', label: t.freqYearly },
+                ] as const
+              ).map((f) => {
+                const active = frequency === f.key;
+                return (
+                  <Pressable
+                    key={f.key}
+                    onPress={() => setFrequency(f.key)}
                     style={[
-                      styles.quickDateText,
-                      { color: active ? theme.action : theme.textSecondary },
+                      styles.chip,
+                      {
+                        backgroundColor: active ? theme.actionSoft : theme.surface,
+                        borderColor: active ? theme.action : theme.border,
+                      },
                     ]}
                   >
-                    {preset.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
+                    <Text style={[styles.chipText, { color: active ? theme.action : theme.text }]}>
+                      {f.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
-        </View>
-        <TextInput
-          style={inputStyle('date')}
-          placeholder="YYYY-MM-DD"
-          placeholderTextColor={theme.textMuted}
-          value={date}
-          onChangeText={setDate}
-          onFocus={() => setFocusedField('date')}
-          onBlur={() => setFocusedField(null)}
+
+          <View style={styles.inlineRow}>
+            <View style={[styles.fieldGroup, { flex: 1 }]}>
+              <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
+                {t.intervalLabel}
+              </Text>
+              <TextInput
+                style={inputStyle('interval')}
+                keyboardType="number-pad"
+                value={intervalCount}
+                onChangeText={setIntervalCount}
+                onFocus={() => setFocusedField('interval')}
+                onBlur={() => setFocusedField(null)}
+              />
+            </View>
+            {frequency === 'monthly' && (
+              <View style={[styles.fieldGroup, { flex: 1 }]}>
+                <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
+                  {t.dayOfMonthLabel}
+                </Text>
+                <TextInput
+                  style={inputStyle('dom')}
+                  keyboardType="number-pad"
+                  value={dayOfMonth}
+                  onChangeText={setDayOfMonth}
+                  onFocus={() => setFocusedField('dom')}
+                  onBlur={() => setFocusedField(null)}
+                />
+              </View>
+            )}
+          </View>
+        </>
+      )}
+
+      <DatePickerField
+        label={recurringMode ? t.startDateLabel : t.dateLabel}
+        todayLabel={t.today}
+        yesterdayLabel={t.yesterday}
+        doneLabel={t.done}
+        picker={datePicker}
+        theme={theme}
+        allowFuture={recurringMode}
+        showQuickChips={!recurringMode}
+      />
+
+      {recurringMode && (
+        <DatePickerField
+          label={t.endDateLabel}
+          todayLabel={t.today}
+          yesterdayLabel={t.yesterday}
+          doneLabel={t.done}
+          picker={endDatePicker}
+          theme={theme}
+          allowFuture
+          showQuickChips={false}
         />
-      </View>
+      )}
 
       <View style={styles.fieldGroup}>
         <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>{t.noteLabel}</Text>
@@ -348,7 +542,9 @@ const styles = StyleSheet.create({
   },
   segText: { fontSize: 14, fontWeight: '700' },
   fieldGroup: { gap: 6 },
+  inlineRow: { flexDirection: 'row', gap: 10 },
   fieldLabel: { fontSize: 13, fontWeight: '600' },
+  helperText: { fontSize: 13 },
   input: {
     borderWidth: 1.5,
     borderRadius: 12,
@@ -370,15 +566,6 @@ const styles = StyleSheet.create({
     minHeight: 34,
   },
   chipText: { fontSize: 13, fontWeight: '600' },
-  dateHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  dateQuickRow: { flexDirection: 'row', gap: 6 },
-  quickDateChip: {
-    borderWidth: 1,
-    borderRadius: 99,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  quickDateText: { fontSize: 12, fontWeight: '600' },
   errorBox: {
     flexDirection: 'row',
     alignItems: 'center',

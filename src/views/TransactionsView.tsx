@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -11,6 +11,7 @@ import Feather from '@expo/vector-icons/Feather';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { SkeletonRows } from '../components/SkeletonRows';
 import { SummaryCard } from '../components/SummaryCard';
+import { TransactionDetailPanel } from '../components/TransactionDetailPanel';
 import { formatCurrency } from '../utils/format';
 import { formatMonthDisplay, formatShortDate, type Translations } from '../utils/i18n';
 import type {
@@ -45,6 +46,13 @@ export function TransactionsView({
   onAddNew,
   onEdit,
 }: TransactionsViewProps) {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const selectedTx = useMemo(
+    () => (selectedId ? vm.items.find((tx) => tx.id === selectedId) ?? null : null),
+    [vm.items, selectedId]
+  );
+
   const categoryIconMap = useMemo(() => {
     const map = new Map<string, string>();
     for (const c of categories) {
@@ -72,6 +80,10 @@ export function TransactionsView({
       : undefined;
 
   const hasActiveFilters = vm.typeFilter !== 'all' || vm.searchQuery.trim().length > 0;
+
+  const selectedIconKey = selectedTx
+    ? categoryIconMap.get(`${selectedTx.type}:${selectedTx.category.toLowerCase()}`)
+    : undefined;
 
   return (
     <ScrollView
@@ -204,115 +216,139 @@ export function TransactionsView({
         </View>
       )}
 
-      {vm.loading ? (
-        <SkeletonRows count={5} theme={theme} />
-      ) : groupedByDate.length === 0 ? (
-        <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-          <View style={[styles.emptyIconWell, { backgroundColor: theme.surface }]}>
-            <Feather
-              name={hasActiveFilters ? 'filter' : 'inbox'}
-              size={24}
-              color={theme.textSecondary}
-            />
-          </View>
-          <Text style={[styles.emptyTitle, { color: theme.text }]}>
-            {hasActiveFilters ? t.emptyFilteredTitle : t.emptyTransactionsTitle}
-          </Text>
-          <Text style={[styles.emptyBody, { color: theme.textSecondary }]}>
-            {hasActiveFilters ? t.emptyFilteredBody : t.emptyTransactionsBody}
-          </Text>
-          <Pressable
-            style={[styles.emptyCta, { backgroundColor: theme.action }]}
-            onPress={hasActiveFilters ? vm.clearFilters : onAddNew}
-          >
-            <Text style={[styles.emptyCtaText, { color: theme.actionText }]}>
-              {hasActiveFilters ? t.clearFilters : t.addTransaction}
-            </Text>
-          </Pressable>
-        </View>
-      ) : (
-        <View style={styles.groupsWrap}>
-          {groupedByDate.map((group) => (
-            <View key={group.date} style={styles.groupBlock}>
-              <Text style={[styles.dateGroupLabel, { color: theme.textMuted }]}>
-                {formatShortDate(group.date, lang)} · {group.date}
+      <View style={[styles.splitLayout, isDesktop && styles.splitLayoutDesktop]}>
+        <View style={styles.listCol}>
+          {vm.loading ? (
+            <SkeletonRows count={5} theme={theme} />
+          ) : groupedByDate.length === 0 ? (
+            <View
+              style={[
+                styles.emptyCard,
+                { backgroundColor: theme.card, borderColor: theme.border },
+              ]}
+            >
+              <View style={[styles.emptyIconWell, { backgroundColor: theme.surface }]}>
+                <Feather
+                  name={hasActiveFilters ? 'filter' : 'inbox'}
+                  size={24}
+                  color={theme.textSecondary}
+                />
+              </View>
+              <Text style={[styles.emptyTitle, { color: theme.text }]}>
+                {hasActiveFilters ? t.emptyFilteredTitle : t.emptyTransactionsTitle}
               </Text>
-              <View
-                style={[
-                  styles.groupCard,
-                  { backgroundColor: theme.card, borderColor: theme.border },
-                ]}
+              <Text style={[styles.emptyBody, { color: theme.textSecondary }]}>
+                {hasActiveFilters ? t.emptyFilteredBody : t.emptyTransactionsBody}
+              </Text>
+              <Pressable
+                style={[styles.emptyCta, { backgroundColor: theme.action }]}
+                onPress={hasActiveFilters ? vm.clearFilters : onAddNew}
               >
-                {group.rows.map((item, idx) => {
-                  const iconKey = categoryIconMap.get(
-                    `${item.type}:${item.category.toLowerCase()}`
-                  );
-                  const isInc = item.type === 'income';
-                  return (
-                    <Pressable
-                      key={item.id}
-                      onPress={() => onEdit(item)}
-                      style={({ pressed }) => [
-                        styles.txRow,
-                        idx < group.rows.length - 1 && {
-                          borderBottomWidth: 1,
-                          borderBottomColor: theme.border,
-                        },
-                        pressed && { backgroundColor: theme.surface },
-                      ]}
-                    >
-                      <View
-                        style={[
-                          styles.txIconWell,
-                          { backgroundColor: isInc ? theme.incomeSoft : theme.surface },
-                        ]}
-                      >
-                        <CategoryIcon
-                          icon={iconKey}
-                          categoryName={item.category}
-                          type={item.type}
-                          size={18}
-                          color={isInc ? theme.income : theme.textSecondary}
-                        />
-                      </View>
-
-                      <View style={styles.txInfo}>
-                        <Text style={[styles.txCategory, { color: theme.text }]}>
-                          {item.category}
-                        </Text>
-                        {item.note ? (
-                          <Text
-                            numberOfLines={1}
-                            style={[styles.txNote, { color: theme.textSecondary }]}
-                          >
-                            {item.note}
-                          </Text>
-                        ) : null}
-                      </View>
-
-                      <View style={styles.txRight}>
-                        <Text
-                          style={[
-                            styles.txAmount,
-                            {
-                              color: isInc ? theme.income : theme.expense,
-                              fontVariant: ['tabular-nums'],
+                <Text style={[styles.emptyCtaText, { color: theme.actionText }]}>
+                  {hasActiveFilters ? t.clearFilters : t.addTransaction}
+                </Text>
+              </Pressable>
+            </View>
+          ) : (
+            <View style={styles.groupsWrap}>
+              {groupedByDate.map((group) => (
+                <View key={group.date} style={styles.groupBlock}>
+                  <Text style={[styles.dateGroupLabel, { color: theme.textMuted }]}>
+                    {formatShortDate(group.date, lang)} · {group.date}
+                  </Text>
+                  <View
+                    style={[
+                      styles.groupCard,
+                      { backgroundColor: theme.card, borderColor: theme.border },
+                    ]}
+                  >
+                    {group.rows.map((item, idx) => {
+                      const iconKey = categoryIconMap.get(
+                        `${item.type}:${item.category.toLowerCase()}`
+                      );
+                      const isInc = item.type === 'income';
+                      const isSelected = isDesktop && selectedId === item.id;
+                      return (
+                        <Pressable
+                          key={item.id}
+                          onPress={() => setSelectedId(item.id)}
+                          style={({ pressed }) => [
+                            styles.txRow,
+                            idx < group.rows.length - 1 && {
+                              borderBottomWidth: 1,
+                              borderBottomColor: theme.border,
                             },
+                            isSelected && { backgroundColor: theme.actionSoft },
+                            pressed && !isSelected && { backgroundColor: theme.surface },
                           ]}
                         >
-                          {isInc ? '+' : '-'}
-                          {formatCurrency(item.amount, currency, lang)}
-                        </Text>
-                        <Text style={[styles.txEditHint, { color: theme.action }]}>{t.edit}</Text>
-                      </View>
-                    </Pressable>
-                  );
-                })}
-              </View>
+                          <View
+                            style={[
+                              styles.txIconWell,
+                              { backgroundColor: isInc ? theme.incomeSoft : theme.surface },
+                            ]}
+                          >
+                            <CategoryIcon
+                              icon={iconKey}
+                              categoryName={item.category}
+                              type={item.type}
+                              size={18}
+                              color={isInc ? theme.income : theme.textSecondary}
+                            />
+                          </View>
+
+                          <View style={styles.txInfo}>
+                            <Text style={[styles.txCategory, { color: theme.text }]}>
+                              {item.category}
+                            </Text>
+                            {item.note ? (
+                              <Text
+                                numberOfLines={1}
+                                style={[styles.txNote, { color: theme.textSecondary }]}
+                              >
+                                {item.note}
+                              </Text>
+                            ) : null}
+                          </View>
+
+                          <View style={styles.txRight}>
+                            <Text
+                              style={[
+                                styles.txAmount,
+                                {
+                                  color: isInc ? theme.income : theme.expense,
+                                  fontVariant: ['tabular-nums'],
+                                },
+                              ]}
+                            >
+                              {isInc ? '+' : '-'}
+                              {formatCurrency(item.amount, currency, lang)}
+                            </Text>
+                            <Feather name="chevron-right" size={14} color={theme.textMuted} />
+                          </View>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              ))}
             </View>
-          ))}
+          )}
         </View>
-      )}
+
+        <TransactionDetailPanel
+          transaction={selectedTx}
+          categoryIcon={selectedIconKey}
+          currency={currency}
+          lang={lang}
+          theme={theme}
+          t={t}
+          isDesktop={isDesktop}
+          onClose={() => setSelectedId(null)}
+          onEdit={onEdit}
+          onDelete={vm.deleteTransaction}
+        />
+      </View>
     </ScrollView>
   );
 }
@@ -389,6 +425,9 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   errorText: { fontSize: 13, fontWeight: '600', flex: 1 },
+  splitLayout: { gap: 16 },
+  splitLayoutDesktop: { flexDirection: 'row', alignItems: 'flex-start' },
+  listCol: { flex: 1 },
   emptyCard: {
     borderRadius: 16,
     borderWidth: 1,
@@ -437,7 +476,6 @@ const styles = StyleSheet.create({
   txInfo: { flex: 1, gap: 2 },
   txCategory: { fontSize: 15, fontWeight: '700' },
   txNote: { fontSize: 13 },
-  txRight: { alignItems: 'flex-end', gap: 2 },
+  txRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   txAmount: { fontSize: 15, fontWeight: '800' },
-  txEditHint: { fontSize: 12, fontWeight: '600' },
 });

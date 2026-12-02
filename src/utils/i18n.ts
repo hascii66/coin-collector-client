@@ -41,6 +41,44 @@ export interface Translations {
   errAmountPositive: string;
   errCategoryRequired: string;
   errInvalidDate: string;
+  errFutureDate: string;
+  done: string;
+  transactionDetail: string;
+  createdAtLabel: string;
+  updatedAtLabel: string;
+  deleteConfirmBody: string;
+  navBudgets: string;
+  budgetsTitle: string;
+  budgetsSubtitle: string;
+  addBudget: string;
+  editBudget: string;
+  overallBudget: string;
+  budgetAmountLabel: string;
+  budgetPeriodLabel: string;
+  budgetSpent: string;
+  budgetRemaining: string;
+  budgetOver: string;
+  budgetsSummaryTitle: string;
+  emptyBudgetsTitle: string;
+  emptyBudgetsBody: string;
+  recurringTitle: string;
+  recurringSubtitle: string;
+  recurringManage: string;
+  addRecurring: string;
+  editRecurring: string;
+  frequencyLabel: string;
+  freqDaily: string;
+  freqWeekly: string;
+  freqMonthly: string;
+  freqYearly: string;
+  intervalLabel: string;
+  dayOfMonthLabel: string;
+  startDateLabel: string;
+  endDateLabel: string;
+  nextRunLabel: string;
+  emptyRecurringTitle: string;
+  emptyRecurringBody: string;
+  noNote: string;
   emptyTransactionsTitle: string;
   emptyTransactionsBody: string;
   emptyFilteredTitle: string;
@@ -135,6 +173,44 @@ const EN: Translations = {
   errAmountPositive: 'Enter an amount greater than 0.',
   errCategoryRequired: 'Choose or type a category.',
   errInvalidDate: 'Use a valid YYYY-MM-DD calendar date.',
+  errFutureDate: 'Future dates are not allowed for transactions.',
+  done: 'Done',
+  transactionDetail: 'Transaction Detail',
+  createdAtLabel: 'Created',
+  updatedAtLabel: 'Last Updated',
+  deleteConfirmBody: 'This action cannot be undone.',
+  navBudgets: 'Budgets',
+  budgetsTitle: 'Budgets',
+  budgetsSubtitle: 'Track spending limits for the current billing cycle.',
+  addBudget: 'Add Budget',
+  editBudget: 'Edit Budget',
+  overallBudget: 'Overall (All Expenses)',
+  budgetAmountLabel: 'Limit Amount',
+  budgetPeriodLabel: 'Period',
+  budgetSpent: 'Spent',
+  budgetRemaining: 'Remaining',
+  budgetOver: 'Over budget',
+  budgetsSummaryTitle: 'Budget Status',
+  emptyBudgetsTitle: 'No budgets set yet',
+  emptyBudgetsBody: 'Create a monthly or yearly limit to monitor spending by category.',
+  recurringTitle: 'Recurring Rules',
+  recurringSubtitle: 'Automatically log repeating bills and income when you open the app.',
+  recurringManage: 'Manage Recurring Rules',
+  addRecurring: 'New Recurring Rule',
+  editRecurring: 'Edit Recurring Rule',
+  frequencyLabel: 'Frequency',
+  freqDaily: 'Daily',
+  freqWeekly: 'Weekly',
+  freqMonthly: 'Monthly',
+  freqYearly: 'Yearly',
+  intervalLabel: 'Every (interval)',
+  dayOfMonthLabel: 'Day of Month (1–31)',
+  startDateLabel: 'Start Date',
+  endDateLabel: 'End Date (optional)',
+  nextRunLabel: 'Next run',
+  emptyRecurringTitle: 'No recurring rules yet',
+  emptyRecurringBody: 'Add rent, salary, or subscriptions so they materialize automatically.',
+  noNote: 'No note',
   emptyTransactionsTitle: 'No transactions in this cycle',
   emptyTransactionsBody: 'Log your first income or expense to start tracking this billing period.',
   emptyFilteredTitle: 'No matching transactions',
@@ -230,6 +306,44 @@ const TH: Translations = {
   errAmountPositive: 'กรุณาระบุจำนวนเงินมากกว่า 0',
   errCategoryRequired: 'กรุณาเลือกหรือพิมพ์ชื่อหมวดหมู่',
   errInvalidDate: 'กรุณาใช้วันที่ที่ถูกต้องในรูปแบบ YYYY-MM-DD',
+  errFutureDate: 'ไม่อนุญาตให้เลือกวันที่ในอนาคตสำหรับรายการธุรกรรม',
+  done: 'เสร็จสิ้น',
+  transactionDetail: 'รายละเอียดรายการ',
+  createdAtLabel: 'สร้างเมื่อ',
+  updatedAtLabel: 'แก้ไขล่าสุด',
+  deleteConfirmBody: 'การลบรายการนี้ไม่สามารถย้อนกลับได้',
+  navBudgets: 'งบประมาณ',
+  budgetsTitle: 'งบประมาณ',
+  budgetsSubtitle: 'ติดตามวงเงินใช้จ่ายในรอบเดือนและรายปีปัจจุบัน',
+  addBudget: 'เพิ่มงบประมาณ',
+  editBudget: 'แก้ไขงบประมาณ',
+  overallBudget: 'ภาพรวม (รายจ่ายทั้งหมด)',
+  budgetAmountLabel: 'วงเงินงบประมาณ',
+  budgetPeriodLabel: 'รอบระยะเวลา',
+  budgetSpent: 'ใช้ไปแล้ว',
+  budgetRemaining: 'คงเหลือ',
+  budgetOver: 'เกินงบ',
+  budgetsSummaryTitle: 'สถานะงบประมาณ',
+  emptyBudgetsTitle: 'ยังไม่ได้ตั้งงบประมาณ',
+  emptyBudgetsBody: 'ตั้งวงเงินรายเดือนหรือรายปีเพื่อคุมรายจ่ายตามหมวดหมู่',
+  recurringTitle: 'รายการประจำ',
+  recurringSubtitle: 'สร้างรายการรายรับ-รายจ่ายที่เกิดซ้ำอัตโนมัติเมื่อเปิดแอป',
+  recurringManage: 'จัดการรายการประจำ',
+  addRecurring: 'เพิ่มรายการประจำ',
+  editRecurring: 'แก้ไขรายการประจำ',
+  frequencyLabel: 'ความถี่',
+  freqDaily: 'รายวัน',
+  freqWeekly: 'รายสัปดาห์',
+  freqMonthly: 'รายเดือน',
+  freqYearly: 'รายปี',
+  intervalLabel: 'ทุกๆ (รอบ)',
+  dayOfMonthLabel: 'วันที่ของเดือน (1–31)',
+  startDateLabel: 'วันเริ่มต้น',
+  endDateLabel: 'วันสิ้นสุด (ไม่บังคับ)',
+  nextRunLabel: 'รอบถัดไป',
+  emptyRecurringTitle: 'ยังไม่มีรายการประจำ',
+  emptyRecurringBody: 'เพิ่มค่าเช่า เงินเดือน หรือค่าบริการรายเดือนเพื่อให้ระบบบันทึกให้อัตโนมัติ',
+  noNote: 'ไม่มีบันทึก',
   emptyTransactionsTitle: 'ยังไม่มีรายการในรอบนี้',
   emptyTransactionsBody: 'เริ่มบันทึกรายรับหรือรายจ่ายรายการแรกของรอบบิลนี้ได้เลย',
   emptyFilteredTitle: 'ไม่พบรายการที่ตรงเงื่อนไข',

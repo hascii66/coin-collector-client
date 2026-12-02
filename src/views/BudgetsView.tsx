@@ -1,0 +1,349 @@
+import React, { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import Feather from '@expo/vector-icons/Feather';
+import { BottomSheet } from '../components/BottomSheet';
+import { BudgetProgressRow } from '../components/BudgetProgressRow';
+import { SkeletonRows } from '../components/SkeletonRows';
+import { formatMonthDisplay, type Translations } from '../utils/i18n';
+import type { BudgetsViewModel } from '../hooks/useBudgets';
+import type { BudgetPeriod, BudgetStatusDTO } from '../types/budget';
+import type { CategoryDTO } from '../types/category';
+import type { AppLanguage } from '../types/settings';
+import type { ThemePalette } from '../utils/theme';
+
+interface BudgetsViewProps {
+  vm: BudgetsViewModel;
+  categories: CategoryDTO[];
+  currency: string;
+  lang: AppLanguage;
+  theme: ThemePalette;
+  t: Translations;
+  isDesktop: boolean;
+}
+
+export function BudgetsView({
+  vm,
+  categories,
+  currency,
+  lang,
+  theme,
+  t,
+  isDesktop,
+}: BudgetsViewProps) {
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [editing, setEditing] = useState<BudgetStatusDTO | null>(null);
+  const [categoryId, setCategoryId] = useState<string | null>(null);
+  const [amount, setAmount] = useState('');
+  const [period, setPeriod] = useState<BudgetPeriod>('monthly');
+  const [localError, setLocalError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const expenseCategories = categories.filter((c) => c.type === 'expense');
+
+  const openCreate = () => {
+    setEditing(null);
+    setCategoryId(null);
+    setAmount('');
+    setPeriod('monthly');
+    setLocalError(null);
+    setSheetOpen(true);
+  };
+
+  const openEdit = (item: BudgetStatusDTO) => {
+    setEditing(item);
+    setCategoryId(item.budget.category_id);
+    setAmount(String(item.budget.amount));
+    setPeriod(item.budget.period);
+    setLocalError(null);
+    setSheetOpen(true);
+  };
+
+  const handleSave = async () => {
+    const parsed = Number(amount);
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      setLocalError(t.errAmountPositive);
+      return;
+    }
+    setSaving(true);
+    setLocalError(null);
+    const ok = editing
+      ? await vm.editBudget(editing.budget.id, { category_id: categoryId, amount: parsed, period })
+      : await vm.addBudget({ category_id: categoryId, amount: parsed, period });
+    setSaving(false);
+    if (ok) setSheetOpen(false);
+  };
+
+  const handleDelete = async () => {
+    if (!editing) return;
+    setSaving(true);
+    await vm.deleteBudget(editing.budget.id);
+    setSaving(false);
+    setSheetOpen(false);
+  };
+
+  const cycleSubtitle =
+    vm.startDate && vm.endDate
+      ? `${vm.startDate} ${t.billingRangeTo} ${vm.endDate}`
+      : undefined;
+
+  return (
+    <ScrollView
+      style={styles.root}
+      contentContainerStyle={[styles.content, isDesktop && styles.contentDesktop]}
+      showsVerticalScrollIndicator={false}
+    >
+      <View style={styles.headerRow}>
+        <View style={styles.headerText}>
+          <Text style={[styles.title, { color: theme.text }]}>{t.budgetsTitle}</Text>
+          <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+            {cycleSubtitle ?? t.budgetsSubtitle}
+          </Text>
+        </View>
+
+        <View style={styles.controls}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t.prev}
+            style={[styles.iconNavBtn, { backgroundColor: theme.card, borderColor: theme.border }]}
+            onPress={vm.prevMonth}
+          >
+            <Feather name="chevron-left" size={18} color={theme.text} />
+          </Pressable>
+          <Text style={[styles.monthText, { color: theme.text }]}>
+            {formatMonthDisplay(vm.month, lang)}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t.next}
+            style={[styles.iconNavBtn, { backgroundColor: theme.card, borderColor: theme.border }]}
+            onPress={vm.nextMonth}
+          >
+            <Feather name="chevron-right" size={18} color={theme.text} />
+          </Pressable>
+          <Pressable
+            style={[styles.addBtn, { backgroundColor: theme.action }]}
+            onPress={openCreate}
+          >
+            <Feather name="plus" size={16} color={theme.actionText} />
+            <Text style={[styles.addText, { color: theme.actionText }]}>{t.addBudget}</Text>
+          </Pressable>
+        </View>
+      </View>
+
+      {vm.error && (
+        <View style={[styles.errorBanner, { backgroundColor: theme.expenseSoft }]}>
+          <Feather name="alert-circle" size={16} color={theme.expense} />
+          <Text style={[styles.errorText, { color: theme.expense }]}>{vm.error}</Text>
+        </View>
+      )}
+
+      {vm.loading ? (
+        <SkeletonRows count={4} theme={theme} />
+      ) : vm.items.length === 0 ? (
+        <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+          <View style={[styles.emptyIconWell, { backgroundColor: theme.surface }]}>
+            <Feather name="pie-chart" size={24} color={theme.textSecondary} />
+          </View>
+          <Text style={[styles.emptyTitle, { color: theme.text }]}>{t.emptyBudgetsTitle}</Text>
+          <Text style={[styles.emptyBody, { color: theme.textSecondary }]}>
+            {t.emptyBudgetsBody}
+          </Text>
+          <Pressable style={[styles.emptyCta, { backgroundColor: theme.action }]} onPress={openCreate}>
+            <Text style={[styles.emptyCtaText, { color: theme.actionText }]}>{t.addBudget}</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <View style={styles.listWrap}>
+          {vm.items.map((item) => (
+            <View
+              key={item.budget.id}
+              style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}
+            >
+              <BudgetProgressRow
+                item={item}
+                currency={currency}
+                lang={lang}
+                theme={theme}
+                t={t}
+                onPress={() => openEdit(item)}
+              />
+            </View>
+          ))}
+        </View>
+      )}
+
+      <BottomSheet
+        visible={sheetOpen}
+        title={editing ? t.editBudget : t.addBudget}
+        closeLabel={t.cancel}
+        theme={theme}
+        onClose={() => setSheetOpen(false)}
+        footer={
+          <View style={styles.sheetFooter}>
+            {editing ? (
+              <Pressable
+                style={[styles.deleteBtn, { backgroundColor: theme.expenseSoft }]}
+                onPress={() => void handleDelete()}
+                disabled={saving}
+              >
+                <Feather name="trash-2" size={15} color={theme.expense} />
+                <Text style={[styles.deleteText, { color: theme.expense }]}>{t.delete}</Text>
+              </Pressable>
+            ) : (
+              <View />
+            )}
+            <View style={styles.footerRight}>
+              <Pressable style={styles.cancelBtn} onPress={() => setSheetOpen(false)} disabled={saving}>
+                <Text style={[styles.cancelText, { color: theme.textSecondary }]}>{t.cancel}</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.saveBtn, { backgroundColor: theme.action, opacity: saving ? 0.65 : 1 }]}
+                onPress={() => void handleSave()}
+                disabled={saving}
+              >
+                <Text style={[styles.saveText, { color: theme.actionText }]}>
+                  {saving ? t.saving : t.save}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        }
+      >
+        <View style={styles.fieldGroup}>
+          <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
+            {t.budgetPeriodLabel}
+          </Text>
+          <View style={[styles.segmented, { backgroundColor: theme.surface }]}>
+            {(['monthly', 'yearly'] as const).map((p) => {
+              const active = period === p;
+              return (
+                <Pressable
+                  key={p}
+                  onPress={() => setPeriod(p)}
+                  style={[
+                    styles.segBtn,
+                    active && { backgroundColor: theme.card, borderColor: theme.border, borderWidth: 1 },
+                  ]}
+                >
+                  <Text style={[styles.segText, { color: active ? theme.action : theme.textMuted }]}>
+                    {p === 'monthly' ? t.monthly : t.yearly}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        <View style={styles.fieldGroup}>
+          <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
+            {t.budgetAmountLabel}
+          </Text>
+          <TextInput
+            style={[
+              styles.input,
+              { backgroundColor: theme.ground, borderColor: theme.border, color: theme.text, fontVariant: ['tabular-nums'] },
+            ]}
+            placeholder={t.amountPlaceholder}
+            placeholderTextColor={theme.textMuted}
+            keyboardType="decimal-pad"
+            value={amount}
+            onChangeText={setAmount}
+          />
+        </View>
+
+        <View style={styles.fieldGroup}>
+          <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
+            {t.categoryLabel}
+          </Text>
+          <View style={styles.chips}>
+            <Pressable
+              onPress={() => setCategoryId(null)}
+              style={[
+                styles.chip,
+                {
+                  backgroundColor: categoryId === null ? theme.actionSoft : theme.surface,
+                  borderColor: categoryId === null ? theme.action : theme.border,
+                },
+              ]}
+            >
+              <Text style={[styles.chipText, { color: categoryId === null ? theme.action : theme.text }]}>
+                {t.overallBudget}
+              </Text>
+            </Pressable>
+            {expenseCategories.map((c) => {
+              const active = categoryId === c.id;
+              return (
+                <Pressable
+                  key={c.id}
+                  onPress={() => setCategoryId(c.id)}
+                  style={[
+                    styles.chip,
+                    {
+                      backgroundColor: active ? theme.actionSoft : theme.surface,
+                      borderColor: active ? theme.action : theme.border,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.chipText, { color: active ? theme.action : theme.text }]}>
+                    {c.name}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        {(localError || vm.error) && (
+          <View style={[styles.errorBanner, { backgroundColor: theme.expenseSoft }]}>
+            <Feather name="alert-circle" size={15} color={theme.expense} />
+            <Text style={[styles.errorText, { color: theme.expense }]}>
+              {localError ?? vm.error}
+            </Text>
+          </View>
+        )}
+      </BottomSheet>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  content: { padding: 16, paddingBottom: 32, gap: 14 },
+  contentDesktop: { paddingHorizontal: 32, paddingVertical: 24 },
+  headerRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
+  headerText: { gap: 2 },
+  title: { fontSize: 23, fontWeight: '800', letterSpacing: -0.4 },
+  subtitle: { fontSize: 13 },
+  controls: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  iconNavBtn: { width: 38, height: 38, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  monthText: { fontSize: 15, fontWeight: '700', minWidth: 110, textAlign: 'center' },
+  addBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 10, paddingHorizontal: 14, minHeight: 38 },
+  addText: { fontSize: 13, fontWeight: '700' },
+  listWrap: { gap: 12 },
+  card: { borderRadius: 16, borderWidth: 1, padding: 16 },
+  errorBanner: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 12 },
+  errorText: { fontSize: 13, fontWeight: '600', flex: 1 },
+  emptyCard: { borderRadius: 16, borderWidth: 1, padding: 32, alignItems: 'center', gap: 10 },
+  emptyIconWell: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  emptyTitle: { fontSize: 17, fontWeight: '700', textAlign: 'center' },
+  emptyBody: { fontSize: 14, textAlign: 'center', maxWidth: 320, lineHeight: 20 },
+  emptyCta: { marginTop: 6, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 12 },
+  emptyCtaText: { fontSize: 14, fontWeight: '700' },
+  fieldGroup: { gap: 6 },
+  fieldLabel: { fontSize: 13, fontWeight: '600' },
+  segmented: { flexDirection: 'row', borderRadius: 12, padding: 4, gap: 4 },
+  segBtn: { flex: 1, paddingVertical: 9, borderRadius: 9, alignItems: 'center', minHeight: 40, justifyContent: 'center' },
+  segText: { fontSize: 14, fontWeight: '700' },
+  input: { borderWidth: 1.5, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11, fontSize: 20, fontWeight: '800', minHeight: 48 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chip: { borderWidth: 1, borderRadius: 99, paddingHorizontal: 12, paddingVertical: 7 },
+  chipText: { fontSize: 13, fontWeight: '600' },
+  sheetFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  footerRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  deleteBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, minHeight: 44, borderRadius: 10 },
+  deleteText: { fontSize: 13, fontWeight: '700' },
+  cancelBtn: { paddingHorizontal: 14, minHeight: 44, justifyContent: 'center' },
+  cancelText: { fontSize: 14, fontWeight: '600' },
+  saveBtn: { borderRadius: 12, paddingHorizontal: 22, minHeight: 44, justifyContent: 'center' },
+  saveText: { fontSize: 14, fontWeight: '700' },
+});

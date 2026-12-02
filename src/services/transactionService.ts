@@ -1,4 +1,5 @@
 import { apiRequest } from './apiClient';
+import { getLocalTzOffsetMinutes } from '../utils/dateRange';
 import { mapTransactionToUpsertDTO } from '../utils/mappers';
 import type {
   TransactionDTO,
@@ -8,8 +9,16 @@ import type {
 
 export const transactionService = {
   listByMonth(month: string, firstDay: number): Promise<TransactionListResponseDTO> {
-    const params = new URLSearchParams({ month, first_day: String(firstDay) });
+    const params = new URLSearchParams({
+      month,
+      first_day: String(firstDay),
+      tz_offset: String(getLocalTzOffsetMinutes()),
+    });
     return apiRequest<TransactionListResponseDTO>(`/api/v1/transactions?${params.toString()}`);
+  },
+
+  getById(id: string): Promise<TransactionDTO> {
+    return apiRequest<TransactionDTO>(`/api/v1/transactions/${encodeURIComponent(id)}`);
   },
 
   create(input: UpsertTransactionRequestDTO): Promise<TransactionDTO> {

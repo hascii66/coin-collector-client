@@ -2,7 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { mapTransactionToUpsertDTO, mapCategoryToUpsertDTO, normalizeApiBaseUrl } from '../mappers.ts';
-import { shiftMonthKey, periodRange, isValidISODate, getYesterdayISO } from '../dateRange.ts';
+import {
+  shiftMonthKey,
+  periodRange,
+  isValidISODate,
+  getYesterdayISO,
+  isFutureISODate,
+} from '../dateRange.ts';
 import { transactionsToCSV, transactionsToJSON } from '../exportData.ts';
 import { formatCurrency } from '../format.ts';
 import { resolveTheme } from '../theme.ts';
@@ -63,6 +69,12 @@ test('isValidISODate rejects impossible calendar dates like 2026-02-30', () => {
   assert.equal(isValidISODate('2026-02-30'), false);
   assert.equal(isValidISODate('2026-13-01'), false);
   assert.equal(isValidISODate('bad-date'), false);
+});
+
+test('isFutureISODate rejects dates after today while allowing today and past', () => {
+  assert.equal(isFutureISODate('2026-12-03', '2026-12-02'), true);
+  assert.equal(isFutureISODate('2026-12-02', '2026-12-02'), false);
+  assert.equal(isFutureISODate('2026-12-01', '2026-12-02'), false);
 });
 
 test('transactionsToCSV escapes RFC-4180 punctuation and neutralizes spreadsheet formulas', () => {

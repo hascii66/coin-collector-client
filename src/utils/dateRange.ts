@@ -43,3 +43,18 @@ export function isValidISODate(value: string): boolean {
   const dt = new Date(Date.UTC(y, m - 1, d));
   return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
 }
+
+export function isFutureISODate(value: string, todayISO: string = getTodayISO()): boolean {
+  return isValidISODate(value) && value > todayISO;
+}
+
+export function isoToLocalDate(value: string): Date {
+  if (!isValidISODate(value)) return new Date();
+  const [y, m, d] = value.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+// Positive minutes east of UTC (e.g. UTC+7 Bangkok = +420).
+export function getLocalTzOffsetMinutes(now: Date = new Date()): number {
+  return -now.getTimezoneOffset();
+}

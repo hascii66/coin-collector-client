@@ -18,6 +18,7 @@ export interface ThemePalette {
   incomeSoft: string;
   expense: string;
   expenseSoft: string;
+  warning: string;
   warningBg: string;
   warningText: string;
   backdrop: string;
@@ -42,6 +43,7 @@ export const LIGHT_THEME: ThemePalette = {
   incomeSoft: '#E8F5EE',
   expense: '#C02E2E',
   expenseSoft: '#FDECEC',
+  warning: '#D97706',
   warningBg: '#FEF3C7',
   warningText: '#78350F',
   backdrop: 'rgba(0, 0, 0, 0.45)',
@@ -66,6 +68,7 @@ export const DARK_THEME: ThemePalette = {
   incomeSoft: '#192920',
   expense: '#F87171',
   expenseSoft: '#2D1B1B',
+  warning: '#FBBF24',
   warningBg: '#332814',
   warningText: '#FDE68A',
   backdrop: 'rgba(0, 0, 0, 0.68)',

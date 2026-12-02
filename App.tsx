@@ -13,12 +13,16 @@ import { StatusBar } from 'expo-status-bar';
 import { NavigationShell, type AppTab } from './src/components/TabBar';
 import { TransactionFormModal } from './src/components/TransactionFormModal';
 import { useAuthViewModel } from './src/hooks/useAuthViewModel';
+import { useBudgets } from './src/hooks/useBudgets';
 import { useCategoriesViewModel } from './src/hooks/useCategoriesViewModel';
+import { useRecurring } from './src/hooks/useRecurring';
 import { useReportsViewModel } from './src/hooks/useReportsViewModel';
 import { useSettingsViewModel } from './src/hooks/useSettingsViewModel';
 import { useTransactionsViewModel } from './src/hooks/useTransactionsViewModel';
 import { AuthView } from './src/views/AuthView';
+import { BudgetsView } from './src/views/BudgetsView';
 import { CategoriesView } from './src/views/CategoriesView';
+import { RecurringView } from './src/views/RecurringView';
 import { ReportsView } from './src/views/ReportsView';
 import { SettingsView } from './src/views/SettingsView';
 import { TransactionsView } from './src/views/TransactionsView';
@@ -28,6 +32,7 @@ const APP_ICON = require('./assets/icon.png');
 
 export default function App() {
   const [tab, setTab] = useState<AppTab>('transactions');
+  const [showRecurring, setShowRecurring] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<TransactionDTO | null>(null);
 
@@ -41,15 +46,27 @@ export default function App() {
 
   const txVM = useTransactionsViewModel(authed, settings.firstDayOfMonth);
   const catVM = useCategoriesViewModel(authed);
+  const budVM = useBudgets(
+    authed && (tab === 'budgets' || tab === 'reports'),
+    settings.firstDayOfMonth
+  );
   const repVM = useReportsViewModel(authed && tab === 'reports', settings.firstDayOfMonth);
+  const recVM = useRecurring(authed && tab === 'settings' && showRecurring);
 
-  // Sync browser ground, color-scheme, and selection accent on web for cohesive light/dark chrome.
+  // Sync browser ground and color-scheme on web for cohesive light/dark chrome.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     document.documentElement.style.backgroundColor = theme.ground;
     document.documentElement.style.colorScheme = theme.mode;
     document.body.style.backgroundColor = theme.ground;
   }, [theme.ground, theme.mode]);
+
+  const handleSelectTab = (next: AppTab) => {
+    setTab(next);
+    if (next !== 'settings') {
+      setShowRecurring(false);
+    }
+  };
 
   const openQuickAdd = () => {
     txVM.clearError();
@@ -103,12 +120,10 @@ export default function App() {
           onEdit={openEditTx}
         />
       )}
-      {tab === 'categories' && (
-        <CategoriesView vm={catVM} theme={theme} t={t} isDesktop={isDesktop} />
-      )}
-      {tab === 'reports' && (
-        <ReportsView
-          vm={repVM}
+      {tab === 'budgets' && (
+        <BudgetsView
+          vm={budVM}
+          categories={catVM.categories}
           currency={settings.currency}
           lang={settings.language}
           theme={theme}
@@ -116,14 +131,43 @@ export default function App() {
           isDesktop={isDesktop}
         />
       )}
-      {tab === 'settings' && (
-        <SettingsView
-          vm={settingsVM}
-          userEmail={authVM.user.email}
+      {tab === 'categories' && (
+        <CategoriesView vm={catVM} theme={theme} t={t} isDesktop={isDesktop} />
+      )}
+      {tab === 'reports' && (
+        <ReportsView
+          vm={repVM}
+          budgets={budVM.items}
+          currency={settings.currency}
+          lang={settings.language}
+          theme={theme}
+          t={t}
           isDesktop={isDesktop}
-          onSignOut={authVM.signOut}
         />
       )}
+      {tab === 'settings' &&
+        (showRecurring ? (
+          <RecurringView
+            vm={recVM}
+            categories={catVM.categories}
+            currency={settings.currency}
+            lang={settings.language}
+            theme={theme}
+            t={t}
+            isDesktop={isDesktop}
+            onBack={() => setShowRecurring(false)}
+            onChanged={() => void txVM.refresh()}
+          />
+        ) : (
+          <SettingsView
+            vm={settingsVM}
+            userEmail={authVM.user.email}
+            isDesktop={isDesktop}
+            onSignOut={authVM.signOut}
+            onOpenRecurring={() => setShowRecurring(true)}
+            onOpenCategories={() => setTab('categories')}
+          />
+        ))}
     </View>
   );
 
@@ -135,7 +179,7 @@ export default function App() {
         <View style={styles.desktopShell}>
           <NavigationShell
             active={tab}
-            onSelect={setTab}
+            onSelect={handleSelectTab}
             onQuickAdd={openQuickAdd}
             isDesktop
             theme={theme}
@@ -167,7 +211,7 @@ export default function App() {
 
           <NavigationShell
             active={tab}
-            onSelect={setTab}
+            onSelect={handleSelectTab}
             onQuickAdd={openQuickAdd}
             isDesktop={false}
             theme={theme}
@@ -191,16 +235,16 @@ export default function App() {
           const ok = editingTx
             ? await txVM.editTransaction(editingTx.id, input)
             : await txVM.addTransaction(input);
-          if (ok && tab === 'reports') {
-            void repVM.refresh();
+          if (ok) {
+            if (tab === 'reports') void repVM.refresh();
+            if (tab === 'budgets' || tab === 'reports') void budVM.refresh();
           }
           return ok;
         }}
         onDelete={async (id) => {
           await txVM.deleteTransaction(id);
-          if (tab === 'reports') {
-            void repVM.refresh();
-          }
+          if (tab === 'reports') void repVM.refresh();
+          if (tab === 'budgets' || tab === 'reports') void budVM.refresh();
         }}
       />
     </SafeAreaView>
@@ -231,5 +275,5 @@ const styles = StyleSheet.create({
   mobileMeta: { fontSize: 12, fontWeight: '600' },
   mobileBody: { flex: 1 },
   workspace: { flex: 1, width: '100%' },
-  workspaceDesktop: { maxWidth: 1040 },
+  workspaceDesktop: { maxWidth: 1120 },
 });

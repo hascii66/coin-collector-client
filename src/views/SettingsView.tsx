@@ -14,6 +14,8 @@ interface SettingsViewProps {
   userEmail: string;
   isDesktop: boolean;
   onSignOut: () => Promise<void>;
+  onOpenRecurring: () => void;
+  onOpenCategories?: () => void;
 }
 
 const DAY_ROWS = [
@@ -23,7 +25,14 @@ const DAY_ROWS = [
   [22, 23, 24, 25, 26, 27, 28],
 ];
 
-export function SettingsView({ vm, userEmail, isDesktop, onSignOut }: SettingsViewProps) {
+export function SettingsView({
+  vm,
+  userEmail,
+  isDesktop,
+  onSignOut,
+  onOpenRecurring,
+  onOpenCategories,
+}: SettingsViewProps) {
   const { theme, t, settings } = vm;
   const [daySheetOpen, setDaySheetOpen] = useState(false);
 
@@ -188,6 +197,54 @@ export function SettingsView({ vm, userEmail, isDesktop, onSignOut }: SettingsVi
           </View>
           <Feather name="chevron-right" size={18} color={theme.textMuted} />
         </Pressable>
+      </View>
+
+      <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+        <Text style={[styles.sectionTitle, { color: theme.text }]}>{t.recurringTitle}</Text>
+        <Text style={[styles.hint, { color: theme.textSecondary }]}>{t.recurringSubtitle}</Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={onOpenRecurring}
+          style={({ pressed }) => [
+            styles.pickerRow,
+            {
+              backgroundColor: pressed ? theme.surfaceMuted : theme.surface,
+              borderColor: theme.border,
+            },
+          ]}
+        >
+          <View style={styles.pickerLeft}>
+            <View style={[styles.pickerIcon, { backgroundColor: theme.actionSoft }]}>
+              <Feather name="repeat" size={16} color={theme.action} />
+            </View>
+            <Text style={[styles.pickerValue, { color: theme.text }]}>{t.recurringManage}</Text>
+          </View>
+          <Feather name="chevron-right" size={18} color={theme.textMuted} />
+        </Pressable>
+
+        {!isDesktop && onOpenCategories ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={onOpenCategories}
+            style={({ pressed }) => [
+              styles.pickerRow,
+              {
+                backgroundColor: pressed ? theme.surfaceMuted : theme.surface,
+                borderColor: theme.border,
+              },
+            ]}
+          >
+            <View style={styles.pickerLeft}>
+              <View style={[styles.pickerIcon, { backgroundColor: theme.actionSoft }]}>
+                <Feather name="tag" size={16} color={theme.action} />
+              </View>
+              <Text style={[styles.pickerValue, { color: theme.text }]}>
+                {t.customCategories}
+              </Text>
+            </View>
+            <Feather name="chevron-right" size={18} color={theme.textMuted} />
+          </Pressable>
+        ) : null}
       </View>
 
       <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>

@@ -2,15 +2,18 @@ import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { BarChart, type BarItem } from '../components/BarChart';
+import { BudgetProgressRow } from '../components/BudgetProgressRow';
 import { SkeletonRows } from '../components/SkeletonRows';
 import { SummaryCard } from '../components/SummaryCard';
 import { formatMonthDisplay, type Translations } from '../utils/i18n';
 import type { ReportsViewModel } from '../hooks/useReportsViewModel';
+import type { BudgetStatusDTO } from '../types/budget';
 import type { AppLanguage } from '../types/settings';
 import type { ThemePalette } from '../utils/theme';
 
 interface ReportsViewProps {
   vm: ReportsViewModel;
+  budgets?: BudgetStatusDTO[];
   currency: string;
   lang: AppLanguage;
   theme: ThemePalette;
@@ -18,7 +21,7 @@ interface ReportsViewProps {
   isDesktop: boolean;
 }
 
-export function ReportsView({ vm, currency, lang, theme, t, isDesktop }: ReportsViewProps) {
+export function ReportsView({ vm, budgets = [], currency, lang, theme, t, isDesktop }: ReportsViewProps) {
   const activeIncome = vm.mode === 'monthly' ? vm.monthly?.income ?? 0 : vm.yearly?.income ?? 0;
   const activeExpense = vm.mode === 'monthly' ? vm.monthly?.expense ?? 0 : vm.yearly?.expense ?? 0;
   const totalFlow = activeIncome + activeExpense;
@@ -156,6 +159,26 @@ export function ReportsView({ vm, currency, lang, theme, t, isDesktop }: Reports
               emptyText={t.emptyReport}
             />
           </View>
+
+          {budgets.length > 0 && (
+            <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>
+                {t.budgetsSummaryTitle}
+              </Text>
+              <View style={{ gap: 14 }}>
+                {budgets.map((b) => (
+                  <BudgetProgressRow
+                    key={b.budget.id}
+                    item={b}
+                    currency={currency}
+                    lang={lang}
+                    theme={theme}
+                    t={t}
+                  />
+                ))}
+              </View>
+            </View>
+          )}
         </>
       ) : vm.mode === 'yearly' && vm.yearly ? (
         <>
