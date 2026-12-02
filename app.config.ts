@@ -27,8 +27,13 @@ const config: ExpoConfig = {
     name: 'CoinCollector',
     shortName: 'CoinCollector',
     display: 'standalone',
-    themeColor: '#1B6B46',
+    themeColor: '#85CCD1',
     backgroundColor: '#F5F5F7',
+    splash: {
+      image: './assets/splash-icon.png',
+      resizeMode: 'contain',
+      backgroundColor: '#F5F5F7',
+    },
   },
   experiments: {
     baseUrl,

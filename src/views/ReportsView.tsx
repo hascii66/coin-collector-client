@@ -68,7 +68,7 @@ export function ReportsView({ vm, budgets = [], currency, lang, theme, t, isDesk
                 ]}
                 onPress={() => vm.setMode(m)}
               >
-                <Text style={[styles.segText, { color: active ? theme.action : theme.textMuted }]}>
+                <Text style={[styles.segText, { color: active ? theme.actionInk : theme.textMuted }]}>
                   {m === 'monthly' ? t.monthly : t.yearly}
                 </Text>
               </Pressable>

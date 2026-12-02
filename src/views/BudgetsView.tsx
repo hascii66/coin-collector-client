@@ -225,7 +225,7 @@ export function BudgetsView({
                     active && { backgroundColor: theme.card, borderColor: theme.border, borderWidth: 1 },
                   ]}
                 >
-                  <Text style={[styles.segText, { color: active ? theme.action : theme.textMuted }]}>
+                  <Text style={[styles.segText, { color: active ? theme.actionInk : theme.textMuted }]}>
                     {p === 'monthly' ? t.monthly : t.yearly}
                   </Text>
                 </Pressable>
@@ -262,11 +262,11 @@ export function BudgetsView({
                 styles.chip,
                 {
                   backgroundColor: categoryId === null ? theme.actionSoft : theme.surface,
-                  borderColor: categoryId === null ? theme.action : theme.border,
+                  borderColor: categoryId === null ? theme.actionInk : theme.border,
                 },
               ]}
             >
-              <Text style={[styles.chipText, { color: categoryId === null ? theme.action : theme.text }]}>
+              <Text style={[styles.chipText, { color: categoryId === null ? theme.actionInk : theme.text }]}>
                 {t.overallBudget}
               </Text>
             </Pressable>
@@ -280,11 +280,11 @@ export function BudgetsView({
                     styles.chip,
                     {
                       backgroundColor: active ? theme.actionSoft : theme.surface,
-                      borderColor: active ? theme.action : theme.border,
+                      borderColor: active ? theme.actionInk : theme.border,
                     },
                   ]}
                 >
-                  <Text style={[styles.chipText, { color: active ? theme.action : theme.text }]}>
+                  <Text style={[styles.chipText, { color: active ? theme.actionInk : theme.text }]}>
                     {c.name}
                   </Text>
                 </Pressable>

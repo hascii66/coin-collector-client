@@ -134,14 +134,14 @@ export function CategoriesView({ vm, theme, t, isDesktop }: CategoriesViewProps)
                     styles.iconOption,
                     {
                       backgroundColor: active ? theme.actionSoft : theme.surface,
-                      borderColor: active ? theme.action : theme.border,
+                      borderColor: active ? theme.actionInk : theme.border,
                     },
                   ]}
                 >
                   <Feather
                     name={preset}
                     size={17}
-                    color={active ? theme.action : theme.textSecondary}
+                    color={active ? theme.actionInk : theme.textSecondary}
                   />
                 </Pressable>
               );
@@ -187,14 +187,14 @@ export function CategoriesView({ vm, theme, t, isDesktop }: CategoriesViewProps)
                 styles.filterPill,
                 {
                   backgroundColor: active ? theme.actionSoft : theme.card,
-                  borderColor: active ? theme.action : theme.border,
+                  borderColor: active ? theme.actionInk : theme.border,
                 },
               ]}
             >
               <Text
                 style={[
                   styles.filterText,
-                  { color: active ? theme.action : theme.textSecondary },
+                  { color: active ? theme.actionInk : theme.textSecondary },
                 ]}
               >
                 {f.label}

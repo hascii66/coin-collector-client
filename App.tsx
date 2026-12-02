@@ -1,6 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from "react";
 import {
-  ActivityIndicator,
   Image,
   Platform,
   SafeAreaView,
@@ -8,30 +7,31 @@ import {
   Text,
   useWindowDimensions,
   View,
-} from 'react-native';
-import { StatusBar } from 'expo-status-bar';
-import { NavigationShell, type AppTab } from './src/components/TabBar';
-import { TransactionFormModal } from './src/components/TransactionFormModal';
-import { useAuthViewModel } from './src/hooks/useAuthViewModel';
-import { useBudgets } from './src/hooks/useBudgets';
-import { useCategoriesViewModel } from './src/hooks/useCategoriesViewModel';
-import { useRecurring } from './src/hooks/useRecurring';
-import { useReportsViewModel } from './src/hooks/useReportsViewModel';
-import { useSettingsViewModel } from './src/hooks/useSettingsViewModel';
-import { useTransactionsViewModel } from './src/hooks/useTransactionsViewModel';
-import { AuthView } from './src/views/AuthView';
-import { BudgetsView } from './src/views/BudgetsView';
-import { CategoriesView } from './src/views/CategoriesView';
-import { RecurringView } from './src/views/RecurringView';
-import { ReportsView } from './src/views/ReportsView';
-import { SettingsView } from './src/views/SettingsView';
-import { TransactionsView } from './src/views/TransactionsView';
-import type { TransactionDTO } from './src/types/transaction';
+} from "react-native";
+import { StatusBar } from "expo-status-bar";
+import { SplashScreen } from "./src/components/SplashScreen";
+import { NavigationShell, type AppTab } from "./src/components/TabBar";
+import { TransactionFormModal } from "./src/components/TransactionFormModal";
+import { useAuthViewModel } from "./src/hooks/useAuthViewModel";
+import { useBudgets } from "./src/hooks/useBudgets";
+import { useCategoriesViewModel } from "./src/hooks/useCategoriesViewModel";
+import { useRecurring } from "./src/hooks/useRecurring";
+import { useReportsViewModel } from "./src/hooks/useReportsViewModel";
+import { useSettingsViewModel } from "./src/hooks/useSettingsViewModel";
+import { useTransactionsViewModel } from "./src/hooks/useTransactionsViewModel";
+import { AuthView } from "./src/views/AuthView";
+import { BudgetsView } from "./src/views/BudgetsView";
+import { CategoriesView } from "./src/views/CategoriesView";
+import { RecurringView } from "./src/views/RecurringView";
+import { ReportsView } from "./src/views/ReportsView";
+import { SettingsView } from "./src/views/SettingsView";
+import { TransactionsView } from "./src/views/TransactionsView";
+import type { TransactionDTO } from "./src/types/transaction";
 
-const APP_ICON = require('./assets/icon.png');
+const APP_ICON = require("./assets/icon.png");
 
 export default function App() {
-  const [tab, setTab] = useState<AppTab>('transactions');
+  const [tab, setTab] = useState<AppTab>("transactions");
   const [showRecurring, setShowRecurring] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<TransactionDTO | null>(null);
@@ -47,34 +47,53 @@ export default function App() {
   const txVM = useTransactionsViewModel(authed, settings.firstDayOfMonth);
   const catVM = useCategoriesViewModel(authed);
   const budVM = useBudgets(
-    authed && (tab === 'budgets' || tab === 'reports'),
-    settings.firstDayOfMonth
+    authed && (tab === "budgets" || tab === "reports"),
+    settings.firstDayOfMonth,
   );
-  const repVM = useReportsViewModel(authed && tab === 'reports', settings.firstDayOfMonth);
-  const recVM = useRecurring(authed && tab === 'settings' && showRecurring);
+  const repVM = useReportsViewModel(
+    authed && tab === "reports",
+    settings.firstDayOfMonth,
+  );
+  const recVM = useRecurring(authed && tab === "settings" && showRecurring);
 
   // Lock mobile web root to dynamic viewport height (100dvh) so top/bottom bars stay pinned.
   useEffect(() => {
-    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    if (Platform.OS !== "web" || typeof document === "undefined") return;
     document.documentElement.style.backgroundColor = theme.ground;
     document.documentElement.style.colorScheme = theme.mode;
-    document.documentElement.style.height = '100dvh';
-    document.documentElement.style.overflow = 'hidden';
+    document.documentElement.style.height = "100dvh";
+    document.documentElement.style.overflow = "hidden";
     document.body.style.backgroundColor = theme.ground;
-    document.body.style.height = '100dvh';
-    document.body.style.overflow = 'hidden';
-    document.body.style.overscrollBehavior = 'none';
-    const rootEl = document.getElementById('root');
+    document.body.style.height = "100dvh";
+    document.body.style.overflow = "hidden";
+    document.body.style.overscrollBehavior = "none";
+    const rootEl = document.getElementById("root");
     if (rootEl) {
-      rootEl.style.height = '100dvh';
-      rootEl.style.maxHeight = '100dvh';
-      rootEl.style.overflow = 'hidden';
+      rootEl.style.height = "100dvh";
+      rootEl.style.maxHeight = "100dvh";
+      rootEl.style.overflow = "hidden";
     }
   }, [theme.ground, theme.mode]);
 
+  // Dismiss static pre-JS PWA splash smoothly once auth state resolves.
+  useEffect(() => {
+    if (
+      Platform.OS !== "web" ||
+      typeof document === "undefined" ||
+      authVM.loading
+    )
+      return;
+    const splash = document.getElementById("pwa-splash");
+    if (!splash) return;
+    splash.style.pointerEvents = "none";
+    splash.style.opacity = "0";
+    const timer = setTimeout(() => splash.remove(), 220);
+    return () => clearTimeout(timer);
+  }, [authVM.loading]);
+
   const handleSelectTab = (next: AppTab) => {
     setTab(next);
-    if (next !== 'settings') {
+    if (next !== "settings") {
       setShowRecurring(false);
     }
   };
@@ -93,9 +112,9 @@ export default function App() {
 
   if (authVM.loading) {
     return (
-      <SafeAreaView style={[styles.centered, { backgroundColor: theme.ground }]}>
-        <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
-        <ActivityIndicator size="large" color={theme.action} />
+      <SafeAreaView style={[styles.root, { backgroundColor: theme.ground }]}>
+        <StatusBar style={theme.mode === "dark" ? "light" : "dark"} />
+        <SplashScreen theme={theme} t={t} />
       </SafeAreaView>
     );
   }
@@ -103,7 +122,7 @@ export default function App() {
   if (!authVM.user) {
     return (
       <SafeAreaView style={[styles.root, { backgroundColor: theme.ground }]}>
-        <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
+        <StatusBar style={theme.mode === "dark" ? "light" : "dark"} />
         <AuthView
           vm={authVM}
           theme={theme}
@@ -118,7 +137,7 @@ export default function App() {
 
   const activeScreen = (
     <View style={[styles.workspace, isDesktop && styles.workspaceDesktop]}>
-      {tab === 'transactions' && (
+      {tab === "transactions" && (
         <TransactionsView
           vm={txVM}
           categories={catVM.categories}
@@ -131,7 +150,7 @@ export default function App() {
           onEdit={openEditTx}
         />
       )}
-      {tab === 'budgets' && (
+      {tab === "budgets" && (
         <BudgetsView
           vm={budVM}
           categories={catVM.categories}
@@ -142,10 +161,10 @@ export default function App() {
           isDesktop={isDesktop}
         />
       )}
-      {tab === 'categories' && (
+      {tab === "categories" && (
         <CategoriesView vm={catVM} theme={theme} t={t} isDesktop={isDesktop} />
       )}
-      {tab === 'reports' && (
+      {tab === "reports" && (
         <ReportsView
           vm={repVM}
           budgets={budVM.items}
@@ -156,7 +175,7 @@ export default function App() {
           isDesktop={isDesktop}
         />
       )}
-      {tab === 'settings' &&
+      {tab === "settings" &&
         (showRecurring ? (
           <RecurringView
             vm={recVM}
@@ -176,7 +195,7 @@ export default function App() {
             isDesktop={isDesktop}
             onSignOut={authVM.signOut}
             onOpenRecurring={() => setShowRecurring(true)}
-            onOpenCategories={() => setTab('categories')}
+            onOpenCategories={() => setTab("categories")}
           />
         ))}
     </View>
@@ -184,7 +203,7 @@ export default function App() {
 
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: theme.ground }]}>
-      <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
+      <StatusBar style={theme.mode === "dark" ? "light" : "dark"} />
 
       {isDesktop ? (
         <View style={styles.desktopShell}>
@@ -206,13 +225,18 @@ export default function App() {
           <View
             style={[
               styles.mobileTopBar,
-              Platform.OS === 'web' && ({ paddingTop: 'calc(11px + env(safe-area-inset-top))' } as object),
+              Platform.OS === "web" &&
+                ({
+                  paddingTop: "calc(11px + env(safe-area-inset-top))",
+                } as object),
               { backgroundColor: theme.card, borderColor: theme.border },
             ]}
           >
             <View style={styles.mobileBrandRow}>
               <Image source={APP_ICON} style={styles.mobileBrandIcon} />
-              <Text style={[styles.mobileBrand, { color: theme.text }]}>{t.appName}</Text>
+              <Text style={[styles.mobileBrand, { color: theme.text }]}>
+                {t.appName}
+              </Text>
             </View>
             <Text style={[styles.mobileMeta, { color: theme.textMuted }]}>
               {settings.currency} · {t.dayPrefix} {settings.firstDayOfMonth}
@@ -248,15 +272,15 @@ export default function App() {
             ? await txVM.editTransaction(editingTx.id, input)
             : await txVM.addTransaction(input);
           if (ok) {
-            if (tab === 'reports') void repVM.refresh();
-            if (tab === 'budgets' || tab === 'reports') void budVM.refresh();
+            if (tab === "reports") void repVM.refresh();
+            if (tab === "budgets" || tab === "reports") void budVM.refresh();
           }
           return ok;
         }}
         onDelete={async (id) => {
           await txVM.deleteTransaction(id);
-          if (tab === 'reports') void repVM.refresh();
-          if (tab === 'budgets' || tab === 'reports') void budVM.refresh();
+          if (tab === "reports") void repVM.refresh();
+          if (tab === "budgets" || tab === "reports") void budVM.refresh();
         }}
       />
     </SafeAreaView>
@@ -264,29 +288,33 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, minHeight: 0, overflow: 'hidden' },
-  centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  desktopShell: { flex: 1, flexDirection: 'row', minHeight: 0 },
-  desktopMain: { flex: 1, alignItems: 'center', minHeight: 0, overflow: 'hidden' },
-  mobileShell: { flex: 1, minHeight: 0, overflow: 'hidden' },
+  root: { flex: 1, minHeight: 0, overflow: "hidden" },
+  desktopShell: { flex: 1, flexDirection: "row", minHeight: 0 },
+  desktopMain: {
+    flex: 1,
+    alignItems: "center",
+    minHeight: 0,
+    overflow: "hidden",
+  },
+  mobileShell: { flex: 1, minHeight: 0, overflow: "hidden" },
   mobileTopBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     paddingHorizontal: 16,
     paddingVertical: 11,
     borderBottomWidth: 1,
     flexShrink: 0,
   },
-  mobileBrandRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  mobileBrandRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   mobileBrandIcon: {
     width: 30,
     height: 30,
     borderRadius: 15,
   },
-  mobileBrand: { fontSize: 17, fontWeight: '800', letterSpacing: -0.3 },
-  mobileMeta: { fontSize: 12, fontWeight: '600' },
-  mobileBody: { flex: 1, minHeight: 0, overflow: 'hidden' },
-  workspace: { flex: 1, width: '100%', minHeight: 0 },
+  mobileBrand: { fontSize: 17, fontWeight: "800", letterSpacing: -0.3 },
+  mobileMeta: { fontSize: 12, fontWeight: "600" },
+  mobileBody: { flex: 1, minHeight: 0, overflow: "hidden" },
+  workspace: { flex: 1, width: "100%", minHeight: 0 },
   workspaceDesktop: { maxWidth: 1120 },
 });

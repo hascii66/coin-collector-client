@@ -124,14 +124,14 @@ export function TransactionsView({
             style={[styles.exportBtn, { backgroundColor: theme.card, borderColor: theme.border }]}
             onPress={() => void vm.exportCSV()}
           >
-            <Feather name="download" size={14} color={theme.action} />
+            <Feather name="download" size={14} color={theme.actionInk} />
             <Text style={[styles.exportText, { color: theme.text }]}>{t.exportCSV}</Text>
           </Pressable>
           <Pressable
             style={[styles.exportBtn, { backgroundColor: theme.card, borderColor: theme.border }]}
             onPress={() => void vm.exportJSON()}
           >
-            <Feather name="code" size={14} color={theme.action} />
+            <Feather name="code" size={14} color={theme.actionInk} />
             <Text style={[styles.exportText, { color: theme.text }]}>{t.exportJSON}</Text>
           </Pressable>
         </View>
@@ -169,14 +169,14 @@ export function TransactionsView({
                   styles.filterPill,
                   {
                     backgroundColor: active ? theme.actionSoft : theme.card,
-                    borderColor: active ? theme.action : theme.border,
+                    borderColor: active ? theme.actionInk : theme.border,
                   },
                 ]}
               >
                 <Text
                   style={[
                     styles.filterPillText,
-                    { color: active ? theme.action : theme.textSecondary },
+                    { color: active ? theme.actionInk : theme.textSecondary },
                   ]}
                 >
                   {f.label}

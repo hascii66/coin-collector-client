@@ -229,7 +229,7 @@ export function TransactionFormModal({
     styles.input,
     {
       backgroundColor: theme.ground,
-      borderColor: focusedField === field ? theme.action : theme.border,
+      borderColor: focusedField === field ? theme.actionInk : theme.border,
       color: theme.text,
     },
   ];
@@ -370,7 +370,7 @@ export function TransactionFormModal({
                     styles.chip,
                     {
                       backgroundColor: selected ? theme.actionSoft : theme.surface,
-                      borderColor: selected ? theme.action : theme.border,
+                      borderColor: selected ? theme.actionInk : theme.border,
                     },
                   ]}
                   onPress={() => {
@@ -383,12 +383,12 @@ export function TransactionFormModal({
                     categoryName={c.name}
                     type={c.type}
                     size={13}
-                    color={selected ? theme.action : theme.textSecondary}
+                    color={selected ? theme.actionInk : theme.textSecondary}
                   />
                   <Text
                     style={[
                       styles.chipText,
-                      { color: selected ? theme.action : theme.text },
+                      { color: selected ? theme.actionInk : theme.text },
                     ]}
                   >
                     {c.name}
@@ -428,11 +428,11 @@ export function TransactionFormModal({
                       styles.chip,
                       {
                         backgroundColor: active ? theme.actionSoft : theme.surface,
-                        borderColor: active ? theme.action : theme.border,
+                        borderColor: active ? theme.actionInk : theme.border,
                       },
                     ]}
                   >
-                    <Text style={[styles.chipText, { color: active ? theme.action : theme.text }]}>
+                    <Text style={[styles.chipText, { color: active ? theme.actionInk : theme.text }]}>
                       {f.label}
                     </Text>
                   </Pressable>

@@ -13,6 +13,7 @@ export interface ThemePalette {
   textMuted: string;
   action: string;
   actionText: string;
+  actionInk: string;
   actionSoft: string;
   income: string;
   incomeSoft: string;
@@ -36,9 +37,10 @@ export const LIGHT_THEME: ThemePalette = {
   text: '#111113',
   textSecondary: '#52525B',
   textMuted: '#71717A',
-  action: '#1B6B46',
-  actionText: '#FFFFFF',
-  actionSoft: '#E8F3ED',
+  action: '#85CCD1',
+  actionText: '#0D2426',
+  actionInk: '#1B7A82',
+  actionSoft: '#E6F5F6',
   income: '#157347',
   incomeSoft: '#E8F5EE',
   expense: '#C02E2E',
@@ -61,9 +63,10 @@ export const DARK_THEME: ThemePalette = {
   text: '#F4F4F5',
   textSecondary: '#A1A1AA',
   textMuted: '#7E7E87',
-  action: '#34B374',
-  actionText: '#0A1610',
-  actionSoft: '#1B2B23',
+  action: '#85CCD1',
+  actionText: '#0B1A1C',
+  actionInk: '#85CCD1',
+  actionSoft: '#162B2E',
   income: '#3FD088',
   incomeSoft: '#192920',
   expense: '#F87171',

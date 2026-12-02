@@ -1,6 +1,6 @@
 # CoinCollector Design System
 
-Visual system: **Banknote Dollar Green** palette on the **Consumer Surface** adaptive layout (`seed:e10c9321b7465b36`, palette pinned by user), supporting **Light/Dark** modes and **English (`en`) / Thai (`th`)**.
+Visual system: **Pantone 14-4812 TCX Aqua Splash (`#85CCD1`)** accent on pure neutral **Consumer Surface** adaptive layout, supporting **Light/Dark** modes and **English (`en`) / Thai (`th`)**.
 
 ## Color Tokens (`src/utils/theme.ts`)
 
@@ -13,9 +13,10 @@ Visual system: **Banknote Dollar Green** palette on the **Consumer Surface** ada
 | `text` | `#111113` | `#F4F4F5` | Primary headings, labels, balances |
 | `textSecondary` | `#52525B` | `#A1A1AA` | Descriptions, notes, inactive controls |
 | `textMuted` | `#71717A` | `#7E7E87` | Dates, counts, placeholders |
-| `action` | `#1B6B46` | `#34B374` | Dollar green reserved strictly for buttons, active states, and input focus |
-| `actionText` | `#FFFFFF` | `#0A1610` | High-contrast label text on `action` buttons |
-| `actionSoft` | `#E8F3ED` | `#1B2B23` | Active nav pill and selected chip fill |
+| `action` | `#85CCD1` | `#85CCD1` | True Pantone Aqua Splash reserved for solid primary buttons, FAB, and selected day fill |
+| `actionText` | `#0D2426` | `#0B1A1C` | High-contrast dark ink on `action` buttons (`~8.9:1` / `~9.8:1`) |
+| `actionInk` | `#1B7A82` | `#85CCD1` | Accessible aqua text, icons, borders, and focus rings on light/dark surfaces (`~5.1:1` / `~9.8:1`) |
+| `actionSoft` | `#E6F5F6` | `#162B2E` | Active nav pill, icon wells, and selected chip fill |
 | `income` / `incomeSoft` | `#157347` / `#E8F5EE` | `#3FD088` / `#192920` | Money-in figures and inflow badges |
 | `expense` / `expenseSoft` | `#C02E2E` / `#FDECEC` | `#F87171` / `#2D1B1B` | Money-out figures, outflow badges, errors |
 

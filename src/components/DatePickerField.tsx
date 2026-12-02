@@ -59,14 +59,14 @@ export function DatePickerField({
                     styles.quickChip,
                     {
                       backgroundColor: active ? theme.actionSoft : theme.surface,
-                      borderColor: active ? theme.action : theme.border,
+                      borderColor: active ? theme.actionInk : theme.border,
                     },
                   ]}
                 >
                   <Text
                     style={[
                       styles.quickText,
-                      { color: active ? theme.action : theme.textSecondary },
+                      { color: active ? theme.actionInk : theme.textSecondary },
                     ]}
                   >
                     {chip.text}
@@ -116,7 +116,7 @@ export function DatePickerField({
             ]}
           >
             <View style={styles.nativeLeft}>
-              <Feather name="calendar" size={16} color={theme.action} />
+              <Feather name="calendar" size={16} color={theme.actionInk} />
               <Text style={[styles.nativeValue, { color: theme.text, fontVariant: ['tabular-nums'] }]}>
                 {picker.value}
               </Text>
@@ -141,7 +141,7 @@ export function DatePickerField({
               />
               {Platform.OS === 'ios' && (
                 <Pressable style={styles.doneBtn} onPress={picker.closePicker}>
-                  <Text style={[styles.doneText, { color: theme.action }]}>{doneLabel}</Text>
+                  <Text style={[styles.doneText, { color: theme.actionInk }]}>{doneLabel}</Text>
                 </Pressable>
               )}
             </View>

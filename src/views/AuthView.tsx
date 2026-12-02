@@ -121,7 +121,7 @@ export function AuthView({
                 styles.input,
                 {
                   backgroundColor: theme.ground,
-                  borderColor: focused === 'email' ? theme.action : theme.border,
+                  borderColor: focused === 'email' ? theme.actionInk : theme.border,
                   color: theme.text,
                 },
               ]}
@@ -144,7 +144,7 @@ export function AuthView({
                 styles.input,
                 {
                   backgroundColor: theme.ground,
-                  borderColor: focused === 'password' ? theme.action : theme.border,
+                  borderColor: focused === 'password' ? theme.actionInk : theme.border,
                   color: theme.text,
                 },
               ]}
@@ -204,7 +204,7 @@ export function AuthView({
               setMode((m) => (m === 'signin' ? 'signup' : 'signin'));
             }}
           >
-            <Text style={[styles.switchText, { color: theme.action }]}>
+            <Text style={[styles.switchText, { color: theme.actionInk }]}>
               {mode === 'signin' ? t.needAccount : t.haveAccount}
             </Text>
           </Pressable>

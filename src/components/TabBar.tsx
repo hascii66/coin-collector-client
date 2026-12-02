@@ -84,12 +84,12 @@ export function NavigationShell({
                   <Feather
                     name={item.icon}
                     size={18}
-                    color={isActive ? theme.action : theme.textSecondary}
+                    color={isActive ? theme.actionInk : theme.textSecondary}
                   />
                   <Text
                     style={[
                       styles.desktopNavText,
-                      { color: isActive ? theme.action : theme.textSecondary },
+                      { color: isActive ? theme.actionInk : theme.textSecondary },
                       isActive && styles.desktopNavTextActive,
                     ]}
                   >
@@ -138,13 +138,13 @@ export function NavigationShell({
             <Feather
               name={item.icon}
               size={20}
-              color={isActive ? theme.action : theme.textMuted}
+              color={isActive ? theme.actionInk : theme.textMuted}
             />
             <Text
               numberOfLines={1}
               style={[
                 styles.mobileTabText,
-                { color: isActive ? theme.action : theme.textMuted },
+                { color: isActive ? theme.actionInk : theme.textMuted },
               ]}
             >
               {item.label}
@@ -184,13 +184,13 @@ export function NavigationShell({
             <Feather
               name={item.icon}
               size={20}
-              color={isActive ? theme.action : theme.textMuted}
+              color={isActive ? theme.actionInk : theme.textMuted}
             />
             <Text
               numberOfLines={1}
               style={[
                 styles.mobileTabText,
-                { color: isActive ? theme.action : theme.textMuted },
+                { color: isActive ? theme.actionInk : theme.textMuted },
               ]}
             >
               {item.label}

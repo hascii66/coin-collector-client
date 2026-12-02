@@ -90,9 +90,9 @@ export function SettingsView({
                   <Feather
                     name={opt.icon}
                     size={14}
-                    color={active ? theme.action : theme.textMuted}
+                    color={active ? theme.actionInk : theme.textMuted}
                   />
-                  <Text style={[styles.segText, { color: active ? theme.action : theme.textMuted }]}>
+                  <Text style={[styles.segText, { color: active ? theme.actionInk : theme.textMuted }]}>
                     {opt.label}
                   </Text>
                 </Pressable>
@@ -125,7 +125,7 @@ export function SettingsView({
                     },
                   ]}
                 >
-                  <Text style={[styles.segText, { color: active ? theme.action : theme.textMuted }]}>
+                  <Text style={[styles.segText, { color: active ? theme.actionInk : theme.textMuted }]}>
                     {opt.label}
                   </Text>
                 </Pressable>
@@ -147,12 +147,12 @@ export function SettingsView({
                   styles.chip,
                   {
                     backgroundColor: active ? theme.actionSoft : theme.surface,
-                    borderColor: active ? theme.action : theme.border,
+                    borderColor: active ? theme.actionInk : theme.border,
                   },
                 ]}
                 onPress={() => void vm.updateCurrency(code)}
               >
-                <Text style={[styles.chipText, { color: active ? theme.action : theme.text }]}>
+                <Text style={[styles.chipText, { color: active ? theme.actionInk : theme.text }]}>
                   {code}
                 </Text>
               </Pressable>
@@ -184,7 +184,7 @@ export function SettingsView({
         >
           <View style={styles.pickerLeft}>
             <View style={[styles.pickerIcon, { backgroundColor: theme.actionSoft }]}>
-              <Feather name="calendar" size={16} color={theme.action} />
+              <Feather name="calendar" size={16} color={theme.actionInk} />
             </View>
             <Text
               style={[
@@ -215,7 +215,7 @@ export function SettingsView({
         >
           <View style={styles.pickerLeft}>
             <View style={[styles.pickerIcon, { backgroundColor: theme.actionSoft }]}>
-              <Feather name="repeat" size={16} color={theme.action} />
+              <Feather name="repeat" size={16} color={theme.actionInk} />
             </View>
             <Text style={[styles.pickerValue, { color: theme.text }]}>{t.recurringManage}</Text>
           </View>
@@ -236,7 +236,7 @@ export function SettingsView({
           >
             <View style={styles.pickerLeft}>
               <View style={[styles.pickerIcon, { backgroundColor: theme.actionSoft }]}>
-                <Feather name="tag" size={16} color={theme.action} />
+                <Feather name="tag" size={16} color={theme.actionInk} />
               </View>
               <Text style={[styles.pickerValue, { color: theme.text }]}>
                 {t.customCategories}
