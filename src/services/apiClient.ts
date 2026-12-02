@@ -1,6 +1,7 @@
 import { supabase } from './supabase';
+import { normalizeApiBaseUrl } from '../utils/mappers';
 
-const API_BASE_URL = (process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://localhost:8787').replace(/\/+$/, '');
+const API_BASE_URL = normalizeApiBaseUrl(process.env.EXPO_PUBLIC_API_BASE_URL);
 
 export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const { data } = await supabase.auth.getSession();
@@ -25,12 +26,17 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   }
 
   const text = await res.text();
+  const trimmed = text.trim();
+  if (/^<!doctype\s+html|^<html/i.test(trimmed)) {
+    throw new Error(`API error (${res.status}): received HTML instead of JSON — check EXPO_PUBLIC_API_BASE_URL`);
+  }
+
   let parsed: unknown = null;
-  if (text) {
+  if (trimmed) {
     try {
-      parsed = JSON.parse(text);
+      parsed = JSON.parse(trimmed);
     } catch {
-      parsed = { error: text };
+      parsed = { error: trimmed };
     }
   }
 

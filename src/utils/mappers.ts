@@ -28,3 +28,11 @@ export function mapCategoryToUpsertDTO(input: {
     icon: (input.icon ?? '').trim(),
   };
 }
+
+export function normalizeApiBaseUrl(raw: string | undefined): string {
+  const trimmed = (raw ?? '').trim().replace(/\/+$/, '');
+  if (!trimmed) return 'http://localhost:8787';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  const scheme = /^(localhost|127\.0\.0\.1)(:|\/|$)/i.test(trimmed) ? 'http://' : 'https://';
+  return `${scheme}${trimmed}`;
+}

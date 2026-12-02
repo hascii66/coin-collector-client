@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 import { isSupabaseConfigured, supabase } from '../services/supabase';
 import type { AuthCredentialsDTO, AuthUserDTO } from '../types/auth';
 
@@ -65,9 +66,14 @@ export function useAuthViewModel(): AuthViewModel {
     setError(null);
     setNotice(null);
     try {
+      const emailRedirectTo =
+        Platform.OS === 'web' && typeof window !== 'undefined'
+          ? `${window.location.origin}${window.location.pathname}`
+          : undefined;
       const { data, error: authErr } = await supabase.auth.signUp({
         email: email.trim(),
         password,
+        options: emailRedirectTo ? { emailRedirectTo } : undefined,
       });
       if (authErr) throw authErr;
       if (!data.session) {

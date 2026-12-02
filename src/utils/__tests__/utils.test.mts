@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { mapTransactionToUpsertDTO, mapCategoryToUpsertDTO } from '../mappers.ts';
+import { mapTransactionToUpsertDTO, mapCategoryToUpsertDTO, normalizeApiBaseUrl } from '../mappers.ts';
 import { shiftMonthKey, periodRange, isValidISODate, getYesterdayISO } from '../dateRange.ts';
 import { transactionsToCSV, transactionsToJSON } from '../exportData.ts';
 import { formatCurrency } from '../format.ts';
@@ -133,4 +133,17 @@ test('i18n has complete Thai and English dictionaries and month formatting', () 
   }
   assert.ok(formatMonthDisplay('2026-12', 'en').includes('2026'));
   assert.ok(formatMonthDisplay('2026-12', 'th').length > 4);
+});
+
+test('normalizeApiBaseUrl adds missing scheme and strips trailing slashes', () => {
+  assert.equal(
+    normalizeApiBaseUrl('coin-collector-backend.example.workers.dev/'),
+    'https://coin-collector-backend.example.workers.dev'
+  );
+  assert.equal(
+    normalizeApiBaseUrl('https://coin-collector-backend.example.workers.dev///'),
+    'https://coin-collector-backend.example.workers.dev'
+  );
+  assert.equal(normalizeApiBaseUrl('localhost:8787/'), 'http://localhost:8787');
+  assert.equal(normalizeApiBaseUrl(''), 'http://localhost:8787');
 });
