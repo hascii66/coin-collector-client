@@ -8,11 +8,10 @@ import {
   View,
 } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
-import { CategoryIcon } from '../components/CategoryIcon';
 import { SkeletonRows } from '../components/SkeletonRows';
 import { SummaryCard } from '../components/SummaryCard';
 import { TransactionDetailPanel } from '../components/TransactionDetailPanel';
-import { formatCurrency } from '../utils/format';
+import { TransactionRow } from '../components/TransactionRow';
 import { formatMonthDisplay, formatShortDate, type Translations } from '../utils/i18n';
 import type {
   TransactionFilterType,
@@ -53,10 +52,10 @@ export function TransactionsView({
     [vm.items, selectedId]
   );
 
-  const categoryIconMap = useMemo(() => {
-    const map = new Map<string, string>();
+  const categoryMap = useMemo(() => {
+    const map = new Map<string, CategoryDTO>();
     for (const c of categories) {
-      map.set(`${c.type}:${c.name.toLowerCase()}`, c.icon);
+      map.set(`${c.type}:${c.name.toLowerCase()}`, c);
     }
     return map;
   }, [categories]);
@@ -81,8 +80,8 @@ export function TransactionsView({
 
   const hasActiveFilters = vm.typeFilter !== 'all' || vm.searchQuery.trim().length > 0;
 
-  const selectedIconKey = selectedTx
-    ? categoryIconMap.get(`${selectedTx.type}:${selectedTx.category.toLowerCase()}`)
+  const selectedCat = selectedTx
+    ? categoryMap.get(`${selectedTx.type}:${selectedTx.category.toLowerCase()}`)
     : undefined;
 
   return (
@@ -263,70 +262,20 @@ export function TransactionsView({
                     ]}
                   >
                     {group.rows.map((item, idx) => {
-                      const iconKey = categoryIconMap.get(
-                        `${item.type}:${item.category.toLowerCase()}`
-                      );
-                      const isInc = item.type === 'income';
-                      const isSelected = isDesktop && selectedId === item.id;
+                      const cat = categoryMap.get(`${item.type}:${item.category.toLowerCase()}`);
                       return (
-                        <Pressable
+                        <TransactionRow
                           key={item.id}
-                          onPress={() => setSelectedId(item.id)}
-                          style={({ pressed }) => [
-                            styles.txRow,
-                            idx < group.rows.length - 1 && {
-                              borderBottomWidth: 1,
-                              borderBottomColor: theme.border,
-                            },
-                            isSelected && { backgroundColor: theme.actionSoft },
-                            pressed && !isSelected && { backgroundColor: theme.surface },
-                          ]}
-                        >
-                          <View
-                            style={[
-                              styles.txIconWell,
-                              { backgroundColor: isInc ? theme.incomeSoft : theme.surface },
-                            ]}
-                          >
-                            <CategoryIcon
-                              icon={iconKey}
-                              categoryName={item.category}
-                              type={item.type}
-                              size={18}
-                              color={isInc ? theme.income : theme.textSecondary}
-                            />
-                          </View>
-
-                          <View style={styles.txInfo}>
-                            <Text style={[styles.txCategory, { color: theme.text }]}>
-                              {item.category}
-                            </Text>
-                            {item.note ? (
-                              <Text
-                                numberOfLines={1}
-                                style={[styles.txNote, { color: theme.textSecondary }]}
-                              >
-                                {item.note}
-                              </Text>
-                            ) : null}
-                          </View>
-
-                          <View style={styles.txRight}>
-                            <Text
-                              style={[
-                                styles.txAmount,
-                                {
-                                  color: isInc ? theme.income : theme.expense,
-                                  fontVariant: ['tabular-nums'],
-                                },
-                              ]}
-                            >
-                              {isInc ? '+' : '-'}
-                              {formatCurrency(item.amount, currency, lang)}
-                            </Text>
-                            <Feather name="chevron-right" size={14} color={theme.textMuted} />
-                          </View>
-                        </Pressable>
+                          item={item}
+                          iconKey={cat?.icon}
+                          categoryColor={cat?.color}
+                          baseCurrency={currency}
+                          lang={lang}
+                          theme={theme}
+                          selected={isDesktop && selectedId === item.id}
+                          showDivider={idx < group.rows.length - 1}
+                          onPress={(tx) => setSelectedId(tx.id)}
+                        />
                       );
                     })}
                   </View>
@@ -338,7 +287,8 @@ export function TransactionsView({
 
         <TransactionDetailPanel
           transaction={selectedTx}
-          categoryIcon={selectedIconKey}
+          categoryIcon={selectedCat?.icon}
+          categoryColor={selectedCat?.color}
           currency={currency}
           lang={lang}
           theme={theme}

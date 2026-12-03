@@ -1,16 +1,33 @@
 import type { UpsertTransactionRequestDTO, TransactionType } from '../types/transaction';
 import type { UpsertCategoryRequestDTO } from '../types/category';
 
+function round2(v: number): number {
+  return Math.round(v * 100) / 100;
+}
+
 export function mapTransactionToUpsertDTO(input: {
   type: TransactionType;
   amount: number;
+  currency?: string;
+  original_amount?: number;
+  exchange_rate?: number;
+  base_amount?: number;
   category: string;
   date: string;
   note?: string;
 }): UpsertTransactionRequestDTO {
+  const original = Number(input.original_amount ?? input.amount);
+  const rate = Number(input.exchange_rate ?? 1) || 1;
+  const computedBase = round2(original * rate);
+  const currency = (input.currency ?? '').trim().toUpperCase();
+
   return {
     type: input.type,
-    amount: Number(input.amount),
+    amount: computedBase,
+    ...(currency ? { currency } : {}),
+    original_amount: round2(original),
+    exchange_rate: rate,
+    base_amount: computedBase,
     category: input.category.trim(),
     date: input.date.trim(),
     note: (input.note ?? '').trim(),
@@ -21,11 +38,14 @@ export function mapCategoryToUpsertDTO(input: {
   name: string;
   type: TransactionType;
   icon?: string;
+  color?: string;
 }): UpsertCategoryRequestDTO {
+  const color = (input.color ?? '').trim().toUpperCase();
   return {
     name: input.name.trim(),
     type: input.type,
     icon: (input.icon ?? '').trim(),
+    ...(color ? { color } : {}),
   };
 }
 

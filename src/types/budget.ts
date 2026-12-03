@@ -15,6 +15,7 @@ export interface BudgetStatusDTO {
   budget: BudgetDTO;
   category_name: string;
   category_icon: string;
+  category_color?: string;
   spent: number;
   remaining: number;
   percentage: number;

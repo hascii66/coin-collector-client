@@ -3,12 +3,15 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { BarChart, type BarItem } from '../components/BarChart';
 import { BudgetProgressRow } from '../components/BudgetProgressRow';
+import { CashflowColumnChart, type ColumnMonthItem } from '../components/CashflowColumnChart';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { DatePickerField } from '../components/DatePickerField';
 import { SkeletonRows } from '../components/SkeletonRows';
+import { SpendingBreakdown, type BreakdownSlice } from '../components/SpendingBreakdown';
 import { SummaryCard } from '../components/SummaryCard';
 import { useDatePicker } from '../hooks/useDatePicker';
-import { formatCurrency } from '../utils/format';
+import { categoryTintPair, resolveCategoryColor } from '../utils/categoryColors';
+import { formatTransactionAmount } from '../utils/format';
 import { formatMonthDisplay, formatShortDate, type Translations } from '../utils/i18n';
 import type { ReportsViewModel } from '../hooks/useReportsViewModel';
 import type { BudgetStatusDTO } from '../types/budget';
@@ -27,6 +30,21 @@ interface ReportsViewProps {
   isDesktop: boolean;
 }
 
+function shortMonthLabel(monthKey: string, lang: AppLanguage): string {
+  const [yStr, mStr] = monthKey.split('-');
+  const y = Number(yStr);
+  const m = Number(mStr);
+  if (!y || !m) return monthKey;
+  try {
+    return new Intl.DateTimeFormat(lang === 'th' ? 'th-TH' : 'en-US', {
+      month: 'short',
+      timeZone: 'UTC',
+    }).format(new Date(Date.UTC(y, m - 1, 1)));
+  } catch {
+    return mStr;
+  }
+}
+
 export function ReportsView({
   vm,
   budgets = [],
@@ -39,10 +57,10 @@ export function ReportsView({
 }: ReportsViewProps) {
   const dailyPicker = useDatePicker(vm.date, vm.setDate);
 
-  const categoryIconMap = useMemo(() => {
-    const map = new Map<string, string>();
+  const categoryMap = useMemo(() => {
+    const map = new Map<string, CategoryDTO>();
     for (const c of categories) {
-      map.set(`${c.type}:${c.name.toLowerCase()}`, c.icon);
+      map.set(`${c.type}:${c.name.toLowerCase()}`, c);
     }
     return map;
   }, [categories]);
@@ -68,26 +86,47 @@ export function ReportsView({
 
   const dailyBars: BarItem[] = (vm.daily?.by_category ?? []).map((c) => {
     const denom = c.type === 'income' ? vm.daily?.income || 1 : vm.daily?.expense || 1;
+    const cat = categoryMap.get(`${c.type}:${c.category.toLowerCase()}`);
     return {
       label: `${c.category} (${c.type === 'income' ? t.income : t.expense})`,
       value: c.total,
       sharePct: Math.round((c.total / denom) * 100),
-      color: c.type === 'income' ? theme.income : theme.expense,
+      color: resolveCategoryColor(cat?.color, cat?.icon, c.category, c.type),
     };
   });
 
   const monthlyBars: BarItem[] = (vm.monthly?.by_category ?? []).map((c) => {
     const denom = c.type === 'income' ? vm.monthly?.income || 1 : vm.monthly?.expense || 1;
+    const cat = categoryMap.get(`${c.type}:${c.category.toLowerCase()}`);
     return {
       label: `${c.category} (${c.type === 'income' ? t.income : t.expense})`,
       value: c.total,
       sharePct: Math.round((c.total / denom) * 100),
-      color: c.type === 'income' ? theme.income : theme.expense,
+      color: resolveCategoryColor(cat?.color, cat?.icon, c.category, c.type),
     };
   });
 
+  const activeExpenseSlices: BreakdownSlice[] = (
+    vm.mode === 'daily' ? vm.daily?.by_category ?? [] : vm.monthly?.by_category ?? []
+  )
+    .filter((c) => c.type === 'expense' && c.total > 0)
+    .map((c) => {
+      const cat = categoryMap.get(`expense:${c.category.toLowerCase()}`);
+      return {
+        label: c.category,
+        value: c.total,
+        color: resolveCategoryColor(cat?.color, cat?.icon, c.category, 'expense'),
+      };
+    });
+
   const yearlyBars: BarItem[] = (vm.yearly?.months ?? []).map((m) => ({
     label: formatMonthDisplay(m.month, lang),
+    income: m.income,
+    expense: m.expense,
+  }));
+
+  const yearlyColumns: ColumnMonthItem[] = (vm.yearly?.months ?? []).map((m) => ({
+    shortLabel: shortMonthLabel(m.month, lang),
     income: m.income,
     expense: m.expense,
   }));
@@ -152,7 +191,10 @@ export function ReportsView({
                 ]}
                 onPress={() => vm.setMode(m)}
               >
-                <Text style={[styles.segText, { color: active ? theme.actionInk : theme.textMuted }]}>
+                <Text
+                  numberOfLines={1}
+                  style={[styles.segText, { color: active ? theme.actionInk : theme.textMuted }]}
+                >
                   {m === 'daily' ? t.daily : m === 'monthly' ? t.monthly : t.yearly}
                 </Text>
               </Pressable>
@@ -229,6 +271,21 @@ export function ReportsView({
             isDesktop={isDesktop}
           />
 
+          {activeExpenseSlices.length > 0 && (
+            <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>
+                {t.spendingShareTitle}
+              </Text>
+              <SpendingBreakdown
+                slices={activeExpenseSlices}
+                currency={currency}
+                lang={lang}
+                theme={theme}
+                totalLabel={t.spentRate}
+              />
+            </View>
+          )}
+
           {ratioBar}
 
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
@@ -252,9 +309,12 @@ export function ReportsView({
               <View style={styles.itemsList}>
                 {vm.daily.items.map((item, idx) => {
                   const isInc = item.type === 'income';
-                  const iconKey = categoryIconMap.get(
-                    `${item.type}:${item.category.toLowerCase()}`
+                  const cat = categoryMap.get(`${item.type}:${item.category.toLowerCase()}`);
+                  const tint = categoryTintPair(
+                    resolveCategoryColor(cat?.color, cat?.icon, item.category, item.type),
+                    theme.mode
                   );
+                  const formatted = formatTransactionAmount(item, currency, lang);
                   return (
                     <View
                       key={item.id || `${item.category}-${idx}`}
@@ -266,22 +326,17 @@ export function ReportsView({
                         },
                       ]}
                     >
-                      <View
-                        style={[
-                          styles.itemIconWell,
-                          { backgroundColor: isInc ? theme.incomeSoft : theme.surface },
-                        ]}
-                      >
+                      <View style={[styles.itemIconWell, { backgroundColor: tint.bg }]}>
                         <CategoryIcon
-                          icon={iconKey}
+                          icon={cat?.icon}
                           categoryName={item.category}
                           type={item.type}
                           size={17}
-                          color={isInc ? theme.income : theme.textSecondary}
+                          color={tint.fg}
                         />
                       </View>
                       <View style={styles.itemInfo}>
-                        <Text style={[styles.itemCategory, { color: theme.text }]}>
+                        <Text numberOfLines={1} style={[styles.itemCategory, { color: theme.text }]}>
                           {item.category}
                         </Text>
                         {item.note ? (
@@ -293,18 +348,29 @@ export function ReportsView({
                           </Text>
                         ) : null}
                       </View>
-                      <Text
-                        style={[
-                          styles.itemAmount,
-                          {
-                            color: isInc ? theme.income : theme.expense,
-                            fontVariant: ['tabular-nums'],
-                          },
-                        ]}
-                      >
-                        {isInc ? '+' : '-'}
-                        {formatCurrency(item.amount, currency, lang)}
-                      </Text>
+                      <View style={styles.itemAmtCol}>
+                        <Text
+                          style={[
+                            styles.itemAmount,
+                            {
+                              color: isInc ? theme.income : theme.expense,
+                              fontVariant: ['tabular-nums'],
+                            },
+                          ]}
+                        >
+                          {formatted.primary}
+                        </Text>
+                        {formatted.secondary ? (
+                          <Text
+                            style={[
+                              styles.itemSubAmt,
+                              { color: theme.textMuted, fontVariant: ['tabular-nums'] },
+                            ]}
+                          >
+                            {formatted.secondary}
+                          </Text>
+                        ) : null}
+                      </View>
                     </View>
                   );
                 })}
@@ -325,6 +391,21 @@ export function ReportsView({
             subtitle={`${vm.monthly.start_date} ${t.billingRangeTo} ${vm.monthly.end_date}`}
             isDesktop={isDesktop}
           />
+
+          {activeExpenseSlices.length > 0 && (
+            <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>
+                {t.spendingShareTitle}
+              </Text>
+              <SpendingBreakdown
+                slices={activeExpenseSlices}
+                currency={currency}
+                lang={lang}
+                theme={theme}
+                totalLabel={t.spentRate}
+              />
+            </View>
+          )}
 
           {ratioBar}
 
@@ -373,6 +454,17 @@ export function ReportsView({
             isDesktop={isDesktop}
           />
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>
+              {t.cashflowTrendTitle}
+            </Text>
+            <CashflowColumnChart
+              items={yearlyColumns}
+              incomeLabel={t.income}
+              expenseLabel={t.expense}
+              theme={theme}
+            />
+          </View>
+          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <Text style={[styles.sectionTitle, { color: theme.text }]}>{t.monthlyComparison}</Text>
             <BarChart
               items={yearlyBars}
@@ -403,13 +495,13 @@ const styles = StyleSheet.create({
   segBtn: {
     flex: 1,
     paddingVertical: 9,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     borderRadius: 9,
     alignItems: 'center',
     minHeight: 40,
     justifyContent: 'center',
   },
-  segText: { fontSize: 14, fontWeight: '700' },
+  segText: { fontSize: 13, fontWeight: '700' },
   periodCluster: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   iconNavBtn: {
     width: 40,
@@ -443,8 +535,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  itemInfo: { flex: 1, gap: 2 },
+  itemInfo: { flex: 1, minWidth: 0, gap: 2 },
   itemCategory: { fontSize: 14, fontWeight: '700' },
   itemNote: { fontSize: 12 },
+  itemAmtCol: { alignItems: 'flex-end', gap: 1 },
   itemAmount: { fontSize: 14, fontWeight: '800' },
+  itemSubAmt: { fontSize: 11, fontWeight: '600' },
 });

@@ -6,7 +6,7 @@ import type { ThemePalette } from '../utils/theme';
 
 const APP_ICON = require('../../assets/icon.png');
 
-export type AppTab = 'transactions' | 'budgets' | 'categories' | 'reports' | 'settings';
+export type AppTab = 'transactions' | 'search' | 'budgets' | 'categories' | 'reports' | 'settings';
 
 interface NavigationShellProps {
   active: AppTab;
@@ -33,6 +33,7 @@ export function NavigationShell({
 }: NavigationShellProps) {
   const navItems: { key: AppTab; label: string; icon: React.ComponentProps<typeof Feather>['name'] }[] = [
     { key: 'transactions', label: t.navLedger, icon: 'list' },
+    { key: 'search', label: t.navSearch, icon: 'search' },
     { key: 'budgets', label: t.navBudgets, icon: 'pie-chart' },
     { key: 'reports', label: t.navReports, icon: 'bar-chart-2' },
     { key: 'categories', label: t.navCategories, icon: 'tag' },
@@ -113,9 +114,9 @@ export function NavigationShell({
     );
   }
 
-  // Mobile bottom bar keeps 4 destinations flanking center + FAB (Categories is reachable under Settings).
-  const leftTabs = [navItems[0], navItems[1]];
-  const rightTabs = [navItems[2], navItems[4]];
+  // Mobile bottom bar keeps 4 destinations flanking center + FAB (Search is in top bar; Categories under Settings).
+  const leftTabs = [navItems[0], navItems[2]];
+  const rightTabs = [navItems[3], navItems[5]];
 
   return (
     <View

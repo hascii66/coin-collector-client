@@ -3,7 +3,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { BottomSheet } from './BottomSheet';
 import { CategoryIcon } from './CategoryIcon';
-import { formatCurrency } from '../utils/format';
+import { categoryTintPair, resolveCategoryColor } from '../utils/categoryColors';
+import { formatCurrency, formatTransactionAmount, isForeignCurrencyTx } from '../utils/format';
 import { formatShortDate, type Translations } from '../utils/i18n';
 import type { AppLanguage } from '../types/settings';
 import type { TransactionDTO } from '../types/transaction';
@@ -12,6 +13,7 @@ import type { ThemePalette } from '../utils/theme';
 interface TransactionDetailPanelProps {
   transaction: TransactionDTO | null;
   categoryIcon?: string;
+  categoryColor?: string;
   currency: string;
   lang: AppLanguage;
   theme: ThemePalette;
@@ -39,6 +41,7 @@ function formatTimestamp(iso: string | undefined, lang: AppLanguage): string {
 export function TransactionDetailPanel({
   transaction,
   categoryIcon,
+  categoryColor,
   currency,
   lang,
   theme,
@@ -59,6 +62,10 @@ export function TransactionDetailPanel({
   if (!transaction) return null;
 
   const isInc = transaction.type === 'income';
+  const formattedAmt = formatTransactionAmount(transaction, currency, lang);
+  const isForeign = isForeignCurrencyTx(transaction, currency);
+  const resolvedColor = resolveCategoryColor(categoryColor, categoryIcon, transaction.category, transaction.type);
+  const tint = categoryTintPair(resolvedColor, theme.mode);
 
   const handleConfirmDelete = async () => {
     setDeleting(true);
@@ -70,18 +77,13 @@ export function TransactionDetailPanel({
   const body = (
     <View style={styles.bodyWrap}>
       <View style={styles.heroBlock}>
-        <View
-          style={[
-            styles.iconCircle,
-            { backgroundColor: isInc ? theme.incomeSoft : theme.surface },
-          ]}
-        >
+        <View style={[styles.iconCircle, { backgroundColor: tint.bg }]}>
           <CategoryIcon
             icon={categoryIcon}
             categoryName={transaction.category}
             type={transaction.type}
             size={24}
-            color={isInc ? theme.income : theme.textSecondary}
+            color={tint.fg}
           />
         </View>
         <Text
@@ -93,9 +95,18 @@ export function TransactionDetailPanel({
             },
           ]}
         >
-          {isInc ? '+' : '-'}
-          {formatCurrency(transaction.amount, currency, lang)}
+          {formattedAmt.primary}
         </Text>
+        {formattedAmt.secondary ? (
+          <Text
+            style={[
+              styles.convertedSub,
+              { color: theme.textSecondary, fontVariant: ['tabular-nums'] },
+            ]}
+          >
+            {formattedAmt.secondary}
+          </Text>
+        ) : null}
         <View
           style={[
             styles.typeBadge,
@@ -113,6 +124,14 @@ export function TransactionDetailPanel({
           <Text style={[styles.metaKey, { color: theme.textMuted }]}>{t.categoryLabel}</Text>
           <Text style={[styles.metaVal, { color: theme.text }]}>{transaction.category}</Text>
         </View>
+        {isForeign && (
+          <View style={[styles.metaRow, { borderBottomColor: theme.border, borderBottomWidth: 1 }]}>
+            <Text style={[styles.metaKey, { color: theme.textMuted }]}>{t.exchangeRateLabel}</Text>
+            <Text style={[styles.metaVal, { color: theme.text, fontVariant: ['tabular-nums'] }]}>
+              1 {transaction.currency} = {transaction.exchange_rate ?? 1} {currency} ({formatCurrency(transaction.base_amount ?? transaction.amount, currency, lang)})
+            </Text>
+          </View>
+        )}
         <View style={[styles.metaRow, { borderBottomColor: theme.border, borderBottomWidth: 1 }]}>
           <Text style={[styles.metaKey, { color: theme.textMuted }]}>{t.dateLabel}</Text>
           <Text style={[styles.metaVal, { color: theme.text, fontVariant: ['tabular-nums'] }]}>
@@ -258,6 +277,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   amount: { fontSize: 28, fontWeight: '800', letterSpacing: -0.5 },
+  convertedSub: { fontSize: 15, fontWeight: '700' },
   typeBadge: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: 99 },
   typeBadgeText: { fontSize: 12, fontWeight: '700' },
   metaCard: { borderRadius: 12, borderWidth: 1, overflow: 'hidden' },

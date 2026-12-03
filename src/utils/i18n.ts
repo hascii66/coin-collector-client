@@ -4,6 +4,7 @@ export interface Translations {
   appName: string;
   tagline: string;
   navLedger: string;
+  navSearch: string;
   navCategories: string;
   navReports: string;
   navSettings: string;
@@ -133,12 +134,56 @@ export interface Translations {
   authErrEmailRequired: string;
   authErrPasswordLength: string;
   billingRangeTo: string;
+  searchTitle: string;
+  searchSubtitle: string;
+  searchInputPlaceholder: string;
+  searchFromLabel: string;
+  searchToLabel: string;
+  searchMinAmount: string;
+  searchMaxAmount: string;
+  searchResultsCount: string;
+  loadMore: string;
+  searchEmptyTitle: string;
+  searchEmptyBody: string;
+  txCurrencyLabel: string;
+  exchangeRateLabel: string;
+  fetchingRate: string;
+  rateFetchFailed: string;
+  convertedPreviewLabel: string;
+  originalAmountLabel: string;
+  salaryPresetTitle: string;
+  salaryPresetBody: string;
+  salaryPresetCta: string;
+  salaryPresetExists: string;
+  salaryPresetCreated: string;
+  salaryAmountPlaceholder: string;
+  salaryPaydayLabel: string;
+  syncOffline: string;
+  syncPending: string;
+  syncSyncing: string;
+  syncLastSynced: string;
+  syncRetry: string;
+  syncDroppedToast: string;
+  colorLabel: string;
+  insightSavedPrefix: string;
+  insightSavedSuffix: string;
+  insightOverspentPrefix: string;
+  insightSpentSummary: string;
+  budgetTotalTitle: string;
+  budgetOfTotal: string;
+  statusOnTrack: string;
+  statusNearLimit: string;
+  statusOverBudget: string;
+  spendingShareTitle: string;
+  cashflowTrendTitle: string;
+  customCategoryToggle: string;
 }
 
 const EN: Translations = {
   appName: 'CoinCollector',
   tagline: 'Personal income & expense ledger',
   navLedger: 'Ledger',
+  navSearch: 'Search',
   navCategories: 'Categories',
   navReports: 'Reports',
   navSettings: 'Settings',
@@ -269,12 +314,56 @@ const EN: Translations = {
   authErrEmailRequired: 'Please enter a valid email address.',
   authErrPasswordLength: 'Password must be at least 6 characters.',
   billingRangeTo: 'to',
+  searchTitle: 'Global Search',
+  searchSubtitle: 'Search all transactions across dates, categories, and amounts.',
+  searchInputPlaceholder: 'Search notes or category (EN / ไทย)...',
+  searchFromLabel: 'From Date',
+  searchToLabel: 'To Date',
+  searchMinAmount: 'Min',
+  searchMaxAmount: 'Max',
+  searchResultsCount: 'results',
+  loadMore: 'Load More',
+  searchEmptyTitle: 'No matching transactions',
+  searchEmptyBody: 'Try another keyword or clear one of your filters.',
+  txCurrencyLabel: 'Currency',
+  exchangeRateLabel: 'Exchange Rate',
+  fetchingRate: 'Fetching rate...',
+  rateFetchFailed: 'Could not fetch rate — enter manually.',
+  convertedPreviewLabel: 'Converted',
+  originalAmountLabel: 'Original',
+  salaryPresetTitle: 'Monthly Salary Preset',
+  salaryPresetBody: 'One tap to auto-log your monthly salary on payday.',
+  salaryPresetCta: 'Add Salary Rule',
+  salaryPresetExists: 'Salary rule already active',
+  salaryPresetCreated: 'Monthly salary rule created',
+  salaryAmountPlaceholder: 'Monthly salary amount',
+  salaryPaydayLabel: 'Payday',
+  syncOffline: 'Offline',
+  syncPending: 'pending',
+  syncSyncing: 'Syncing...',
+  syncLastSynced: 'Synced',
+  syncRetry: 'Retry',
+  syncDroppedToast: 'Dropped invalid offline change',
+  colorLabel: 'Color',
+  insightSavedPrefix: 'Saved',
+  insightSavedSuffix: 'of income this cycle',
+  insightOverspentPrefix: 'Over income by',
+  insightSpentSummary: 'Active cycle spending overview',
+  budgetTotalTitle: 'Monthly Budget Used',
+  budgetOfTotal: 'of',
+  statusOnTrack: 'On track',
+  statusNearLimit: 'Near limit',
+  statusOverBudget: 'Over budget',
+  spendingShareTitle: 'Where your money went',
+  cashflowTrendTitle: 'Cashflow Trend',
+  customCategoryToggle: '+ Custom category',
 };
 
 const TH: Translations = {
   appName: 'CoinCollector',
   tagline: 'บันทึกรายรับ-รายจ่ายส่วนตัว',
   navLedger: 'รายการ',
+  navSearch: 'ค้นหา',
   navCategories: 'หมวดหมู่',
   navReports: 'สรุปผล',
   navSettings: 'ตั้งค่า',
@@ -405,6 +494,49 @@ const TH: Translations = {
   authErrEmailRequired: 'กรุณากรอกอีเมลให้ถูกต้อง',
   authErrPasswordLength: 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร',
   billingRangeTo: 'ถึง',
+  searchTitle: 'ค้นหารายการทั้งหมด',
+  searchSubtitle: 'ค้นหาธุรกรรมข้ามทุกเดือนตามคำค้น วันที่ หมวดหมู่ และช่วงจำนวนเงิน',
+  searchInputPlaceholder: 'ค้นหาบันทึกหรือหมวดหมู่ (EN / ไทย)...',
+  searchFromLabel: 'ตั้งแต่วันที่',
+  searchToLabel: 'ถึงวันที่',
+  searchMinAmount: 'ต่ำสุด',
+  searchMaxAmount: 'สูงสุด',
+  searchResultsCount: 'รายการ',
+  loadMore: 'โหลดเพิ่มเติม',
+  searchEmptyTitle: 'ไม่พบรายการที่ตรงกัน',
+  searchEmptyBody: 'ลองเปลี่ยนคำค้นหาหรือล้างตัวกรองบางรายการ',
+  txCurrencyLabel: 'สกุลเงิน',
+  exchangeRateLabel: 'อัตราแลกเปลี่ยน',
+  fetchingRate: 'กำลังดึงอัตราแลกเปลี่ยน...',
+  rateFetchFailed: 'ดึงอัตราไม่สำเร็จ — กรอกเองได้เลย',
+  convertedPreviewLabel: 'แปลงเป็นสกุลหลัก',
+  originalAmountLabel: 'ยอดต้นทาง',
+  salaryPresetTitle: 'ตั้งค่าเงินเดือนรายเดือน',
+  salaryPresetBody: 'แตะครั้งเดียวเพื่อบันทึกรายรับเงินเดือนอัตโนมัติทุกวันเงินเดือนออก',
+  salaryPresetCta: 'สร้างรายการเงินเดือน',
+  salaryPresetExists: 'มีรายการประจำเงินเดือนอยู่แล้ว',
+  salaryPresetCreated: 'สร้างรายการประจำเงินเดือนแล้ว',
+  salaryAmountPlaceholder: 'จำนวนเงินเดือนต่อเดือน',
+  salaryPaydayLabel: 'วันเงินเดือนออก',
+  syncOffline: 'ออฟไลน์',
+  syncPending: 'รอซิงก์',
+  syncSyncing: 'กำลังซิงก์...',
+  syncLastSynced: 'ซิงก์ล่าสุด',
+  syncRetry: 'ลองใหม่',
+  syncDroppedToast: 'ลบรายการออฟไลน์ที่ไม่ถูกต้องออกแล้ว',
+  colorLabel: 'สีหมวดหมู่',
+  insightSavedPrefix: 'ออมได้',
+  insightSavedSuffix: 'ของรายรับในรอบนี้',
+  insightOverspentPrefix: 'ใช้จ่ายเกินรายรับ',
+  insightSpentSummary: 'สรุปยอดใช้จ่ายในรอบนี้',
+  budgetTotalTitle: 'ใช้งบประมาณรวม',
+  budgetOfTotal: 'จาก',
+  statusOnTrack: 'ปกติ',
+  statusNearLimit: 'ใกล้เต็มงบ',
+  statusOverBudget: 'เกินงบ',
+  spendingShareTitle: 'สัดส่วนการใช้จ่าย',
+  cashflowTrendTitle: 'แนวโน้มรายรับ-รายจ่าย',
+  customCategoryToggle: '+ พิมพ์หมวดหมู่เอง',
 };
 
 export function getTranslations(lang: AppLanguage): Translations {

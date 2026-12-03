@@ -1,13 +1,52 @@
 import { supabase } from './supabase';
 import { normalizeApiBaseUrl } from '../utils/mappers';
+import {
+  createOfflineQueueEngine,
+  detectEntityFromPath,
+  type OfflineSyncState,
+  type QueueExecuteResult,
+} from '../utils/offlineQueueEngine';
+import { platformOfflineStorage } from '../utils/offlineStorage';
 
 const API_BASE_URL = normalizeApiBaseUrl(process.env.EXPO_PUBLIC_API_BASE_URL);
 
-export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+const offlineEngine = createOfflineQueueEngine(platformOfflineStorage);
+let networkOnline = true;
+
+export function setApiNetworkOnline(online: boolean): void {
+  networkOnline = online;
+}
+
+export function initOfflineQueue(): Promise<void> {
+  return offlineEngine.init();
+}
+
+export function subscribeOfflineQueue(listener: (state: OfflineSyncState) => void): () => void {
+  return offlineEngine.subscribe(listener);
+}
+
+export function dismissOfflineToast(): void {
+  offlineEngine.dismissToast();
+}
+
+export function clearOfflineData(): Promise<void> {
+  return offlineEngine.clearAll();
+}
+
+function isLikelyNetworkError(err: unknown): boolean {
+  if (!networkOnline) return true;
+  if (err instanceof TypeError) return true;
+  if (err instanceof Error && /network|failed to fetch|offline|load failed/i.test(err.message)) {
+    return true;
+  }
+  return false;
+}
+
+async function rawExecute(path: string, init: RequestInit = {}): Promise<QueueExecuteResult> {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   if (!token) {
-    throw new Error('Not authenticated');
+    return { status: 401, error: 'Not authenticated' };
   }
 
   const headers: Record<string, string> = {
@@ -22,13 +61,16 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   });
 
   if (res.status === 204) {
-    return undefined as T;
+    return { status: 204, data: undefined };
   }
 
   const text = await res.text();
   const trimmed = text.trim();
   if (/^<!doctype\s+html|^<html/i.test(trimmed)) {
-    throw new Error(`API error (${res.status}): received HTML instead of JSON — check EXPO_PUBLIC_API_BASE_URL`);
+    return {
+      status: res.status || 502,
+      error: `API error (${res.status}): received HTML instead of JSON — check EXPO_PUBLIC_API_BASE_URL`,
+    };
   }
 
   let parsed: unknown = null;
@@ -45,8 +87,140 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
       typeof parsed === 'object' && parsed !== null && 'error' in parsed
         ? String((parsed as { error: unknown }).error)
         : `Request failed (${res.status})`;
-    throw new Error(errMsg);
+    return { status: res.status, error: errMsg };
   }
 
-  return parsed as T;
+  return { status: res.status, data: parsed };
+}
+
+export async function syncOfflineQueue(
+  manual = false
+): Promise<{ synced: number; dropped: number; remaining: number }> {
+  if (!networkOnline) {
+    const st = offlineEngine.getState();
+    return { synced: 0, dropped: 0, remaining: st.pendingCount };
+  }
+  return offlineEngine.syncQueue(
+    (item) =>
+      rawExecute(item.path, {
+        method: item.method,
+        ...(item.payload !== undefined && item.method !== 'DELETE'
+          ? { body: JSON.stringify(item.payload) }
+          : {}),
+      }),
+    { manual }
+  );
+}
+
+function normalizeCacheKey(path: string): string {
+  // Strip dynamic tz_offset so cached reads match reliably across offline lookups.
+  return path.replace(/([?&])tz_offset=-?\d+&?/g, '$1').replace(/[?&]$/, '');
+}
+
+function buildOptimisticResult<T>(
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  path: string,
+  payload: unknown,
+  tempId?: string
+): { result: T; record?: Record<string, unknown> } {
+  if (method === 'DELETE') {
+    return { result: undefined as T };
+  }
+  const obj = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : {};
+  const id = tempId ?? path.split('/').pop()?.split('?')[0] ?? offlineEngine.nextTempId();
+  const now = new Date().toISOString();
+
+  if (path === '/api/v1/recurring/presets/salary') {
+    const rule = {
+      id,
+      user_id: 'offline',
+      type: 'income',
+      amount: Number(obj.amount || 0),
+      category_id: 'salary-preset',
+      note: String(obj.note || 'Salary'),
+      frequency: 'monthly',
+      interval_count: 1,
+      day_of_month: Number(obj.day_of_month || 1),
+      start_date: String(obj.start_date || now.slice(0, 10)),
+      end_date: null,
+      next_run_date: String(obj.start_date || now.slice(0, 10)),
+      generated_transaction_id: null,
+      is_active: true,
+      created_at: now,
+    };
+    return { result: { rule, created: true } as T, record: rule };
+  }
+
+  const record: Record<string, unknown> = {
+    ...obj,
+    id,
+    user_id: 'offline',
+    created_at: now,
+    updated_at: now,
+  };
+  return { result: record as T, record };
+}
+
+export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const method = ((init.method ?? 'GET').toUpperCase() as 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE');
+  const cacheKey = normalizeCacheKey(path);
+
+  // Offline GET: serve directly from per-query local cache (skips server & lazy recurring materialization).
+  if (method === 'GET' && !networkOnline) {
+    const cached = await offlineEngine.getReadCache<T>(cacheKey);
+    if (cached !== null) return cached;
+    throw new Error('Offline — no cached data available yet');
+  }
+
+  // Offline write: enqueue to cc_offline_queue with optimistic local cache update.
+  if (method !== 'GET' && !networkOnline) {
+    const payload = typeof init.body === 'string' ? JSON.parse(init.body) : undefined;
+    const tempId = method === 'POST' ? offlineEngine.nextTempId() : undefined;
+    const { result, record } = buildOptimisticResult<T>(method, path, payload, tempId);
+    const entity = detectEntityFromPath(path);
+    await offlineEngine.enqueueWrite({
+      op: `${method} ${entity}`,
+      method,
+      path,
+      payload,
+      entity,
+      tempId,
+      optimisticRecord: record,
+    });
+    return result;
+  }
+
+  try {
+    const res = await rawExecute(path, init);
+    if (res.status >= 200 && res.status < 300) {
+      if (method === 'GET') {
+        await offlineEngine.saveReadCache(cacheKey, res.data);
+      }
+      return res.data as T;
+    }
+    throw new Error(res.error ?? `Request failed (${res.status})`);
+  } catch (err) {
+    if (isLikelyNetworkError(err)) {
+      if (method === 'GET') {
+        const cached = await offlineEngine.getReadCache<T>(cacheKey);
+        if (cached !== null) return cached;
+      } else {
+        const payload = typeof init.body === 'string' ? JSON.parse(init.body) : undefined;
+        const tempId = method === 'POST' ? offlineEngine.nextTempId() : undefined;
+        const { result, record } = buildOptimisticResult<T>(method, path, payload, tempId);
+        const entity = detectEntityFromPath(path);
+        await offlineEngine.enqueueWrite({
+          op: `${method} ${entity}`,
+          method,
+          path,
+          payload,
+          entity,
+          tempId,
+          optimisticRecord: record,
+        });
+        return result;
+      }
+    }
+    throw err;
+  }
 }

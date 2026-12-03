@@ -10,6 +10,10 @@ export interface DailyReportItemDTO {
   id: string;
   type: TransactionType;
   amount: number;
+  currency?: string;
+  original_amount?: number;
+  exchange_rate?: number;
+  base_amount?: number;
   category: string;
   date: string;
   note: string;

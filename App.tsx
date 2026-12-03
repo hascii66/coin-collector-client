@@ -1,22 +1,28 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   Image,
   Platform,
+  Pressable,
   SafeAreaView,
   StyleSheet,
   Text,
   useWindowDimensions,
   View,
 } from "react-native";
+import Feather from "@expo/vector-icons/Feather";
 import { StatusBar } from "expo-status-bar";
 import { SplashScreen } from "./src/components/SplashScreen";
+import { SyncStatusBar } from "./src/components/SyncStatusBar";
 import { NavigationShell, type AppTab } from "./src/components/TabBar";
 import { TransactionFormModal } from "./src/components/TransactionFormModal";
 import { useAuthViewModel } from "./src/hooks/useAuthViewModel";
 import { useBudgets } from "./src/hooks/useBudgets";
 import { useCategoriesViewModel } from "./src/hooks/useCategoriesViewModel";
+import { NetworkProvider } from "./src/hooks/useNetworkStatus";
+import { useOfflineQueue } from "./src/hooks/useOfflineQueue";
 import { useRecurring } from "./src/hooks/useRecurring";
 import { useReportsViewModel } from "./src/hooks/useReportsViewModel";
+import { useSearch } from "./src/hooks/useSearch";
 import { useSettingsViewModel } from "./src/hooks/useSettingsViewModel";
 import { useTransactionsViewModel } from "./src/hooks/useTransactionsViewModel";
 import { AuthView } from "./src/views/AuthView";
@@ -24,6 +30,7 @@ import { BudgetsView } from "./src/views/BudgetsView";
 import { CategoriesView } from "./src/views/CategoriesView";
 import { RecurringView } from "./src/views/RecurringView";
 import { ReportsView } from "./src/views/ReportsView";
+import { SearchView } from "./src/views/SearchView";
 import { SettingsView } from "./src/views/SettingsView";
 import { TransactionsView } from "./src/views/TransactionsView";
 import type { TransactionDTO } from "./src/types/transaction";
@@ -31,6 +38,14 @@ import type { TransactionDTO } from "./src/types/transaction";
 const APP_ICON = require("./assets/icon.png");
 
 export default function App() {
+  return (
+    <NetworkProvider>
+      <AppShell />
+    </NetworkProvider>
+  );
+}
+
+function AppShell() {
   const [tab, setTab] = useState<AppTab>("transactions");
   const [showRecurring, setShowRecurring] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
@@ -46,6 +61,7 @@ export default function App() {
 
   const txVM = useTransactionsViewModel(authed, settings.firstDayOfMonth);
   const catVM = useCategoriesViewModel(authed);
+  const searchVM = useSearch(authed && tab === "search");
   const budVM = useBudgets(
     authed && (tab === "budgets" || tab === "reports"),
     settings.firstDayOfMonth,
@@ -55,6 +71,17 @@ export default function App() {
     settings.firstDayOfMonth,
   );
   const recVM = useRecurring(authed && tab === "settings" && showRecurring);
+
+  const refreshAllActive = useCallback(() => {
+    void txVM.refresh();
+    void catVM.refresh();
+    if (tab === "search") void searchVM.refresh();
+    if (tab === "budgets" || tab === "reports") void budVM.refresh();
+    if (tab === "reports") void repVM.refresh();
+    if (tab === "settings" && showRecurring) void recVM.refresh();
+  }, [tab, showRecurring, txVM.refresh, catVM.refresh, searchVM.refresh, budVM.refresh, repVM.refresh, recVM.refresh]);
+
+  const offlineVM = useOfflineQueue(authed, refreshAllActive);
 
   // Lock mobile web root to dynamic viewport height (100dvh) so top/bottom bars stay pinned.
   useEffect(() => {
@@ -150,6 +177,19 @@ export default function App() {
           onEdit={openEditTx}
         />
       )}
+      {tab === "search" && (
+        <SearchView
+          vm={searchVM}
+          categories={catVM.categories}
+          currency={settings.currency}
+          lang={settings.language}
+          theme={theme}
+          t={t}
+          isDesktop={isDesktop}
+          onEdit={openEditTx}
+          onChanged={() => void txVM.refresh()}
+        />
+      )}
       {tab === "budgets" && (
         <BudgetsView
           vm={budVM}
@@ -182,12 +222,16 @@ export default function App() {
             vm={recVM}
             categories={catVM.categories}
             currency={settings.currency}
+            firstDayOfMonth={settings.firstDayOfMonth}
             lang={settings.language}
             theme={theme}
             t={t}
             isDesktop={isDesktop}
             onBack={() => setShowRecurring(false)}
-            onChanged={() => void txVM.refresh()}
+            onChanged={() => {
+              void txVM.refresh();
+              void catVM.refresh();
+            }}
           />
         ) : (
           <SettingsView
@@ -219,7 +263,10 @@ export default function App() {
             currency={settings.currency}
             firstDayOfMonth={settings.firstDayOfMonth}
           />
-          <View style={styles.desktopMain}>{activeScreen}</View>
+          <View style={styles.desktopMain}>
+            <SyncStatusBar vm={offlineVM} theme={theme} t={t} />
+            {activeScreen}
+          </View>
         </View>
       ) : (
         <View style={styles.mobileShell}>
@@ -239,10 +286,31 @@ export default function App() {
                 {t.appName}
               </Text>
             </View>
-            <Text style={[styles.mobileMeta, { color: theme.textMuted }]}>
-              {settings.currency} · {t.dayPrefix} {settings.firstDayOfMonth}
-            </Text>
+            <View style={styles.mobileTopRight}>
+              <Text style={[styles.mobileMeta, { color: theme.textMuted }]}>
+                {settings.currency} · {t.dayPrefix} {settings.firstDayOfMonth}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t.navSearch}
+                onPress={() => handleSelectTab(tab === "search" ? "transactions" : "search")}
+                style={[
+                  styles.mobileSearchBtn,
+                  {
+                    backgroundColor: tab === "search" ? theme.actionSoft : theme.surface,
+                  },
+                ]}
+              >
+                <Feather
+                  name="search"
+                  size={16}
+                  color={tab === "search" ? theme.actionInk : theme.textSecondary}
+                />
+              </Pressable>
+            </View>
           </View>
+
+          <SyncStatusBar vm={offlineVM} theme={theme} t={t} />
 
           <View style={styles.mobileBody}>{activeScreen}</View>
 
@@ -264,6 +332,7 @@ export default function App() {
         visible={modalOpen}
         editing={editingTx}
         categories={catVM.categories}
+        baseCurrency={settings.currency}
         submitError={txVM.error}
         theme={theme}
         t={t}
@@ -273,6 +342,7 @@ export default function App() {
             ? await txVM.editTransaction(editingTx.id, input)
             : await txVM.addTransaction(input);
           if (ok) {
+            if (tab === "search") void searchVM.refresh();
             if (tab === "reports") void repVM.refresh();
             if (tab === "budgets" || tab === "reports") void budVM.refresh();
           }
@@ -280,6 +350,7 @@ export default function App() {
         }}
         onDelete={async (id) => {
           await txVM.deleteTransaction(id);
+          if (tab === "search") void searchVM.refresh();
           if (tab === "reports") void repVM.refresh();
           if (tab === "budgets" || tab === "reports") void budVM.refresh();
         }}
@@ -314,7 +385,15 @@ const styles = StyleSheet.create({
     borderRadius: 15,
   },
   mobileBrand: { fontSize: 17, fontWeight: "800", letterSpacing: -0.3 },
+  mobileTopRight: { flexDirection: "row", alignItems: "center", gap: 10 },
   mobileMeta: { fontSize: 12, fontWeight: "600" },
+  mobileSearchBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   mobileBody: { flex: 1, minHeight: 0, overflow: "hidden" },
   workspace: { flex: 1, width: "100%", minHeight: 0 },
   workspaceDesktop: { maxWidth: 1120 },

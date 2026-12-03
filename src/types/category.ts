@@ -6,10 +6,12 @@ export interface CategoryDTO {
   name: string;
   type: TransactionType;
   icon: string;
+  color?: string;
 }
 
 export interface UpsertCategoryRequestDTO {
   name: string;
   type: TransactionType;
   icon: string;
+  color?: string;
 }

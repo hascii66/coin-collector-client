@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { recurringService } from '../services/recurringService';
-import type { RecurringRuleDTO, UpsertRecurringRequestDTO } from '../types/recurring';
+import type {
+  RecurringRuleDTO,
+  SalaryPresetRequestDTO,
+  SalaryPresetResponseDTO,
+  UpsertRecurringRequestDTO,
+} from '../types/recurring';
 
 export interface RecurringViewModel {
   rules: RecurringRuleDTO[];
@@ -10,6 +15,7 @@ export interface RecurringViewModel {
   addRule: (input: UpsertRecurringRequestDTO) => Promise<boolean>;
   editRule: (id: string, input: UpsertRecurringRequestDTO) => Promise<boolean>;
   deleteRule: (id: string) => Promise<void>;
+  createSalaryPreset: (input: SalaryPresetRequestDTO) => Promise<SalaryPresetResponseDTO | null>;
 }
 
 export function useRecurring(enabled: boolean): RecurringViewModel {
@@ -81,5 +87,20 @@ export function useRecurring(enabled: boolean): RecurringViewModel {
     [refresh]
   );
 
-  return { rules, loading, error, refresh, addRule, editRule, deleteRule };
+  const createSalaryPreset = useCallback(
+    async (input: SalaryPresetRequestDTO): Promise<SalaryPresetResponseDTO | null> => {
+      setError(null);
+      try {
+        const res = await recurringService.createSalaryPreset(input);
+        await refresh();
+        return res;
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Failed to create salary preset');
+        return null;
+      }
+    },
+    [refresh]
+  );
+
+  return { rules, loading, error, refresh, addRule, editRule, deleteRule, createSalaryPreset };
 }

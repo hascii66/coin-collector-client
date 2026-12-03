@@ -31,3 +31,16 @@ export interface UpsertRecurringRequestDTO {
   start_date: string;
   end_date?: string | null;
 }
+
+export interface SalaryPresetRequestDTO {
+  amount: number;
+  day_of_month: number;
+  start_date?: string;
+  note?: string;
+  language?: 'en' | 'th';
+}
+
+export interface SalaryPresetResponseDTO {
+  rule: RecurringRuleDTO;
+  created: boolean;
+}

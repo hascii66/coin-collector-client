@@ -5,6 +5,10 @@ export interface TransactionDTO {
   user_id: string;
   type: TransactionType;
   amount: number;
+  currency?: string;
+  original_amount?: number;
+  exchange_rate?: number;
+  base_amount?: number;
   category: string;
   date: string; // YYYY-MM-DD
   note: string;
@@ -15,6 +19,10 @@ export interface TransactionDTO {
 export interface UpsertTransactionRequestDTO {
   type: TransactionType;
   amount: number;
+  currency?: string;
+  original_amount?: number;
+  exchange_rate?: number;
+  base_amount?: number;
   category: string;
   date: string;
   note: string;
@@ -31,4 +39,23 @@ export interface TransactionListResponseDTO {
   end_date: string;
   items: TransactionDTO[];
   totals: TransactionTotalsDTO;
+}
+
+export interface TransactionSearchParamsDTO {
+  q?: string;
+  from?: string;
+  to?: string;
+  type?: '' | TransactionType;
+  min_amount?: number;
+  max_amount?: number;
+  category_id?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export interface TransactionSearchResponseDTO {
+  items: TransactionDTO[];
+  total_count: number;
+  limit: number;
+  offset: number;
 }

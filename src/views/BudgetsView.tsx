@@ -4,6 +4,7 @@ import Feather from '@expo/vector-icons/Feather';
 import { BottomSheet } from '../components/BottomSheet';
 import { BudgetProgressRow } from '../components/BudgetProgressRow';
 import { SkeletonRows } from '../components/SkeletonRows';
+import { formatCurrency } from '../utils/format';
 import { formatMonthDisplay, type Translations } from '../utils/i18n';
 import type { BudgetsViewModel } from '../hooks/useBudgets';
 import type { BudgetPeriod, BudgetStatusDTO } from '../types/budget';
@@ -86,6 +87,20 @@ export function BudgetsView({
       ? `${vm.startDate} ${t.billingRangeTo} ${vm.endDate}`
       : undefined;
 
+  // Compute overall monthly budget rollup (prefer overall budget if set to avoid double counting).
+  const monthlyItems = vm.items.filter((it) => it.budget.period === 'monthly');
+  const overallMonthly = monthlyItems.find((it) => it.budget.category_id === null);
+  const rollupLimit = overallMonthly
+    ? overallMonthly.budget.amount
+    : monthlyItems.reduce((sum, it) => sum + it.budget.amount, 0);
+  const rollupSpent = overallMonthly
+    ? overallMonthly.spent
+    : monthlyItems.reduce((sum, it) => sum + it.spent, 0);
+  const rollupPct = rollupLimit > 0 ? Math.round((rollupSpent / rollupLimit) * 100) : 0;
+  const rollupRemaining = rollupLimit - rollupSpent;
+  const heroBg = theme.mode === 'dark' ? '#122427' : '#13373B';
+  const heroBorder = theme.mode === 'dark' ? '#214046' : '#1E4C52';
+
   return (
     <ScrollView
       style={styles.root}
@@ -154,6 +169,39 @@ export function BudgetsView({
         </View>
       ) : (
         <View style={styles.listWrap}>
+          {rollupLimit > 0 && (
+            <View style={[styles.heroCard, { backgroundColor: heroBg, borderColor: heroBorder }]}>
+              <View style={styles.heroTopRow}>
+                <Text style={styles.heroLabel}>{t.budgetTotalTitle}</Text>
+                <Text style={[styles.heroPct, { fontVariant: ['tabular-nums'] }]}>
+                  {rollupPct}%
+                </Text>
+              </View>
+              <Text style={[styles.heroValue, { fontVariant: ['tabular-nums'] }]}>
+                {formatCurrency(rollupSpent, currency, lang)}{' '}
+                <Text style={styles.heroOf}>
+                  {t.budgetOfTotal} {formatCurrency(rollupLimit, currency, lang)}
+                </Text>
+              </Text>
+              <View style={styles.heroTrack}>
+                <View
+                  style={[
+                    styles.heroFill,
+                    {
+                      width: `${Math.min(100, Math.max(0, rollupPct))}%`,
+                      backgroundColor:
+                        rollupPct > 90 ? '#FF9393' : rollupPct >= 70 ? '#FBBF24' : '#85CCD1',
+                    },
+                  ]}
+                />
+              </View>
+              <Text style={[styles.heroSub, { fontVariant: ['tabular-nums'] }]}>
+                {rollupRemaining < 0
+                  ? `${t.budgetOver}: ${formatCurrency(Math.abs(rollupRemaining), currency, lang)}`
+                  : `${t.budgetRemaining}: ${formatCurrency(rollupRemaining, currency, lang)}`}
+              </Text>
+            </View>
+          )}
           {vm.items.map((item) => (
             <View
               key={item.budget.id}
@@ -320,6 +368,15 @@ const styles = StyleSheet.create({
   addBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 10, paddingHorizontal: 14, minHeight: 38 },
   addText: { fontSize: 13, fontWeight: '700' },
   listWrap: { gap: 12 },
+  heroCard: { borderRadius: 18, borderWidth: 1, padding: 18, gap: 8 },
+  heroTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  heroLabel: { fontSize: 13, fontWeight: '700', color: '#A5D8DC' },
+  heroPct: { fontSize: 14, fontWeight: '800', color: '#85CCD1' },
+  heroValue: { fontSize: 24, fontWeight: '800', color: '#F4FAFA', letterSpacing: -0.5 },
+  heroOf: { fontSize: 14, fontWeight: '600', color: '#86B9BE' },
+  heroTrack: { height: 7, borderRadius: 99, backgroundColor: 'rgba(255, 255, 255, 0.14)', overflow: 'hidden', marginTop: 2 },
+  heroFill: { height: 7, borderRadius: 99 },
+  heroSub: { fontSize: 12, fontWeight: '600', color: '#CBECEF' },
   card: { borderRadius: 16, borderWidth: 1, padding: 16 },
   errorBanner: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 12 },
   errorText: { fontSize: 13, fontWeight: '600', flex: 1 },

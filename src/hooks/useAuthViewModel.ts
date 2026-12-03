@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Platform } from 'react-native';
+import { clearOfflineData } from '../services/apiClient';
 import { isSupabaseConfigured, supabase } from '../services/supabase';
 import type { AuthCredentialsDTO, AuthUserDTO } from '../types/auth';
 
@@ -32,8 +33,11 @@ export function useAuthViewModel(): AuthViewModel {
       setLoading(false);
     });
 
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       const u = session?.user;
+      if (event === 'SIGNED_OUT') {
+        void clearOfflineData();
+      }
       setUser(u ? { id: u.id, email: u.email ?? '' } : null);
       setLoading(false);
     });
@@ -89,6 +93,7 @@ export function useAuthViewModel(): AuthViewModel {
   const signOut = useCallback(async () => {
     setError(null);
     setNotice(null);
+    await clearOfflineData();
     await supabase.auth.signOut();
   }, []);
 

@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { SkeletonRows } from '../components/SkeletonRows';
 import { TransactionFormModal } from '../components/TransactionFormModal';
+import { categoryTintPair, resolveCategoryColor } from '../utils/categoryColors';
+import { getTodayISO } from '../utils/dateRange';
 import { formatCurrency } from '../utils/format';
 import type { RecurringViewModel } from '../hooks/useRecurring';
 import type { CategoryDTO } from '../types/category';
@@ -16,6 +18,7 @@ interface RecurringViewProps {
   vm: RecurringViewModel;
   categories: CategoryDTO[];
   currency: string;
+  firstDayOfMonth: number;
   lang: AppLanguage;
   theme: ThemePalette;
   t: Translations;
@@ -28,6 +31,7 @@ export function RecurringView({
   vm,
   categories,
   currency,
+  firstDayOfMonth,
   lang,
   theme,
   t,
@@ -37,6 +41,10 @@ export function RecurringView({
 }: RecurringViewProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState<RecurringRuleDTO | null>(null);
+  const [salaryAmount, setSalaryAmount] = useState('');
+  const [salaryDay, setSalaryDay] = useState(String(firstDayOfMonth || 1));
+  const [presetBusy, setPresetBusy] = useState(false);
+  const [presetNotice, setPresetNotice] = useState<string | null>(null);
 
   const catById = useMemo(() => {
     const m = new Map<string, CategoryDTO>();
@@ -49,6 +57,39 @@ export function RecurringView({
     if (f === 'weekly') return t.freqWeekly;
     if (f === 'yearly') return t.freqYearly;
     return t.freqMonthly;
+  };
+
+  const hasActiveSalaryRule = useMemo(() => {
+    return vm.rules.some((r) => {
+      if (!r.is_active || r.type !== 'income' || r.frequency !== 'monthly') return false;
+      const cat = catById.get(r.category_id);
+      const name = (cat?.name ?? '').trim().toLowerCase();
+      return name === 'salary' || name === 'เงินเดือน';
+    });
+  }, [vm.rules, catById]);
+
+  const handleSalaryPreset = async () => {
+    const parsed = Number(salaryAmount);
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      setPresetNotice(t.errAmountPositive);
+      return;
+    }
+    const parsedDom = Math.min(31, Math.max(1, Math.trunc(Number(salaryDay) || firstDayOfMonth || 1)));
+    setPresetBusy(true);
+    setPresetNotice(null);
+    const res = await vm.createSalaryPreset({
+      amount: parsed,
+      day_of_month: parsedDom,
+      start_date: getTodayISO(),
+      note: lang === 'th' ? 'เงินเดือน' : 'Salary',
+      language: lang,
+    });
+    setPresetBusy(false);
+    if (res) {
+      setSalaryAmount('');
+      setPresetNotice(res.created ? t.salaryPresetCreated : t.salaryPresetExists);
+      if (onChanged) onChanged();
+    }
   };
 
   return (
@@ -93,6 +134,75 @@ export function RecurringView({
         </View>
       )}
 
+      <View style={[styles.presetCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+        <View style={styles.presetHeader}>
+          <View style={[styles.presetIconWell, { backgroundColor: theme.incomeSoft }]}>
+            <Feather name="briefcase" size={18} color={theme.income} />
+          </View>
+          <View style={styles.presetTextCol}>
+            <Text style={[styles.presetTitle, { color: theme.text }]}>{t.salaryPresetTitle}</Text>
+            <Text style={[styles.presetBody, { color: theme.textSecondary }]}>
+              {hasActiveSalaryRule ? t.salaryPresetExists : t.salaryPresetBody}
+            </Text>
+          </View>
+        </View>
+
+        {!hasActiveSalaryRule && (
+          <View style={styles.presetControls}>
+            <TextInput
+              style={[
+                styles.presetInput,
+                styles.presetAmtInput,
+                {
+                  backgroundColor: theme.ground,
+                  borderColor: theme.border,
+                  color: theme.text,
+                  fontVariant: ['tabular-nums'],
+                },
+              ]}
+              keyboardType="decimal-pad"
+              placeholder={`${t.salaryAmountPlaceholder} (${currency})`}
+              placeholderTextColor={theme.textMuted}
+              value={salaryAmount}
+              onChangeText={setSalaryAmount}
+            />
+            <TextInput
+              style={[
+                styles.presetInput,
+                styles.presetDayInput,
+                {
+                  backgroundColor: theme.ground,
+                  borderColor: theme.border,
+                  color: theme.text,
+                  fontVariant: ['tabular-nums'],
+                },
+              ]}
+              keyboardType="number-pad"
+              placeholder={t.salaryPaydayLabel}
+              placeholderTextColor={theme.textMuted}
+              value={salaryDay}
+              onChangeText={setSalaryDay}
+            />
+            <Pressable
+              style={[
+                styles.presetBtn,
+                { backgroundColor: theme.action, opacity: presetBusy ? 0.65 : 1 },
+              ]}
+              disabled={presetBusy}
+              onPress={() => void handleSalaryPreset()}
+            >
+              <Text style={[styles.presetBtnText, { color: theme.actionText }]}>
+                {presetBusy ? t.saving : t.salaryPresetCta}
+              </Text>
+            </Pressable>
+          </View>
+        )}
+
+        {presetNotice && (
+          <Text style={[styles.presetNotice, { color: theme.actionInk }]}>{presetNotice}</Text>
+        )}
+      </View>
+
       {vm.loading ? (
         <SkeletonRows count={4} theme={theme} />
       ) : vm.rules.length === 0 ? (
@@ -120,6 +230,10 @@ export function RecurringView({
             const cat = catById.get(rule.category_id);
             const catName = cat?.name ?? 'Category';
             const isInc = rule.type === 'income';
+            const tint = categoryTintPair(
+              resolveCategoryColor(cat?.color, cat?.icon, catName, rule.type),
+              theme.mode
+            );
             return (
               <Pressable
                 key={rule.id}
@@ -136,18 +250,13 @@ export function RecurringView({
                   pressed && { backgroundColor: theme.surface },
                 ]}
               >
-                <View
-                  style={[
-                    styles.iconWell,
-                    { backgroundColor: isInc ? theme.incomeSoft : theme.surface },
-                  ]}
-                >
+                <View style={[styles.iconWell, { backgroundColor: tint.bg }]}>
                   <CategoryIcon
                     icon={cat?.icon}
                     categoryName={catName}
                     type={rule.type}
                     size={18}
-                    color={isInc ? theme.income : theme.textSecondary}
+                    color={tint.fg}
                   />
                 </View>
 
@@ -234,4 +343,17 @@ const styles = StyleSheet.create({
   meta: { fontSize: 12, fontWeight: '600' },
   note: { fontSize: 12 },
   amount: { fontSize: 15, fontWeight: '800' },
+  presetCard: { borderRadius: 16, borderWidth: 1, padding: 16, gap: 12 },
+  presetHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  presetIconWell: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  presetTextCol: { flex: 1, gap: 2 },
+  presetTitle: { fontSize: 15, fontWeight: '800' },
+  presetBody: { fontSize: 13 },
+  presetControls: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
+  presetInput: { borderWidth: 1.5, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 14, minHeight: 42 },
+  presetAmtInput: { flex: 1, minWidth: 150 },
+  presetDayInput: { width: 64, textAlign: 'center' },
+  presetBtn: { borderRadius: 10, paddingHorizontal: 14, minHeight: 42, justifyContent: 'center' },
+  presetBtnText: { fontSize: 13, fontWeight: '700' },
+  presetNotice: { fontSize: 12, fontWeight: '700' },
 });

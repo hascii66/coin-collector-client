@@ -35,85 +35,101 @@ export function SummaryCard({
 }: SummaryCardProps) {
   const countLabel = (n: number) => `${n} ${n === 1 ? t.entrySingle : t.entryPlural}`;
 
+  const isDark = theme.mode === 'dark';
+  // Calm deep ocean-teal hero anchored to Pantone Aqua Splash (#85CCD1); high contrast in both modes.
+  const heroBg = isDark ? '#122427' : '#13373B';
+  const heroBorder = isDark ? '#214046' : '#1E4C52';
+  const tileBg = isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(255, 255, 255, 0.09)';
+  const labelInk = '#A5D8DC';
+  const subInk = '#86B9BE';
+  const primaryInk = '#F4FAFA';
+  const incomeInk = '#5CE09B';
+  const expenseInk = '#FF9393';
+
+  let insightText = t.insightSpentSummary;
+  let savePct: number | null = null;
+  if (income > 0 && balance >= 0) {
+    savePct = Math.min(100, Math.max(0, Math.round((balance / income) * 100)));
+    insightText = `${t.insightSavedPrefix} ${savePct}% ${t.insightSavedSuffix}`;
+  } else if (income > 0 && balance < 0) {
+    const overPct = Math.round(((expense - income) / income) * 100);
+    insightText = `${t.insightOverspentPrefix} ${overPct}%`;
+  }
+
   return (
-    <View style={[styles.grid, isDesktop && styles.gridDesktop]}>
-      <View
-        style={[
-          styles.primaryCard,
-          { backgroundColor: theme.card, borderColor: theme.border },
-          isDesktop && { flex: 1.35 },
-        ]}
-      >
-        <View style={styles.cardHeader}>
-          <Text style={[styles.label, { color: theme.textSecondary }]}>{t.netBalance}</Text>
-          <View
-            style={[
-              styles.iconPill,
-              { backgroundColor: balance >= 0 ? theme.incomeSoft : theme.expenseSoft },
-            ]}
-          >
-            <Feather
-              name={balance >= 0 ? 'trending-up' : 'trending-down'}
-              size={15}
-              color={balance >= 0 ? theme.income : theme.expense}
-            />
-          </View>
+    <View
+      style={[
+        styles.heroCard,
+        isDesktop && styles.heroCardDesktop,
+        { backgroundColor: heroBg, borderColor: heroBorder },
+      ]}
+    >
+      <View style={[styles.balanceBlock, isDesktop && styles.balanceBlockDesktop]}>
+        <View style={styles.balanceHeader}>
+          <Text style={[styles.heroLabel, { color: labelInk }]}>{t.netBalance}</Text>
+          {subtitle ? <Text style={[styles.periodPill, { color: subInk }]}>{subtitle}</Text> : null}
         </View>
         <Text
           style={[
             styles.primaryValue,
-            { color: theme.text, fontVariant: ['tabular-nums'] },
+            { color: primaryInk, fontVariant: ['tabular-nums'] },
           ]}
         >
           {formatCurrency(balance, currency, lang)}
         </Text>
-        {subtitle ? (
-          <Text style={[styles.subText, { color: theme.textMuted }]}>{subtitle}</Text>
-        ) : null}
+
+        <View style={styles.insightRow}>
+          <Feather
+            name={balance >= 0 ? 'trending-up' : 'trending-down'}
+            size={14}
+            color={balance >= 0 ? '#85CCD1' : expenseInk}
+          />
+          <Text style={[styles.insightText, { color: balance >= 0 ? '#CBECEF' : expenseInk }]}>
+            {insightText}
+          </Text>
+        </View>
+
+        {savePct !== null && (
+          <View style={styles.saveTrack}>
+            <View style={[styles.saveFill, { width: `${savePct}%` }]} />
+          </View>
+        )}
       </View>
 
-      <View style={[styles.subRow, isDesktop && { flex: 1.85 }]}>
-        <View style={[styles.secondaryCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-          <View style={styles.cardHeader}>
-            <Text style={[styles.label, { color: theme.textSecondary }]}>{t.moneyIn}</Text>
-            <View style={[styles.iconPill, { backgroundColor: theme.incomeSoft }]}>
-              <Feather name="arrow-down-left" size={14} color={theme.income} />
+      <View style={[styles.metricsRow, isDesktop && styles.metricsRowDesktop]}>
+        <View style={[styles.metricTile, { backgroundColor: tileBg }]}>
+          <View style={styles.metricTop}>
+            <View style={[styles.dotBadge, { backgroundColor: 'rgba(92, 224, 155, 0.18)' }]}>
+              <Feather name="arrow-down-left" size={13} color={incomeInk} />
             </View>
+            <Text style={[styles.metricLabel, { color: labelInk }]}>{t.moneyIn}</Text>
           </View>
           <Text
-            style={[
-              styles.secondaryValue,
-              { color: theme.income, fontVariant: ['tabular-nums'] },
-            ]}
+            numberOfLines={1}
+            style={[styles.metricValue, { color: incomeInk, fontVariant: ['tabular-nums'] }]}
           >
             +{formatCurrency(income, currency, lang)}
           </Text>
           {incomeCount !== undefined ? (
-            <Text style={[styles.subText, { color: theme.textMuted }]}>
-              {countLabel(incomeCount)}
-            </Text>
+            <Text style={[styles.metricSub, { color: subInk }]}>{countLabel(incomeCount)}</Text>
           ) : null}
         </View>
 
-        <View style={[styles.secondaryCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-          <View style={styles.cardHeader}>
-            <Text style={[styles.label, { color: theme.textSecondary }]}>{t.moneyOut}</Text>
-            <View style={[styles.iconPill, { backgroundColor: theme.expenseSoft }]}>
-              <Feather name="arrow-up-right" size={14} color={theme.expense} />
+        <View style={[styles.metricTile, { backgroundColor: tileBg }]}>
+          <View style={styles.metricTop}>
+            <View style={[styles.dotBadge, { backgroundColor: 'rgba(255, 147, 147, 0.18)' }]}>
+              <Feather name="arrow-up-right" size={13} color={expenseInk} />
             </View>
+            <Text style={[styles.metricLabel, { color: labelInk }]}>{t.moneyOut}</Text>
           </View>
           <Text
-            style={[
-              styles.secondaryValue,
-              { color: theme.expense, fontVariant: ['tabular-nums'] },
-            ]}
+            numberOfLines={1}
+            style={[styles.metricValue, { color: expenseInk, fontVariant: ['tabular-nums'] }]}
           >
             -{formatCurrency(expense, currency, lang)}
           </Text>
           {expenseCount !== undefined ? (
-            <Text style={[styles.subText, { color: theme.textMuted }]}>
-              {countLabel(expenseCount)}
-            </Text>
+            <Text style={[styles.metricSub, { color: subInk }]}>{countLabel(expenseCount)}</Text>
           ) : null}
         </View>
       </View>
@@ -122,39 +138,64 @@ export function SummaryCard({
 }
 
 const styles = StyleSheet.create({
-  grid: { gap: 12, marginBottom: 16 },
-  gridDesktop: { flexDirection: 'row', alignItems: 'stretch' },
-  primaryCard: {
-    borderRadius: 16,
+  heroCard: {
+    borderRadius: 20,
     borderWidth: 1,
-    paddingHorizontal: 20,
-    paddingVertical: 18,
-    justifyContent: 'space-between',
+    padding: 18,
+    gap: 14,
+    marginBottom: 14,
   },
-  subRow: { flexDirection: 'row', gap: 12 },
-  secondaryCard: {
-    flex: 1,
-    borderRadius: 16,
-    borderWidth: 1,
-    paddingHorizontal: 16,
-    paddingVertical: 16,
+  heroCardDesktop: {
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
+    paddingHorizontal: 22,
+    paddingVertical: 20,
+    gap: 20,
   },
-  cardHeader: {
+  balanceBlock: { gap: 4 },
+  balanceBlockDesktop: { flex: 1.2 },
+  balanceHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
+    gap: 8,
   },
-  iconPill: {
-    width: 28,
-    height: 28,
-    borderRadius: 9,
+  heroLabel: { fontSize: 13, fontWeight: '700' },
+  periodPill: { fontSize: 11, fontWeight: '600' },
+  primaryValue: { fontSize: 30, fontWeight: '800', letterSpacing: -0.7, marginTop: 2 },
+  insightRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
+  insightText: { fontSize: 12, fontWeight: '600' },
+  saveTrack: {
+    height: 4,
+    borderRadius: 99,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    overflow: 'hidden',
+    marginTop: 6,
+  },
+  saveFill: {
+    height: 4,
+    borderRadius: 99,
+    backgroundColor: '#85CCD1',
+  },
+  metricsRow: { flexDirection: 'row', gap: 10 },
+  metricsRowDesktop: { flex: 1.3 },
+  metricTile: {
+    flex: 1,
+    borderRadius: 14,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    gap: 5,
+  },
+  metricTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  dotBadge: {
+    width: 22,
+    height: 22,
+    borderRadius: 7,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  label: { fontSize: 13, fontWeight: '600' },
-  primaryValue: { fontSize: 28, fontWeight: '800', letterSpacing: -0.6 },
-  secondaryValue: { fontSize: 20, fontWeight: '800', letterSpacing: -0.4 },
-  subText: { fontSize: 12, marginTop: 6 },
+  metricLabel: { fontSize: 12, fontWeight: '600' },
+  metricValue: { fontSize: 17, fontWeight: '800', letterSpacing: -0.3 },
+  metricSub: { fontSize: 11, fontWeight: '600' },
 });
