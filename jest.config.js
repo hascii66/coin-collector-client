@@ -5,15 +5,13 @@ module.exports = {
   testMatch: ['**/__tests__/**/*.test.(ts|tsx)'],
   transform: {
     '^.+\\.tsx?$': [
-      'ts-jest',
+      'babel-jest',
       {
-        tsconfig: {
-          jsx: 'react-jsx',
-          module: 'commonjs',
-          esModuleInterop: true,
-          strict: true,
-        },
-        diagnostics: false,
+        presets: ['@babel/preset-typescript'],
+        plugins: [
+          ['@babel/plugin-transform-react-jsx', { runtime: 'automatic' }],
+          '@babel/plugin-transform-modules-commonjs',
+        ],
       },
     ],
   },
