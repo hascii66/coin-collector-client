@@ -13,6 +13,7 @@ import {
 } from '../dateRange.ts';
 import { transactionsToCSV, transactionsToJSON } from '../exportData.ts';
 import { formatCurrency } from '../format.ts';
+import { createLatestRequestGuard } from '../latestRequest.ts';
 import { resolveTheme } from '../theme.ts';
 import { getTranslations, formatMonthDisplay } from '../i18n.ts';
 import type { TransactionDTO } from '../../types/transaction.ts';
@@ -177,4 +178,36 @@ test('normalizeApiBaseUrl adds missing scheme and strips trailing slashes', () =
   );
   assert.equal(normalizeApiBaseUrl('localhost:8787/'), 'http://localhost:8787');
   assert.equal(normalizeApiBaseUrl(''), 'http://localhost:8787');
+});
+
+test('createLatestRequestGuard ignores stale out-of-order responses', async () => {
+  const guard = createLatestRequestGuard();
+  let applied: string | null = null;
+
+  let resolveFirst!: (v: string) => void;
+  let resolveSecond!: (v: string) => void;
+  const firstPromise = new Promise<string>((r) => {
+    resolveFirst = r;
+  });
+  const secondPromise = new Promise<string>((r) => {
+    resolveSecond = r;
+  });
+
+  const firstId = guard.next();
+  const secondId = guard.next();
+
+  const runFirst = firstPromise.then((v) => {
+    if (guard.isLatest(firstId)) applied = v;
+  });
+  const runSecond = secondPromise.then((v) => {
+    if (guard.isLatest(secondId)) applied = v;
+  });
+
+  // Newer response arrives first, older slow response arrives second
+  resolveSecond('2026-12-02');
+  await runSecond;
+  resolveFirst('2026-12-03');
+  await runFirst;
+
+  assert.equal(applied, '2026-12-02');
 });

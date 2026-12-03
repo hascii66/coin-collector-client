@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { reportService } from '../services/reportService';
 import {
   clampPastOrTodayISO,
@@ -7,6 +7,7 @@ import {
   shiftDateISO,
   shiftMonthKey,
 } from '../utils/dateRange';
+import { createLatestRequestGuard } from '../utils/latestRequest';
 import type { DailySummaryDTO, MonthlySummaryDTO, YearlySummaryDTO } from '../types/report';
 
 export type ReportMode = 'daily' | 'monthly' | 'yearly';
@@ -39,32 +40,42 @@ export function useReportsViewModel(enabled: boolean, firstDayOfMonth: number): 
   const [yearly, setYearly] = useState<YearlySummaryDTO | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const requestGuardRef = useRef(createLatestRequestGuard());
 
   const setDate = useCallback((next: string) => {
     setDateState((prev) => clampPastOrTodayISO(next, prev));
   }, []);
 
   const refresh = useCallback(async () => {
+    const reqId = requestGuardRef.current.next();
     if (!enabled) {
       setDaily(null);
       setMonthly(null);
       setYearly(null);
+      setLoading(false);
       return;
     }
     setLoading(true);
     setError(null);
     try {
       if (mode === 'daily') {
-        setDaily(await reportService.daily(date));
+        const res = await reportService.daily(date);
+        if (requestGuardRef.current.isLatest(reqId)) setDaily(res);
       } else if (mode === 'monthly') {
-        setMonthly(await reportService.monthly(month, firstDayOfMonth));
+        const res = await reportService.monthly(month, firstDayOfMonth);
+        if (requestGuardRef.current.isLatest(reqId)) setMonthly(res);
       } else {
-        setYearly(await reportService.yearly(year));
+        const res = await reportService.yearly(year);
+        if (requestGuardRef.current.isLatest(reqId)) setYearly(res);
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load report');
+      if (requestGuardRef.current.isLatest(reqId)) {
+        setError(e instanceof Error ? e.message : 'Failed to load report');
+      }
     } finally {
-      setLoading(false);
+      if (requestGuardRef.current.isLatest(reqId)) {
+        setLoading(false);
+      }
     }
   }, [enabled, mode, date, month, year, firstDayOfMonth]);
 
