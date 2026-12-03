@@ -38,3 +38,4 @@ yarn-error.*
 
 # Local design-round scratch mocks
 .impeccable/mocks/
+coverage/

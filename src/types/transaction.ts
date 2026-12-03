@@ -1,4 +1,4 @@
-export type TransactionType = 'income' | 'expense';
+export type TransactionType = "income" | "expense";
 
 export interface TransactionDTO {
   id: string;
@@ -39,13 +39,14 @@ export interface TransactionListResponseDTO {
   end_date: string;
   items: TransactionDTO[];
   totals: TransactionTotalsDTO;
+  pending_recurring_count?: number;
 }
 
 export interface TransactionSearchParamsDTO {
   q?: string;
   from?: string;
   to?: string;
-  type?: '' | TransactionType;
+  type?: "" | TransactionType;
   min_amount?: number;
   max_amount?: number;
   category_id?: string;

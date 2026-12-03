@@ -46,12 +46,18 @@ export function resolveCategoryIcon(
   }
   const lower = categoryName.toLowerCase();
   if (/(coffee|cafe|tea|กาแฟ|ชา)/.test(lower)) return "coffee";
-  if (/(food|dining|restaurant|lunch|dinner|breakfast|meal|eat|อาหาร|กิน|ข้าว)/.test(lower))
+  if (
+    /(food|dining|restaurant|lunch|dinner|breakfast|meal|eat|อาหาร|กิน|ข้าว)/.test(
+      lower,
+    )
+  )
     return "utensils";
   if (/(grocer|market|ตลาด|ซุปเปอร์)/.test(lower)) return "shopping-cart";
   if (/(shop|ซื้อ|ช้อป)/.test(lower)) return "shopping-bag";
   if (/(rent|house|home|housing|บ้าน|หอ|เช่า)/.test(lower)) return "home";
-  if (/(transit|transport|train|bus|taxi|fuel|gas|เดินทาง|รถ|น้ำมัน)/.test(lower))
+  if (
+    /(transit|transport|train|bus|taxi|fuel|gas|เดินทาง|รถ|น้ำมัน)/.test(lower)
+  )
     return "navigation";
   if (/(salary|pay|wage|freelance|bonus|เงินเดือน|โบนัส|รายได้)/.test(lower))
     return "briefcase";
@@ -92,11 +98,12 @@ export function CategoryIcon({
             strokeWidth: 2,
             strokeLinecap: "round",
             strokeLinejoin: "round",
-          })
-        )
+          }),
+        ),
       );
     }
-    const { default: Svg, Path } = require("react-native-svg") as typeof import("react-native-svg");
+    const { default: Svg, Path } =
+      require("react-native-svg") as typeof import("react-native-svg");
     return (
       <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
         {UTENSILS_PATHS.map((d, i) => (

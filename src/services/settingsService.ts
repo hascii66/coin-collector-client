@@ -1,20 +1,22 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Platform, Share } from 'react-native';
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Platform, Share } from "react-native";
 import {
   DEFAULT_SETTINGS,
   type AppLanguage,
   type AppSettings,
   type ThemePreference,
-} from '../types/settings';
+} from "../types/settings";
 
-const SETTINGS_KEY = 'coin_collector_settings_v1';
+const SETTINGS_KEY = "coin_collector_settings_v1";
 
 function parseTheme(v: unknown): ThemePreference {
-  return v === 'light' || v === 'dark' || v === 'system' ? v : DEFAULT_SETTINGS.theme;
+  return v === "light" || v === "dark" || v === "system"
+    ? v
+    : DEFAULT_SETTINGS.theme;
 }
 
 function parseLanguage(v: unknown): AppLanguage {
-  return v === 'th' || v === 'en' ? v : DEFAULT_SETTINGS.language;
+  return v === "th" || v === "en" ? v : DEFAULT_SETTINGS.language;
 }
 
 export const settingsService = {
@@ -26,7 +28,7 @@ export const settingsService = {
       const firstDay = Number(parsed.firstDayOfMonth);
       return {
         currency:
-          typeof parsed.currency === 'string' && parsed.currency
+          typeof parsed.currency === "string" && parsed.currency
             ? parsed.currency
             : DEFAULT_SETTINGS.currency,
         firstDayOfMonth:
@@ -44,7 +46,10 @@ export const settingsService = {
   async save(settings: AppSettings): Promise<AppSettings> {
     const sanitized: AppSettings = {
       currency: settings.currency || DEFAULT_SETTINGS.currency,
-      firstDayOfMonth: Math.min(28, Math.max(1, Math.trunc(settings.firstDayOfMonth || 1))),
+      firstDayOfMonth: Math.min(
+        28,
+        Math.max(1, Math.trunc(settings.firstDayOfMonth || 1)),
+      ),
       theme: parseTheme(settings.theme),
       language: parseLanguage(settings.language),
     };
@@ -52,11 +57,15 @@ export const settingsService = {
     return sanitized;
   },
 
-  async exportTextFile(filename: string, mimeType: string, content: string): Promise<void> {
-    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+  async exportTextFile(
+    filename: string,
+    mimeType: string,
+    content: string,
+  ): Promise<void> {
+    if (Platform.OS === "web" && typeof document !== "undefined") {
       const blob = new Blob([content], { type: mimeType });
       const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
+      const a = document.createElement("a");
       a.href = url;
       a.download = filename;
       document.body.appendChild(a);

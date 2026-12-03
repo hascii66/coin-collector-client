@@ -3,6 +3,7 @@ import { normalizeApiBaseUrl } from '../utils/mappers';
 import {
   createOfflineQueueEngine,
   detectEntityFromPath,
+  detectQueueOp,
   type OfflineSyncState,
   type QueueExecuteResult,
 } from '../utils/offlineQueueEngine';
@@ -175,11 +176,14 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   // Offline write: enqueue to cc_offline_queue with optimistic local cache update.
   if (method !== 'GET' && !networkOnline) {
     const payload = typeof init.body === 'string' ? JSON.parse(init.body) : undefined;
-    const tempId = method === 'POST' ? offlineEngine.nextTempId() : undefined;
-    const { result, record } = buildOptimisticResult<T>(method, path, payload, tempId);
     const entity = detectEntityFromPath(path);
+    const op = detectQueueOp(method, path, entity);
+    const isRecurringAction =
+      op === 'skip_recurring' || op === 'snooze_recurring' || op === 'confirm_recurring';
+    const tempId = method === 'POST' && !isRecurringAction ? offlineEngine.nextTempId() : undefined;
+    const { result, record } = buildOptimisticResult<T>(method, path, payload, tempId);
     await offlineEngine.enqueueWrite({
-      op: `${method} ${entity}`,
+      op,
       method,
       path,
       payload,
@@ -206,11 +210,14 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
         if (cached !== null) return cached;
       } else {
         const payload = typeof init.body === 'string' ? JSON.parse(init.body) : undefined;
-        const tempId = method === 'POST' ? offlineEngine.nextTempId() : undefined;
-        const { result, record } = buildOptimisticResult<T>(method, path, payload, tempId);
         const entity = detectEntityFromPath(path);
+        const op = detectQueueOp(method, path, entity);
+        const isRecurringAction =
+          op === 'skip_recurring' || op === 'snooze_recurring' || op === 'confirm_recurring';
+        const tempId = method === 'POST' && !isRecurringAction ? offlineEngine.nextTempId() : undefined;
+        const { result, record } = buildOptimisticResult<T>(method, path, payload, tempId);
         await offlineEngine.enqueueWrite({
-          op: `${method} ${entity}`,
+          op,
           method,
           path,
           payload,

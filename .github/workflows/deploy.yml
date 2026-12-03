@@ -30,10 +30,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Typecheck & unit tests
+      - name: Typecheck & unit tests with coverage gate (>= 60% on hooks + services)
         run: |
           npm run typecheck
-          npm test
+          npm test -- --coverage
+          npm run test:utils
 
       - name: Export Expo Web bundle with GitHub Pages baseUrl
         env:

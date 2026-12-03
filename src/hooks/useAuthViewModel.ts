@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Platform } from 'react-native';
-import { clearOfflineData } from '../services/apiClient';
-import { isSupabaseConfigured, supabase } from '../services/supabase';
-import type { AuthCredentialsDTO, AuthUserDTO } from '../types/auth';
+import { useCallback, useEffect, useState } from "react";
+import { Platform } from "react-native";
+import { clearOfflineData } from "../services/apiClient";
+import { isSupabaseConfigured, supabase } from "../services/supabase";
+import { clearComparisonCache } from "./useComparison";
+import { clearRecurringPreviewCache } from "./useRecurringPreview";
+import type { AuthCredentialsDTO, AuthUserDTO } from "../types/auth";
 
 export interface AuthViewModel {
   user: AuthUserDTO | null;
@@ -29,16 +31,18 @@ export function useAuthViewModel(): AuthViewModel {
     supabase.auth.getSession().then(({ data }) => {
       if (!mounted) return;
       const u = data.session?.user;
-      setUser(u ? { id: u.id, email: u.email ?? '' } : null);
+      setUser(u ? { id: u.id, email: u.email ?? "" } : null);
       setLoading(false);
     });
 
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       const u = session?.user;
-      if (event === 'SIGNED_OUT') {
+      if (event === "SIGNED_OUT") {
+        clearComparisonCache();
+        clearRecurringPreviewCache();
         void clearOfflineData();
       }
-      setUser(u ? { id: u.id, email: u.email ?? '' } : null);
+      setUser(u ? { id: u.id, email: u.email ?? "" } : null);
       setLoading(false);
     });
 
@@ -48,51 +52,61 @@ export function useAuthViewModel(): AuthViewModel {
     };
   }, []);
 
-  const signIn = useCallback(async ({ email, password }: AuthCredentialsDTO) => {
-    setSubmitting(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const { error: authErr } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      });
-      if (authErr) throw authErr;
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Sign in failed');
-    } finally {
-      setSubmitting(false);
-    }
-  }, []);
-
-  const signUp = useCallback(async ({ email, password }: AuthCredentialsDTO) => {
-    setSubmitting(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const emailRedirectTo =
-        Platform.OS === 'web' && typeof window !== 'undefined'
-          ? `${window.location.origin}${window.location.pathname}`
-          : undefined;
-      const { data, error: authErr } = await supabase.auth.signUp({
-        email: email.trim(),
-        password,
-        options: emailRedirectTo ? { emailRedirectTo } : undefined,
-      });
-      if (authErr) throw authErr;
-      if (!data.session) {
-        setNotice('Account created. Check your email to confirm, then sign in.');
+  const signIn = useCallback(
+    async ({ email, password }: AuthCredentialsDTO) => {
+      setSubmitting(true);
+      setError(null);
+      setNotice(null);
+      try {
+        const { error: authErr } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        });
+        if (authErr) throw authErr;
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Sign in failed");
+      } finally {
+        setSubmitting(false);
       }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Sign up failed');
-    } finally {
-      setSubmitting(false);
-    }
-  }, []);
+    },
+    [],
+  );
+
+  const signUp = useCallback(
+    async ({ email, password }: AuthCredentialsDTO) => {
+      setSubmitting(true);
+      setError(null);
+      setNotice(null);
+      try {
+        const emailRedirectTo =
+          Platform.OS === "web" && typeof window !== "undefined"
+            ? `${window.location.origin}${window.location.pathname}`
+            : undefined;
+        const { data, error: authErr } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: emailRedirectTo ? { emailRedirectTo } : undefined,
+        });
+        if (authErr) throw authErr;
+        if (!data.session) {
+          setNotice(
+            "Account created. Check your email to confirm, then sign in.",
+          );
+        }
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Sign up failed");
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [],
+  );
 
   const signOut = useCallback(async () => {
     setError(null);
     setNotice(null);
+    clearComparisonCache();
+    clearRecurringPreviewCache();
     await clearOfflineData();
     await supabase.auth.signOut();
   }, []);

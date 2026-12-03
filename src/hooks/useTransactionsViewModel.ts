@@ -21,6 +21,7 @@ export interface TransactionsViewModel {
   incomeCount: number;
   expenseCount: number;
   totals: TransactionTotalsDTO;
+  pendingRecurringCount: number;
   typeFilter: TransactionFilterType;
   searchQuery: string;
   loading: boolean;
@@ -50,6 +51,7 @@ export function useTransactionsViewModel(
   const [endDate, setEndDate] = useState('');
   const [items, setItems] = useState<TransactionDTO[]>([]);
   const [totals, setTotals] = useState<TransactionTotalsDTO>(EMPTY_TOTALS);
+  const [pendingRecurringCount, setPendingRecurringCount] = useState(0);
   const [typeFilter, setTypeFilter] = useState<TransactionFilterType>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(false);
@@ -59,6 +61,7 @@ export function useTransactionsViewModel(
     if (!enabled) {
       setItems([]);
       setTotals(EMPTY_TOTALS);
+      setPendingRecurringCount(0);
       return;
     }
     setLoading(true);
@@ -69,6 +72,7 @@ export function useTransactionsViewModel(
       setEndDate(res.end_date);
       setItems(res.items);
       setTotals(res.totals);
+      setPendingRecurringCount(Number(res.pending_recurring_count ?? 0));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load transactions');
     } finally {
@@ -183,6 +187,7 @@ export function useTransactionsViewModel(
     incomeCount,
     expenseCount,
     totals,
+    pendingRecurringCount,
     typeFilter,
     searchQuery,
     loading,

@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 import { StatusBar } from "expo-status-bar";
+import { PendingRecurringSheet } from "./src/components/PendingRecurringSheet";
 import { SplashScreen } from "./src/components/SplashScreen";
 import { SyncStatusBar } from "./src/components/SyncStatusBar";
 import { NavigationShell, type AppTab } from "./src/components/TabBar";
@@ -20,7 +21,13 @@ import { useBudgets } from "./src/hooks/useBudgets";
 import { useCategoriesViewModel } from "./src/hooks/useCategoriesViewModel";
 import { NetworkProvider } from "./src/hooks/useNetworkStatus";
 import { useOfflineQueue } from "./src/hooks/useOfflineQueue";
+import { clearComparisonCache } from "./src/hooks/useComparison";
 import { useRecurring } from "./src/hooks/useRecurring";
+import { useRecurringPending } from "./src/hooks/useRecurringPending";
+import {
+  clearRecurringPreviewCache,
+  useRecurringPreview,
+} from "./src/hooks/useRecurringPreview";
 import { useReportsViewModel } from "./src/hooks/useReportsViewModel";
 import { useSearch } from "./src/hooks/useSearch";
 import { useSettingsViewModel } from "./src/hooks/useSettingsViewModel";
@@ -71,15 +78,57 @@ function AppShell() {
     settings.firstDayOfMonth,
   );
   const recVM = useRecurring(authed && tab === "settings" && showRecurring);
+  const upcoming7VM = useRecurringPreview(authed && tab === "transactions", 7);
+  const preview30VM = useRecurringPreview(
+    authed && tab === "settings" && showRecurring,
+    30,
+  );
 
   const refreshAllActive = useCallback(() => {
+    clearComparisonCache();
+    clearRecurringPreviewCache();
     void txVM.refresh();
     void catVM.refresh();
+    if (tab === "transactions") void upcoming7VM.refresh(true);
     if (tab === "search") void searchVM.refresh();
     if (tab === "budgets" || tab === "reports") void budVM.refresh();
     if (tab === "reports") void repVM.refresh();
-    if (tab === "settings" && showRecurring) void recVM.refresh();
-  }, [tab, showRecurring, txVM.refresh, catVM.refresh, searchVM.refresh, budVM.refresh, repVM.refresh, recVM.refresh]);
+    if (tab === "settings" && showRecurring) {
+      void recVM.refresh();
+      void preview30VM.refresh(true);
+    }
+  }, [
+    tab,
+    showRecurring,
+    txVM.refresh,
+    catVM.refresh,
+    upcoming7VM.refresh,
+    searchVM.refresh,
+    budVM.refresh,
+    repVM.refresh,
+    recVM.refresh,
+    preview30VM.refresh,
+  ]);
+
+  const pendingVM = useRecurringPending(
+    authed,
+    Math.max(txVM.pendingRecurringCount, recVM.pendingRecurringCount),
+    refreshAllActive,
+  );
+
+  useEffect(() => {
+    const extCount = Math.max(
+      txVM.pendingRecurringCount,
+      recVM.pendingRecurringCount,
+    );
+    if (extCount > 0) {
+      pendingVM.syncExternalCount(extCount);
+    }
+  }, [
+    txVM.pendingRecurringCount,
+    recVM.pendingRecurringCount,
+    pendingVM.syncExternalCount,
+  ]);
 
   const offlineVM = useOfflineQueue(authed, refreshAllActive);
 
@@ -168,6 +217,8 @@ function AppShell() {
         <TransactionsView
           vm={txVM}
           categories={catVM.categories}
+          upcomingItems={upcoming7VM.items}
+          pendingVM={pendingVM}
           currency={settings.currency}
           lang={settings.language}
           theme={theme}
@@ -209,6 +260,7 @@ function AppShell() {
           vm={repVM}
           budgets={budVM.items}
           categories={catVM.categories}
+          firstDayOfMonth={settings.firstDayOfMonth}
           currency={settings.currency}
           lang={settings.language}
           theme={theme}
@@ -220,6 +272,8 @@ function AppShell() {
         (showRecurring ? (
           <RecurringView
             vm={recVM}
+            previewVM={preview30VM}
+            pendingVM={pendingVM}
             categories={catVM.categories}
             currency={settings.currency}
             firstDayOfMonth={settings.firstDayOfMonth}
@@ -231,6 +285,8 @@ function AppShell() {
             onChanged={() => {
               void txVM.refresh();
               void catVM.refresh();
+              void preview30VM.refresh(true);
+              void upcoming7VM.refresh(true);
             }}
           />
         ) : (
@@ -293,18 +349,23 @@ function AppShell() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t.navSearch}
-                onPress={() => handleSelectTab(tab === "search" ? "transactions" : "search")}
+                onPress={() =>
+                  handleSelectTab(tab === "search" ? "transactions" : "search")
+                }
                 style={[
                   styles.mobileSearchBtn,
                   {
-                    backgroundColor: tab === "search" ? theme.actionSoft : theme.surface,
+                    backgroundColor:
+                      tab === "search" ? theme.actionSoft : theme.surface,
                   },
                 ]}
               >
                 <Feather
                   name="search"
                   size={16}
-                  color={tab === "search" ? theme.actionInk : theme.textSecondary}
+                  color={
+                    tab === "search" ? theme.actionInk : theme.textSecondary
+                  }
                 />
               </Pressable>
             </View>
@@ -342,6 +403,7 @@ function AppShell() {
             ? await txVM.editTransaction(editingTx.id, input)
             : await txVM.addTransaction(input);
           if (ok) {
+            clearComparisonCache();
             if (tab === "search") void searchVM.refresh();
             if (tab === "reports") void repVM.refresh();
             if (tab === "budgets" || tab === "reports") void budVM.refresh();
@@ -350,10 +412,20 @@ function AppShell() {
         }}
         onDelete={async (id) => {
           await txVM.deleteTransaction(id);
+          clearComparisonCache();
           if (tab === "search") void searchVM.refresh();
           if (tab === "reports") void repVM.refresh();
           if (tab === "budgets" || tab === "reports") void budVM.refresh();
         }}
+      />
+
+      <PendingRecurringSheet
+        vm={pendingVM}
+        categories={catVM.categories}
+        currency={settings.currency}
+        lang={settings.language}
+        theme={theme}
+        t={t}
       />
     </SafeAreaView>
   );

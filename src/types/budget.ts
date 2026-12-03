@@ -1,4 +1,4 @@
-export type BudgetPeriod = 'monthly' | 'yearly';
+export type BudgetPeriod = "monthly" | "yearly";
 
 export interface BudgetDTO {
   id: string;

@@ -3,5 +3,5 @@
   "compilerOptions": {
     "strict": true
   },
-  "exclude": ["**/*.test.mts", "dist", "node_modules"]
+  "exclude": ["**/*.test.mts", "**/*.test.ts", "**/*.test.tsx", "src/test/**", "dist", "node_modules"]
 }

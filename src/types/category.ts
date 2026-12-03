@@ -1,4 +1,4 @@
-import type { TransactionType } from './transaction';
+import type { TransactionType } from "./transaction";
 
 export interface CategoryDTO {
   id: string;

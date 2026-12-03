@@ -1,21 +1,36 @@
-import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
-import { CategoryIcon } from '../components/CategoryIcon';
-import { SkeletonRows } from '../components/SkeletonRows';
-import { TransactionFormModal } from '../components/TransactionFormModal';
-import { categoryTintPair, resolveCategoryColor } from '../utils/categoryColors';
-import { getTodayISO } from '../utils/dateRange';
-import { formatCurrency } from '../utils/format';
-import type { RecurringViewModel } from '../hooks/useRecurring';
-import type { CategoryDTO } from '../types/category';
-import type { RecurringFrequency, RecurringRuleDTO } from '../types/recurring';
-import type { AppLanguage } from '../types/settings';
-import type { Translations } from '../utils/i18n';
-import type { ThemePalette } from '../utils/theme';
+import React, { useMemo, useState } from "react";
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import Feather from "@expo/vector-icons/Feather";
+import { CategoryIcon } from "../components/CategoryIcon";
+import { PendingRecurringBanner } from "../components/PendingRecurringBanner";
+import { SkeletonRows } from "../components/SkeletonRows";
+import { TransactionFormModal } from "../components/TransactionFormModal";
+import {
+  categoryTintPair,
+  resolveCategoryColor,
+} from "../utils/categoryColors";
+import { getTodayISO } from "../utils/dateRange";
+import { formatCurrency } from "../utils/format";
+import { formatShortDate, type Translations } from "../utils/i18n";
+import type { RecurringViewModel } from "../hooks/useRecurring";
+import type { RecurringPendingViewModel } from "../hooks/useRecurringPending";
+import type { RecurringPreviewViewModel } from "../hooks/useRecurringPreview";
+import type { CategoryDTO } from "../types/category";
+import type { RecurringFrequency, RecurringRuleDTO } from "../types/recurring";
+import type { AppLanguage } from "../types/settings";
+import type { ThemePalette } from "../utils/theme";
 
 interface RecurringViewProps {
   vm: RecurringViewModel;
+  previewVM?: RecurringPreviewViewModel;
+  pendingVM?: RecurringPendingViewModel;
   categories: CategoryDTO[];
   currency: string;
   firstDayOfMonth: number;
@@ -29,6 +44,8 @@ interface RecurringViewProps {
 
 export function RecurringView({
   vm,
+  previewVM,
+  pendingVM,
   categories,
   currency,
   firstDayOfMonth,
@@ -41,7 +58,7 @@ export function RecurringView({
 }: RecurringViewProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState<RecurringRuleDTO | null>(null);
-  const [salaryAmount, setSalaryAmount] = useState('');
+  const [salaryAmount, setSalaryAmount] = useState("");
   const [salaryDay, setSalaryDay] = useState(String(firstDayOfMonth || 1));
   const [presetBusy, setPresetBusy] = useState(false);
   const [presetNotice, setPresetNotice] = useState<string | null>(null);
@@ -53,18 +70,19 @@ export function RecurringView({
   }, [categories]);
 
   const freqLabel = (f: RecurringFrequency) => {
-    if (f === 'daily') return t.freqDaily;
-    if (f === 'weekly') return t.freqWeekly;
-    if (f === 'yearly') return t.freqYearly;
+    if (f === "daily") return t.freqDaily;
+    if (f === "weekly") return t.freqWeekly;
+    if (f === "yearly") return t.freqYearly;
     return t.freqMonthly;
   };
 
   const hasActiveSalaryRule = useMemo(() => {
     return vm.rules.some((r) => {
-      if (!r.is_active || r.type !== 'income' || r.frequency !== 'monthly') return false;
+      if (!r.is_active || r.type !== "income" || r.frequency !== "monthly")
+        return false;
       const cat = catById.get(r.category_id);
-      const name = (cat?.name ?? '').trim().toLowerCase();
-      return name === 'salary' || name === 'เงินเดือน';
+      const name = (cat?.name ?? "").trim().toLowerCase();
+      return name === "salary" || name === "เงินเดือน";
     });
   }, [vm.rules, catById]);
 
@@ -74,20 +92,25 @@ export function RecurringView({
       setPresetNotice(t.errAmountPositive);
       return;
     }
-    const parsedDom = Math.min(31, Math.max(1, Math.trunc(Number(salaryDay) || firstDayOfMonth || 1)));
+    const parsedDom = Math.min(
+      31,
+      Math.max(1, Math.trunc(Number(salaryDay) || firstDayOfMonth || 1)),
+    );
     setPresetBusy(true);
     setPresetNotice(null);
     const res = await vm.createSalaryPreset({
       amount: parsed,
       day_of_month: parsedDom,
       start_date: getTodayISO(),
-      note: lang === 'th' ? 'เงินเดือน' : 'Salary',
+      note: lang === "th" ? "เงินเดือน" : "Salary",
       language: lang,
     });
     setPresetBusy(false);
     if (res) {
-      setSalaryAmount('');
-      setPresetNotice(res.created ? t.salaryPresetCreated : t.salaryPresetExists);
+      setSalaryAmount("");
+      setPresetNotice(
+        res.created ? t.salaryPresetCreated : t.salaryPresetExists,
+      );
       if (onChanged) onChanged();
     }
   };
@@ -95,7 +118,10 @@ export function RecurringView({
   return (
     <ScrollView
       style={styles.root}
-      contentContainerStyle={[styles.content, isDesktop && styles.contentDesktop]}
+      contentContainerStyle={[
+        styles.content,
+        isDesktop && styles.contentDesktop,
+      ]}
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.headerRow}>
@@ -103,12 +129,17 @@ export function RecurringView({
           <Pressable
             accessibilityRole="button"
             onPress={onBack}
-            style={[styles.backBtn, { backgroundColor: theme.card, borderColor: theme.border }]}
+            style={[
+              styles.backBtn,
+              { backgroundColor: theme.card, borderColor: theme.border },
+            ]}
           >
             <Feather name="arrow-left" size={18} color={theme.text} />
           </Pressable>
           <View>
-            <Text style={[styles.title, { color: theme.text }]}>{t.recurringTitle}</Text>
+            <Text style={[styles.title, { color: theme.text }]}>
+              {t.recurringTitle}
+            </Text>
             <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
               {t.recurringSubtitle}
             </Text>
@@ -123,24 +154,51 @@ export function RecurringView({
           }}
         >
           <Feather name="plus" size={16} color={theme.actionText} />
-          <Text style={[styles.addText, { color: theme.actionText }]}>{t.addRecurring}</Text>
+          <Text style={[styles.addText, { color: theme.actionText }]}>
+            {t.addRecurring}
+          </Text>
         </Pressable>
       </View>
 
+      {pendingVM && pendingVM.pendingCount > 0 && (
+        <PendingRecurringBanner
+          count={pendingVM.pendingCount}
+          theme={theme}
+          t={t}
+          onPress={pendingVM.openSheet}
+        />
+      )}
+
       {vm.error && (
-        <View style={[styles.errorBanner, { backgroundColor: theme.expenseSoft }]}>
+        <View
+          style={[styles.errorBanner, { backgroundColor: theme.expenseSoft }]}
+        >
           <Feather name="alert-circle" size={16} color={theme.expense} />
-          <Text style={[styles.errorText, { color: theme.expense }]}>{vm.error}</Text>
+          <Text style={[styles.errorText, { color: theme.expense }]}>
+            {vm.error}
+          </Text>
         </View>
       )}
 
-      <View style={[styles.presetCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+      <View
+        style={[
+          styles.presetCard,
+          { backgroundColor: theme.card, borderColor: theme.border },
+        ]}
+      >
         <View style={styles.presetHeader}>
-          <View style={[styles.presetIconWell, { backgroundColor: theme.incomeSoft }]}>
+          <View
+            style={[
+              styles.presetIconWell,
+              { backgroundColor: theme.incomeSoft },
+            ]}
+          >
             <Feather name="briefcase" size={18} color={theme.income} />
           </View>
           <View style={styles.presetTextCol}>
-            <Text style={[styles.presetTitle, { color: theme.text }]}>{t.salaryPresetTitle}</Text>
+            <Text style={[styles.presetTitle, { color: theme.text }]}>
+              {t.salaryPresetTitle}
+            </Text>
             <Text style={[styles.presetBody, { color: theme.textSecondary }]}>
               {hasActiveSalaryRule ? t.salaryPresetExists : t.salaryPresetBody}
             </Text>
@@ -157,7 +215,7 @@ export function RecurringView({
                   backgroundColor: theme.ground,
                   borderColor: theme.border,
                   color: theme.text,
-                  fontVariant: ['tabular-nums'],
+                  fontVariant: ["tabular-nums"],
                 },
               ]}
               keyboardType="decimal-pad"
@@ -174,7 +232,7 @@ export function RecurringView({
                   backgroundColor: theme.ground,
                   borderColor: theme.border,
                   color: theme.text,
-                  fontVariant: ['tabular-nums'],
+                  fontVariant: ["tabular-nums"],
                 },
               ]}
               keyboardType="number-pad"
@@ -186,7 +244,10 @@ export function RecurringView({
             <Pressable
               style={[
                 styles.presetBtn,
-                { backgroundColor: theme.action, opacity: presetBusy ? 0.65 : 1 },
+                {
+                  backgroundColor: theme.action,
+                  opacity: presetBusy ? 0.65 : 1,
+                },
               ]}
               disabled={presetBusy}
               onPress={() => void handleSalaryPreset()}
@@ -199,18 +260,29 @@ export function RecurringView({
         )}
 
         {presetNotice && (
-          <Text style={[styles.presetNotice, { color: theme.actionInk }]}>{presetNotice}</Text>
+          <Text style={[styles.presetNotice, { color: theme.actionInk }]}>
+            {presetNotice}
+          </Text>
         )}
       </View>
 
       {vm.loading ? (
         <SkeletonRows count={4} theme={theme} />
       ) : vm.rules.length === 0 ? (
-        <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-          <View style={[styles.emptyIconWell, { backgroundColor: theme.surface }]}>
+        <View
+          style={[
+            styles.emptyCard,
+            { backgroundColor: theme.card, borderColor: theme.border },
+          ]}
+        >
+          <View
+            style={[styles.emptyIconWell, { backgroundColor: theme.surface }]}
+          >
             <Feather name="repeat" size={24} color={theme.textSecondary} />
           </View>
-          <Text style={[styles.emptyTitle, { color: theme.text }]}>{t.emptyRecurringTitle}</Text>
+          <Text style={[styles.emptyTitle, { color: theme.text }]}>
+            {t.emptyRecurringTitle}
+          </Text>
           <Text style={[styles.emptyBody, { color: theme.textSecondary }]}>
             {t.emptyRecurringBody}
           </Text>
@@ -221,72 +293,141 @@ export function RecurringView({
               setSheetOpen(true);
             }}
           >
-            <Text style={[styles.emptyCtaText, { color: theme.actionText }]}>{t.addRecurring}</Text>
+            <Text style={[styles.emptyCtaText, { color: theme.actionText }]}>
+              {t.addRecurring}
+            </Text>
           </Pressable>
         </View>
       ) : (
-        <View style={[styles.listCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+        <View
+          style={[
+            styles.listCard,
+            { backgroundColor: theme.card, borderColor: theme.border },
+          ]}
+        >
           {vm.rules.map((rule, idx) => {
             const cat = catById.get(rule.category_id);
-            const catName = cat?.name ?? 'Category';
-            const isInc = rule.type === 'income';
+            const catName = cat?.name ?? "Category";
+            const isInc = rule.type === "income";
             const tint = categoryTintPair(
               resolveCategoryColor(cat?.color, cat?.icon, catName, rule.type),
-              theme.mode
+              theme.mode,
             );
+            const projected = previewVM?.byRuleId.get(rule.id) ?? [];
             return (
-              <Pressable
+              <View
                 key={rule.id}
-                onPress={() => {
-                  setEditing(rule);
-                  setSheetOpen(true);
-                }}
-                style={({ pressed }) => [
-                  styles.row,
+                style={[
                   idx < vm.rules.length - 1 && {
                     borderBottomWidth: 1,
                     borderBottomColor: theme.border,
                   },
-                  pressed && { backgroundColor: theme.surface },
                 ]}
               >
-                <View style={[styles.iconWell, { backgroundColor: tint.bg }]}>
-                  <CategoryIcon
-                    icon={cat?.icon}
-                    categoryName={catName}
-                    type={rule.type}
-                    size={18}
-                    color={tint.fg}
-                  />
-                </View>
-
-                <View style={styles.info}>
-                  <Text style={[styles.catName, { color: theme.text }]}>{catName}</Text>
-                  <Text style={[styles.meta, { color: theme.textSecondary }]}>
-                    {freqLabel(rule.frequency)}
-                    {rule.interval_count > 1 ? ` ×${rule.interval_count}` : ''} · {t.nextRunLabel}:{' '}
-                    {rule.next_run_date}
-                  </Text>
-                  {rule.note ? (
-                    <Text numberOfLines={1} style={[styles.note, { color: theme.textMuted }]}>
-                      {rule.note}
-                    </Text>
-                  ) : null}
-                </View>
-
-                <Text
-                  style={[
-                    styles.amount,
-                    {
-                      color: isInc ? theme.income : theme.expense,
-                      fontVariant: ['tabular-nums'],
-                    },
+                <Pressable
+                  onPress={() => {
+                    setEditing(rule);
+                    setSheetOpen(true);
+                  }}
+                  style={({ pressed }) => [
+                    styles.row,
+                    pressed && { backgroundColor: theme.surface },
                   ]}
                 >
-                  {isInc ? '+' : '-'}
-                  {formatCurrency(rule.amount, currency, lang)}
-                </Text>
-              </Pressable>
+                  <View style={[styles.iconWell, { backgroundColor: tint.bg }]}>
+                    <CategoryIcon
+                      icon={cat?.icon}
+                      categoryName={catName}
+                      type={rule.type}
+                      size={18}
+                      color={tint.fg}
+                    />
+                  </View>
+
+                  <View style={styles.info}>
+                    <Text style={[styles.catName, { color: theme.text }]}>
+                      {catName}
+                    </Text>
+                    <Text style={[styles.meta, { color: theme.textSecondary }]}>
+                      {freqLabel(rule.frequency)}
+                      {rule.interval_count > 1
+                        ? ` ×${rule.interval_count}`
+                        : ""}{" "}
+                      · {t.nextRunLabel}: {rule.next_run_date}
+                    </Text>
+                    {rule.note ? (
+                      <Text
+                        numberOfLines={1}
+                        style={[styles.note, { color: theme.textMuted }]}
+                      >
+                        {rule.note}
+                      </Text>
+                    ) : null}
+                  </View>
+
+                  <Text
+                    style={[
+                      styles.amount,
+                      {
+                        color: isInc ? theme.income : theme.expense,
+                        fontVariant: ["tabular-nums"],
+                      },
+                    ]}
+                  >
+                    {isInc ? "+" : "-"}
+                    {formatCurrency(rule.amount, currency, lang)}
+                  </Text>
+                </Pressable>
+
+                <View style={styles.previewBox}>
+                  <Text
+                    style={[styles.previewTitle, { color: theme.textMuted }]}
+                  >
+                    {t.next30Days} ({projected.length})
+                  </Text>
+                  {projected.length === 0 ? (
+                    <Text
+                      style={[styles.previewEmpty, { color: theme.textMuted }]}
+                    >
+                      {t.noUpcoming30Days}
+                    </Text>
+                  ) : (
+                    <View style={styles.previewChips}>
+                      {projected.slice(0, 6).map((occ) => (
+                        <View
+                          key={`${occ.rule_id}:${occ.projected_date}`}
+                          style={[
+                            styles.previewChip,
+                            {
+                              backgroundColor: theme.surface,
+                              borderColor: theme.border,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.previewChipText,
+                              { color: theme.textSecondary },
+                            ]}
+                          >
+                            {formatShortDate(occ.projected_date, lang)}
+                          </Text>
+                        </View>
+                      ))}
+                      {projected.length > 6 && (
+                        <Text
+                          style={[
+                            styles.previewMore,
+                            { color: theme.textMuted },
+                          ]}
+                        >
+                          +{projected.length - 6}
+                        </Text>
+                      )}
+                    </View>
+                  )}
+                </View>
+              </View>
             );
           })}
         </View>
@@ -303,7 +444,9 @@ export function RecurringView({
         editingRecurring={editing}
         onClose={() => setSheetOpen(false)}
         onSubmitRecurring={async (input) => {
-          const ok = editing ? await vm.editRule(editing.id, input) : await vm.addRule(input);
+          const ok = editing
+            ? await vm.editRule(editing.id, input)
+            : await vm.addRule(input);
           if (ok && onChanged) onChanged();
           return ok;
         }}
@@ -320,40 +463,150 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   content: { padding: 16, paddingBottom: 32, gap: 14 },
   contentDesktop: { paddingHorizontal: 32, paddingVertical: 24 },
-  headerRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
-  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flexShrink: 1 },
-  backBtn: { width: 40, height: 40, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 21, fontWeight: '800', letterSpacing: -0.3 },
+  headerRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 12,
+  },
+  headerLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    flexShrink: 1,
+  },
+  backBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  title: { fontSize: 21, fontWeight: "800", letterSpacing: -0.3 },
   subtitle: { fontSize: 13 },
-  addBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 10, paddingHorizontal: 14, minHeight: 40 },
-  addText: { fontSize: 13, fontWeight: '700' },
-  errorBanner: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 12 },
-  errorText: { fontSize: 13, fontWeight: '600', flex: 1 },
-  emptyCard: { borderRadius: 16, borderWidth: 1, padding: 32, alignItems: 'center', gap: 10 },
-  emptyIconWell: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  emptyTitle: { fontSize: 17, fontWeight: '700', textAlign: 'center' },
-  emptyBody: { fontSize: 14, textAlign: 'center', maxWidth: 320, lineHeight: 20 },
-  emptyCta: { marginTop: 6, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 12 },
-  emptyCtaText: { fontSize: 14, fontWeight: '700' },
-  listCard: { borderRadius: 16, borderWidth: 1, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, gap: 12 },
-  iconWell: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  addBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    minHeight: 40,
+  },
+  addText: { fontSize: 13, fontWeight: "700" },
+  errorBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    padding: 12,
+    borderRadius: 12,
+  },
+  errorText: { fontSize: 13, fontWeight: "600", flex: 1 },
+  emptyCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 32,
+    alignItems: "center",
+    gap: 10,
+  },
+  emptyIconWell: {
+    width: 52,
+    height: 52,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  emptyTitle: { fontSize: 17, fontWeight: "700", textAlign: "center" },
+  emptyBody: {
+    fontSize: 14,
+    textAlign: "center",
+    maxWidth: 320,
+    lineHeight: 20,
+  },
+  emptyCta: {
+    marginTop: 6,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 12,
+  },
+  emptyCtaText: { fontSize: 14, fontWeight: "700" },
+  listCard: { borderRadius: 16, borderWidth: 1, overflow: "hidden" },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    gap: 12,
+  },
+  iconWell: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   info: { flex: 1, gap: 2 },
-  catName: { fontSize: 15, fontWeight: '700' },
-  meta: { fontSize: 12, fontWeight: '600' },
+  catName: { fontSize: 15, fontWeight: "700" },
+  meta: { fontSize: 12, fontWeight: "600" },
   note: { fontSize: 12 },
-  amount: { fontSize: 15, fontWeight: '800' },
+  amount: { fontSize: 15, fontWeight: "800" },
   presetCard: { borderRadius: 16, borderWidth: 1, padding: 16, gap: 12 },
-  presetHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  presetIconWell: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  presetHeader: { flexDirection: "row", alignItems: "center", gap: 12 },
+  presetIconWell: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   presetTextCol: { flex: 1, gap: 2 },
-  presetTitle: { fontSize: 15, fontWeight: '800' },
+  presetTitle: { fontSize: 15, fontWeight: "800" },
   presetBody: { fontSize: 13 },
-  presetControls: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
-  presetInput: { borderWidth: 1.5, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 14, minHeight: 42 },
+  presetControls: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    alignItems: "center",
+  },
+  presetInput: {
+    borderWidth: 1.5,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    fontSize: 14,
+    minHeight: 42,
+  },
   presetAmtInput: { flex: 1, minWidth: 150 },
-  presetDayInput: { width: 64, textAlign: 'center' },
-  presetBtn: { borderRadius: 10, paddingHorizontal: 14, minHeight: 42, justifyContent: 'center' },
-  presetBtnText: { fontSize: 13, fontWeight: '700' },
-  presetNotice: { fontSize: 12, fontWeight: '700' },
+  presetDayInput: { width: 64, textAlign: "center" },
+  presetBtn: {
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    minHeight: 42,
+    justifyContent: "center",
+  },
+  presetBtnText: { fontSize: 13, fontWeight: "700" },
+  presetNotice: { fontSize: 12, fontWeight: "700" },
+  previewBox: { paddingHorizontal: 16, paddingBottom: 12, gap: 6 },
+  previewTitle: {
+    fontSize: 11,
+    fontWeight: "700",
+    textTransform: "uppercase",
+    letterSpacing: 0.4,
+  },
+  previewEmpty: { fontSize: 12 },
+  previewChips: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 6,
+  },
+  previewChip: {
+    borderWidth: 1,
+    borderRadius: 99,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+  },
+  previewChipText: { fontSize: 11, fontWeight: "600" },
+  previewMore: { fontSize: 11, fontWeight: "700" },
 });

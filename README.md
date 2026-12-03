@@ -28,7 +28,9 @@ coin-collector-client/
 - **Date Picker (`useDatePicker` + `DatePickerField`):** Uses `@react-native-community/datetimepicker` on iOS/Android and native `<input type="date" max={today}>` on Web, keeping `Today`/`Yesterday` quick chips and rejecting impossible or future transaction dates. *Tradeoff vs `react-native-calendars`:* native OS pickers keep the web bundle small and match platform ergonomics, at the cost of platform-native picker chrome rather than a single custom-themed calendar grid.
 - **Transaction Detail:** Desktop (`>=768px`) renders a side detail panel next to the ledger; mobile renders a Bottom Sheet showing amount, type, category + icon, date, note, `created_at`, `updated_at`, Edit (reusing the transaction Bottom Sheet), and confirmed Delete.
 - **Budgets (`useBudgets` + `BudgetsView`):** Monthly/yearly overall and per-category budgets aligned with `firstDayOfMonth`, with green (`<70%`), amber (`70–90%`), and red (`>90%`/over) progress bars plus a summary widget in Reports.
-- **Recurring Rules & Salary Preset (`useRecurring` + `RecurringView` under Settings):** Reuses the transaction Bottom Sheet with frequency (`daily`/`weekly`/`monthly`/`yearly`), interval, day-of-month, start/end dates, plus a one-tap **Salary / เงินเดือน** preset card backed by idempotent `POST /api/v1/recurring/presets/salary`. Sends local UTC offset (`tz_offset`) so the Go Worker triggers lazy generation without Cron or `time/tzdata` WASM bloat.
+- **Recurring Rules, Preview & Skip/Snooze (`useRecurring`, `useRecurringPreview`, `useRecurringPending`):** Reuses the transaction Bottom Sheet with frequency/interval/day-of-month/dates plus the idempotent **Salary / เงินเดือน** preset. Displays a projection-only **"Next 30 days"** preview per rule in `RecurringView` and a collapsed **"Upcoming (7 days)"** strip in Ledger (excluded from totals). When overdue occurrences exceed 36, `PendingRecurringBanner` + `PendingRecurringSheet` let users Confirm, Skip, Snooze (+1d/+3d/+7d), or bulk Confirm all / Skip all — working offline via `cc_offline_queue` op types `confirm_recurring`, `skip_recurring`, and `snooze_recurring`.
+- **YoY / MoM Comparison (`useComparison` + `ComparisonCard`):** Embedded in Monthly and Yearly Reports with MoM/YoY toggle, signed delta arrows, `%` change (`New` when previous is 0), and a compact category-delta bar chart reusing `BarChart`, cached by `(mode, period, first_day, compare)`.
+- **Page-Matched Shimmer Skeletons (`ShimmerBlock` + `SkeletonRows`):** Animated CSS gradient sweep on Web and shared native-driver pulse on iOS/Android across all 7 app pages (honoring reduced motion).
 - **Global Search (`useSearch` + `SearchView`):** Debounced (300 ms) paginated search across all dates, notes, and categories (EN + TH), with type/category chips, date-range picker, and min/max base-amount filters; rows reuse `TransactionRow` and open `TransactionDetailPanel`.
 - **Multi-Currency Transactions (`useFxRate` + `fxService`):** Optional per-transaction currency selector defaulting to the user's base currency, auto-fetching daily rates from `open.er-api.com` (fallback `frankfurter.app`) with manual override. Rates are persisted per transaction (`original_amount`, `exchange_rate`, `base_amount`) so history never drifts; ledger/detail display original + converted (e.g. `¥10,000 ≈ $68.50`) and CSV/JSON exports include all four fields.
 - **Offline Queue (`NetworkProvider` + `useNetworkStatus` + `useOfflineQueue` + `SyncStatusBar`):** Client-only FIFO queue persisted at `cc_offline_queue` (IndexedDB on Web, `AsyncStorage` on iOS/Android) with per-query read cache, optimistic negative temp IDs reconciled to server UUIDs on sync, 4xx drop toast, and 5xx/network exponential backoff capped at 3 retries. Lazy recurring materialization is skipped while offline and resumes on reconnect.
@@ -46,7 +48,9 @@ coin-collector-client/
 cp .env.example .env
 # Fill in EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY, EXPO_PUBLIC_API_BASE_URL=http://localhost:8787
 npm install
-npm test
+npm test                # Jest test suite (hooks + services)
+npm run coverage        # Jest with >= 60% coverage gate on src/hooks + src/services
+npm run test:utils      # Pure utils Node test suite
 npm run typecheck
 
 # Web (http://localhost:8081)
@@ -66,7 +70,7 @@ npm start
    - `EXPO_PUBLIC_SUPABASE_URL`
    - `EXPO_PUBLIC_SUPABASE_ANON_KEY`
    - `EXPO_PUBLIC_API_BASE_URL` (your deployed Cloudflare Workers URL, e.g. `https://coin-collector-backend.<subdomain>.workers.dev`)
-4. Push to `main`. The workflow runs `npm run typecheck`, `npm test`, exports the web bundle with `EXPO_PUBLIC_BASE_URL=/<repo-name>`, creates `.nojekyll` (required so GitHub Pages serves Expo's `_expo/` assets) and `404.html`, and deploys to `https://<username>.github.io/<repo-name>/`.
+4. Push to `main`. The workflow runs `npm run typecheck`, `npm test -- --coverage` (enforcing **>= 60%** coverage on `src/hooks` + `src/services`), and `npm run test:utils`, exports the web bundle with `EXPO_PUBLIC_BASE_URL=/<repo-name>`, creates `.nojekyll` and `404.html`, and deploys to `https://<username>.github.io/<repo-name>/`.
 5. Set the backend's `ALLOWED_ORIGIN` secret to `https://<username>.github.io` (origin only, no repo path or trailing slash).
 
 ## Free-Tier Limits to Know

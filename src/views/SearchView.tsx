@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -6,20 +6,20 @@ import {
   Text,
   TextInput,
   View,
-} from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
-import { DatePickerField } from '../components/DatePickerField';
-import { ShimmerBlock } from '../components/Shimmer';
-import { SkeletonRows } from '../components/SkeletonRows';
-import { TransactionDetailPanel } from '../components/TransactionDetailPanel';
-import { TransactionRow } from '../components/TransactionRow';
-import { useDatePicker } from '../hooks/useDatePicker';
-import { formatShortDate, type Translations } from '../utils/i18n';
-import type { SearchTypeFilter, SearchViewModel } from '../hooks/useSearch';
-import type { CategoryDTO } from '../types/category';
-import type { AppLanguage } from '../types/settings';
-import type { TransactionDTO } from '../types/transaction';
-import type { ThemePalette } from '../utils/theme';
+} from "react-native";
+import Feather from "@expo/vector-icons/Feather";
+import { DatePickerField } from "../components/DatePickerField";
+import { ShimmerBlock } from "../components/Shimmer";
+import { SkeletonRows } from "../components/SkeletonRows";
+import { TransactionDetailPanel } from "../components/TransactionDetailPanel";
+import { TransactionRow } from "../components/TransactionRow";
+import { useDatePicker } from "../hooks/useDatePicker";
+import { formatShortDate, type Translations } from "../utils/i18n";
+import type { SearchTypeFilter, SearchViewModel } from "../hooks/useSearch";
+import type { CategoryDTO } from "../types/category";
+import type { AppLanguage } from "../types/settings";
+import type { TransactionDTO } from "../types/transaction";
+import type { ThemePalette } from "../utils/theme";
 
 interface SearchViewProps {
   vm: SearchViewModel;
@@ -51,8 +51,9 @@ export function SearchView({
   const toPicker = useDatePicker(vm.to, vm.setTo);
 
   const selectedTx = useMemo(
-    () => (selectedId ? vm.items.find((tx) => tx.id === selectedId) ?? null : null),
-    [vm.items, selectedId]
+    () =>
+      selectedId ? (vm.items.find((tx) => tx.id === selectedId) ?? null) : null,
+    [vm.items, selectedId],
   );
 
   const categoryMap = useMemo(() => {
@@ -65,11 +66,17 @@ export function SearchView({
 
   const filteredCats = useMemo(
     () => (vm.type ? categories.filter((c) => c.type === vm.type) : categories),
-    [categories, vm.type]
+    [categories, vm.type],
   );
 
   const hasFilters = Boolean(
-    vm.query || vm.from || vm.to || vm.type || vm.categoryId || vm.minAmount || vm.maxAmount
+    vm.query ||
+    vm.from ||
+    vm.to ||
+    vm.type ||
+    vm.categoryId ||
+    vm.minAmount ||
+    vm.maxAmount,
   );
 
   const selectedCat = selectedTx
@@ -79,27 +86,49 @@ export function SearchView({
   return (
     <ScrollView
       style={styles.root}
-      contentContainerStyle={[styles.content, isDesktop && styles.contentDesktop]}
+      contentContainerStyle={[
+        styles.content,
+        isDesktop && styles.contentDesktop,
+      ]}
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.headerRow}>
         <View style={styles.headerText}>
-          <Text style={[styles.title, { color: theme.text }]}>{t.searchTitle}</Text>
-          <Text style={[styles.subtitle, { color: theme.textSecondary }]}>{t.searchSubtitle}</Text>
+          <Text style={[styles.title, { color: theme.text }]}>
+            {t.searchTitle}
+          </Text>
+          <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+            {t.searchSubtitle}
+          </Text>
         </View>
         {hasFilters && (
           <Pressable
-            style={[styles.clearBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}
+            style={[
+              styles.clearBtn,
+              { backgroundColor: theme.surface, borderColor: theme.border },
+            ]}
             onPress={vm.clearFilters}
           >
             <Feather name="x" size={14} color={theme.textSecondary} />
-            <Text style={[styles.clearText, { color: theme.textSecondary }]}>{t.clearFilters}</Text>
+            <Text style={[styles.clearText, { color: theme.textSecondary }]}>
+              {t.clearFilters}
+            </Text>
           </Pressable>
         )}
       </View>
 
-      <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-        <View style={[styles.searchBox, { backgroundColor: theme.ground, borderColor: theme.border }]}>
+      <View
+        style={[
+          styles.card,
+          { backgroundColor: theme.card, borderColor: theme.border },
+        ]}
+      >
+        <View
+          style={[
+            styles.searchBox,
+            { backgroundColor: theme.ground, borderColor: theme.border },
+          ]}
+        >
           <Feather name="search" size={16} color={theme.textMuted} />
           <TextInput
             style={[styles.searchInput, { color: theme.text }]}
@@ -109,7 +138,7 @@ export function SearchView({
             onChangeText={vm.setQuery}
           />
           {vm.query.length > 0 && (
-            <Pressable onPress={() => vm.setQuery('')} hitSlop={8}>
+            <Pressable onPress={() => vm.setQuery("")} hitSlop={8}>
               <Feather name="x" size={16} color={theme.textMuted} />
             </Pressable>
           )}
@@ -119,25 +148,32 @@ export function SearchView({
           <View style={styles.filterPills}>
             {(
               [
-                { key: '', label: t.all },
-                { key: 'expense', label: t.expense },
-                { key: 'income', label: t.income },
+                { key: "", label: t.all },
+                { key: "expense", label: t.expense },
+                { key: "income", label: t.income },
               ] as { key: SearchTypeFilter; label: string }[]
             ).map((f) => {
               const active = vm.type === f.key;
               return (
                 <Pressable
-                  key={f.key || 'all'}
+                  key={f.key || "all"}
                   onPress={() => vm.setType(f.key)}
                   style={[
                     styles.chip,
                     {
-                      backgroundColor: active ? theme.actionSoft : theme.surface,
+                      backgroundColor: active
+                        ? theme.actionSoft
+                        : theme.surface,
                       borderColor: active ? theme.actionInk : theme.border,
                     },
                   ]}
                 >
-                  <Text style={[styles.chipText, { color: active ? theme.actionInk : theme.textSecondary }]}>
+                  <Text
+                    style={[
+                      styles.chipText,
+                      { color: active ? theme.actionInk : theme.textSecondary },
+                    ]}
+                  >
                     {f.label}
                   </Text>
                 </Pressable>
@@ -147,11 +183,14 @@ export function SearchView({
 
           <Pressable
             onPress={() => setFiltersExpanded((v) => !v)}
-            style={[styles.chip, { backgroundColor: theme.surface, borderColor: theme.border }]}
+            style={[
+              styles.chip,
+              { backgroundColor: theme.surface, borderColor: theme.border },
+            ]}
           >
             <Feather name="sliders" size={13} color={theme.actionInk} />
             <Text style={[styles.chipText, { color: theme.actionInk }]}>
-              {filtersExpanded ? '−' : '+'}
+              {filtersExpanded ? "−" : "+"}
             </Text>
           </Pressable>
         </View>
@@ -161,19 +200,24 @@ export function SearchView({
             {filteredCats.length > 0 && (
               <View style={styles.catChips}>
                 <Pressable
-                  onPress={() => vm.setCategoryId('')}
+                  onPress={() => vm.setCategoryId("")}
                   style={[
                     styles.chip,
                     {
-                      backgroundColor: vm.categoryId === '' ? theme.actionSoft : theme.surface,
-                      borderColor: vm.categoryId === '' ? theme.actionInk : theme.border,
+                      backgroundColor:
+                        vm.categoryId === "" ? theme.actionSoft : theme.surface,
+                      borderColor:
+                        vm.categoryId === "" ? theme.actionInk : theme.border,
                     },
                   ]}
                 >
                   <Text
                     style={[
                       styles.chipText,
-                      { color: vm.categoryId === '' ? theme.actionInk : theme.text },
+                      {
+                        color:
+                          vm.categoryId === "" ? theme.actionInk : theme.text,
+                      },
                     ]}
                   >
                     {t.all}
@@ -184,16 +228,23 @@ export function SearchView({
                   return (
                     <Pressable
                       key={c.id}
-                      onPress={() => vm.setCategoryId(active ? '' : c.id)}
+                      onPress={() => vm.setCategoryId(active ? "" : c.id)}
                       style={[
                         styles.chip,
                         {
-                          backgroundColor: active ? theme.actionSoft : theme.surface,
+                          backgroundColor: active
+                            ? theme.actionSoft
+                            : theme.surface,
                           borderColor: active ? theme.actionInk : theme.border,
                         },
                       ]}
                     >
-                      <Text style={[styles.chipText, { color: active ? theme.actionInk : theme.text }]}>
+                      <Text
+                        style={[
+                          styles.chipText,
+                          { color: active ? theme.actionInk : theme.text },
+                        ]}
+                      >
                         {c.name}
                       </Text>
                     </Pressable>
@@ -231,7 +282,9 @@ export function SearchView({
 
             <View style={styles.amountRangeRow}>
               <View style={styles.rangeHalf}>
-                <Text style={[styles.smallLabel, { color: theme.textSecondary }]}>
+                <Text
+                  style={[styles.smallLabel, { color: theme.textSecondary }]}
+                >
                   {t.searchMinAmount} ({currency})
                 </Text>
                 <TextInput
@@ -241,7 +294,7 @@ export function SearchView({
                       backgroundColor: theme.ground,
                       borderColor: theme.border,
                       color: theme.text,
-                      fontVariant: ['tabular-nums'],
+                      fontVariant: ["tabular-nums"],
                     },
                   ]}
                   keyboardType="decimal-pad"
@@ -252,7 +305,9 @@ export function SearchView({
                 />
               </View>
               <View style={styles.rangeHalf}>
-                <Text style={[styles.smallLabel, { color: theme.textSecondary }]}>
+                <Text
+                  style={[styles.smallLabel, { color: theme.textSecondary }]}
+                >
                   {t.searchMaxAmount} ({currency})
                 </Text>
                 <TextInput
@@ -262,7 +317,7 @@ export function SearchView({
                       backgroundColor: theme.ground,
                       borderColor: theme.border,
                       color: theme.text,
-                      fontVariant: ['tabular-nums'],
+                      fontVariant: ["tabular-nums"],
                     },
                   ]}
                   keyboardType="decimal-pad"
@@ -286,31 +341,56 @@ export function SearchView({
       )}
 
       {vm.error && (
-        <View style={[styles.errorBanner, { backgroundColor: theme.expenseSoft }]}>
+        <View
+          style={[styles.errorBanner, { backgroundColor: theme.expenseSoft }]}
+        >
           <Feather name="alert-circle" size={16} color={theme.expense} />
-          <Text style={[styles.errorText, { color: theme.expense }]}>{vm.error}</Text>
+          <Text style={[styles.errorText, { color: theme.expense }]}>
+            {vm.error}
+          </Text>
         </View>
       )}
 
-      <View style={[styles.splitLayout, isDesktop && styles.splitLayoutDesktop]}>
+      <View
+        style={[styles.splitLayout, isDesktop && styles.splitLayoutDesktop]}
+      >
         <View style={styles.listCol}>
           {vm.loading ? (
             <SkeletonRows count={5} theme={theme} />
           ) : vm.items.length === 0 ? (
-            <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <View style={[styles.emptyIconWell, { backgroundColor: theme.surface }]}>
+            <View
+              style={[
+                styles.emptyCard,
+                { backgroundColor: theme.card, borderColor: theme.border },
+              ]}
+            >
+              <View
+                style={[
+                  styles.emptyIconWell,
+                  { backgroundColor: theme.surface },
+                ]}
+              >
                 <Feather name="search" size={22} color={theme.textSecondary} />
               </View>
-              <Text style={[styles.emptyTitle, { color: theme.text }]}>{t.searchEmptyTitle}</Text>
+              <Text style={[styles.emptyTitle, { color: theme.text }]}>
+                {t.searchEmptyTitle}
+              </Text>
               <Text style={[styles.emptyBody, { color: theme.textSecondary }]}>
                 {t.searchEmptyBody}
               </Text>
             </View>
           ) : (
             <View style={styles.resultsWrap}>
-              <View style={[styles.listCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+              <View
+                style={[
+                  styles.listCard,
+                  { backgroundColor: theme.card, borderColor: theme.border },
+                ]}
+              >
                 {vm.items.map((item, idx) => {
-                  const cat = categoryMap.get(`${item.type}:${item.category.toLowerCase()}`);
+                  const cat = categoryMap.get(
+                    `${item.type}:${item.category.toLowerCase()}`,
+                  );
                   return (
                     <TransactionRow
                       key={item.id}
@@ -333,10 +413,17 @@ export function SearchView({
                 <SkeletonRows count={2} theme={theme} />
               ) : vm.hasMore ? (
                 <Pressable
-                  style={[styles.loadMoreBtn, { backgroundColor: theme.card, borderColor: theme.border }]}
+                  style={[
+                    styles.loadMoreBtn,
+                    { backgroundColor: theme.card, borderColor: theme.border },
+                  ]}
                   onPress={() => void vm.loadMore()}
                 >
-                  <Text style={[styles.loadMoreText, { color: theme.actionInk }]}>{t.loadMore}</Text>
+                  <Text
+                    style={[styles.loadMoreText, { color: theme.actionInk }]}
+                  >
+                    {t.loadMore}
+                  </Text>
                 </Pressable>
               ) : null}
             </View>
@@ -368,24 +455,29 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   content: { padding: 16, paddingBottom: 32, gap: 14 },
   contentDesktop: { paddingHorizontal: 32, paddingVertical: 24 },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
+  headerRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 12,
+  },
   headerText: { flex: 1, gap: 2 },
-  title: { fontSize: 23, fontWeight: '800', letterSpacing: -0.4 },
+  title: { fontSize: 23, fontWeight: "800", letterSpacing: -0.4 },
   subtitle: { fontSize: 13 },
   clearBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 4,
     borderWidth: 1,
     borderRadius: 99,
     paddingHorizontal: 12,
     paddingVertical: 7,
   },
-  clearText: { fontSize: 12, fontWeight: '700' },
+  clearText: { fontSize: 12, fontWeight: "700" },
   card: { borderRadius: 16, borderWidth: 1, padding: 16, gap: 12 },
   searchBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 8,
     borderWidth: 1.5,
     borderRadius: 12,
@@ -393,11 +485,16 @@ const styles = StyleSheet.create({
     minHeight: 46,
   },
   searchInput: { flex: 1, fontSize: 15, paddingVertical: 8 },
-  chipBarRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  filterPills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chipBarRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 8,
+  },
+  filterPills: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 5,
     borderWidth: 1,
     borderRadius: 99,
@@ -405,14 +502,14 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     minHeight: 34,
   },
-  chipText: { fontSize: 13, fontWeight: '700' },
+  chipText: { fontSize: 13, fontWeight: "700" },
   advancedWrap: { gap: 12, paddingTop: 4 },
-  catChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  rangeRow: { flexDirection: 'row', gap: 10 },
-  rangeCol: { flexDirection: 'column' },
+  catChips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  rangeRow: { flexDirection: "row", gap: 10 },
+  rangeCol: { flexDirection: "column" },
   rangeHalf: { flex: 1, gap: 6 },
-  amountRangeRow: { flexDirection: 'row', gap: 10 },
-  smallLabel: { fontSize: 12, fontWeight: '600' },
+  amountRangeRow: { flexDirection: "row", gap: 10 },
+  smallLabel: { fontSize: 12, fontWeight: "600" },
   numInput: {
     borderWidth: 1.5,
     borderRadius: 12,
@@ -421,25 +518,48 @@ const styles = StyleSheet.create({
     fontSize: 14,
     minHeight: 44,
   },
-  countLabel: { fontSize: 12, fontWeight: '700', paddingHorizontal: 4 },
-  errorBanner: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 12 },
-  errorText: { fontSize: 13, fontWeight: '600', flex: 1 },
+  countLabel: { fontSize: 12, fontWeight: "700", paddingHorizontal: 4 },
+  errorBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    padding: 12,
+    borderRadius: 12,
+  },
+  errorText: { fontSize: 13, fontWeight: "600", flex: 1 },
   splitLayout: { gap: 16 },
-  splitLayoutDesktop: { flexDirection: 'row', alignItems: 'flex-start' },
+  splitLayoutDesktop: { flexDirection: "row", alignItems: "flex-start" },
   listCol: { flex: 1 },
   resultsWrap: { gap: 12 },
-  listCard: { borderRadius: 16, borderWidth: 1, overflow: 'hidden' },
+  listCard: { borderRadius: 16, borderWidth: 1, overflow: "hidden" },
   loadMoreBtn: {
     borderRadius: 12,
     borderWidth: 1,
     paddingVertical: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     minHeight: 44,
   },
-  loadMoreText: { fontSize: 14, fontWeight: '700' },
-  emptyCard: { borderRadius: 16, borderWidth: 1, padding: 32, alignItems: 'center', gap: 8 },
-  emptyIconWell: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  emptyTitle: { fontSize: 16, fontWeight: '700', textAlign: 'center' },
-  emptyBody: { fontSize: 14, textAlign: 'center', maxWidth: 320, lineHeight: 20 },
+  loadMoreText: { fontSize: 14, fontWeight: "700" },
+  emptyCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 32,
+    alignItems: "center",
+    gap: 8,
+  },
+  emptyIconWell: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  emptyTitle: { fontSize: 16, fontWeight: "700", textAlign: "center" },
+  emptyBody: {
+    fontSize: 14,
+    textAlign: "center",
+    maxWidth: 320,
+    lineHeight: 20,
+  },
 });
