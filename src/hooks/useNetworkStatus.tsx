@@ -34,6 +34,21 @@ export function NetworkProvider({ children }: { children: React.ReactNode }) {
       setReady(true);
     };
 
+    if (Platform.OS === 'web') {
+      // Skip NetInfo on Web: its default reachability check polls `HEAD /` expecting 200,
+      // which fails on Expo dev server and subpath hosts (e.g. GitHub Pages) and forces offline.
+      update(initialOnlineState());
+      if (typeof window === 'undefined') return;
+      const onOnline = () => update(true);
+      const onOffline = () => update(false);
+      window.addEventListener('online', onOnline);
+      window.addEventListener('offline', onOffline);
+      return () => {
+        window.removeEventListener('online', onOnline);
+        window.removeEventListener('offline', onOffline);
+      };
+    }
+
     void NetInfo.fetch().then((state) => {
       const online = state.isConnected !== false && state.isInternetReachable !== false;
       update(online);
@@ -43,18 +58,6 @@ export function NetworkProvider({ children }: { children: React.ReactNode }) {
       const online = state.isConnected !== false && state.isInternetReachable !== false;
       update(online);
     });
-
-    if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      const onOnline = () => update(true);
-      const onOffline = () => update(false);
-      window.addEventListener('online', onOnline);
-      window.addEventListener('offline', onOffline);
-      return () => {
-        unsubNetInfo();
-        window.removeEventListener('online', onOnline);
-        window.removeEventListener('offline', onOffline);
-      };
-    }
 
     return () => unsubNetInfo();
   }, []);
