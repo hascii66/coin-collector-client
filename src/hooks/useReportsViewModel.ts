@@ -1,19 +1,29 @@
 import { useCallback, useEffect, useState } from 'react';
 import { reportService } from '../services/reportService';
-import { getCurrentMonthKey, shiftMonthKey } from '../utils/dateRange';
-import type { MonthlySummaryDTO, YearlySummaryDTO } from '../types/report';
+import {
+  clampPastOrTodayISO,
+  getCurrentMonthKey,
+  getTodayISO,
+  shiftDateISO,
+  shiftMonthKey,
+} from '../utils/dateRange';
+import type { DailySummaryDTO, MonthlySummaryDTO, YearlySummaryDTO } from '../types/report';
 
-export type ReportMode = 'monthly' | 'yearly';
+export type ReportMode = 'daily' | 'monthly' | 'yearly';
 
 export interface ReportsViewModel {
   mode: ReportMode;
+  date: string;
   month: string;
   year: number;
+  daily: DailySummaryDTO | null;
   monthly: MonthlySummaryDTO | null;
   yearly: YearlySummaryDTO | null;
+  canNextPeriod: boolean;
   loading: boolean;
   error: string | null;
   setMode: (mode: ReportMode) => void;
+  setDate: (next: string) => void;
   prevPeriod: () => void;
   nextPeriod: () => void;
   refresh: () => Promise<void>;
@@ -21,15 +31,22 @@ export interface ReportsViewModel {
 
 export function useReportsViewModel(enabled: boolean, firstDayOfMonth: number): ReportsViewModel {
   const [mode, setMode] = useState<ReportMode>('monthly');
+  const [date, setDateState] = useState<string>(() => getTodayISO());
   const [month, setMonth] = useState<string>(() => getCurrentMonthKey());
   const [year, setYear] = useState<number>(() => new Date().getFullYear());
+  const [daily, setDaily] = useState<DailySummaryDTO | null>(null);
   const [monthly, setMonthly] = useState<MonthlySummaryDTO | null>(null);
   const [yearly, setYearly] = useState<YearlySummaryDTO | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const setDate = useCallback((next: string) => {
+    setDateState((prev) => clampPastOrTodayISO(next, prev));
+  }, []);
+
   const refresh = useCallback(async () => {
     if (!enabled) {
+      setDaily(null);
       setMonthly(null);
       setYearly(null);
       return;
@@ -37,7 +54,9 @@ export function useReportsViewModel(enabled: boolean, firstDayOfMonth: number): 
     setLoading(true);
     setError(null);
     try {
-      if (mode === 'monthly') {
+      if (mode === 'daily') {
+        setDaily(await reportService.daily(date));
+      } else if (mode === 'monthly') {
         setMonthly(await reportService.monthly(month, firstDayOfMonth));
       } else {
         setYearly(await reportService.yearly(year));
@@ -47,31 +66,43 @@ export function useReportsViewModel(enabled: boolean, firstDayOfMonth: number): 
     } finally {
       setLoading(false);
     }
-  }, [enabled, mode, month, year, firstDayOfMonth]);
+  }, [enabled, mode, date, month, year, firstDayOfMonth]);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
 
   const prevPeriod = useCallback(() => {
-    if (mode === 'monthly') setMonth((m) => shiftMonthKey(m, -1));
+    if (mode === 'daily') setDateState((d) => shiftDateISO(d, -1));
+    else if (mode === 'monthly') setMonth((m) => shiftMonthKey(m, -1));
     else setYear((y) => y - 1);
   }, [mode]);
 
   const nextPeriod = useCallback(() => {
-    if (mode === 'monthly') setMonth((m) => shiftMonthKey(m, 1));
-    else setYear((y) => y + 1);
+    if (mode === 'daily') {
+      setDateState((d) => clampPastOrTodayISO(shiftDateISO(d, 1), d));
+    } else if (mode === 'monthly') {
+      setMonth((m) => shiftMonthKey(m, 1));
+    } else {
+      setYear((y) => y + 1);
+    }
   }, [mode]);
+
+  const canNextPeriod = mode !== 'daily' || date < getTodayISO();
 
   return {
     mode,
+    date,
     month,
     year,
+    daily,
     monthly,
     yearly,
+    canNextPeriod,
     loading,
     error,
     setMode,
+    setDate,
     prevPeriod,
     nextPeriod,
     refresh,

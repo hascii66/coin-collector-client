@@ -168,6 +168,7 @@ export default function App() {
         <ReportsView
           vm={repVM}
           budgets={budVM.items}
+          categories={catVM.categories}
           currency={settings.currency}
           lang={settings.language}
           theme={theme}

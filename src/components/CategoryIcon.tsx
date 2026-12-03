@@ -21,7 +21,6 @@ export const CATEGORY_ICON_PRESETS: FeatherIconName[] = [
   "gift",
   "credit-card",
   "trending-up",
-  "gift",
   "tag",
 ];
 

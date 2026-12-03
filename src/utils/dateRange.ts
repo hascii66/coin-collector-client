@@ -24,6 +24,24 @@ export function shiftMonthKey(monthKey: string, deltaMonths: number): string {
   return `${y}-${m}`;
 }
 
+export function shiftDateISO(dateISO: string, deltaDays: number): string {
+  if (!isValidISODate(dateISO)) return getTodayISO();
+  const [y, m, d] = dateISO.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+  return dt.toISOString().slice(0, 10);
+}
+
+export function clampPastOrTodayISO(
+  candidate: string,
+  fallback: string,
+  todayISO: string = getTodayISO()
+): string {
+  if (!isValidISODate(candidate) || isFutureISODate(candidate, todayISO)) {
+    return fallback;
+  }
+  return candidate;
+}
+
 export function periodRange(monthKey: string, firstDayOfMonth: number): { start: string; end: string } {
   const day = Math.min(28, Math.max(1, Math.trunc(firstDayOfMonth || 1)));
   const [yStr, mStr] = monthKey.split('-');

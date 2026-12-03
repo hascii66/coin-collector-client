@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { mapTransactionToUpsertDTO, mapCategoryToUpsertDTO, normalizeApiBaseUrl } from '../mappers.ts';
 import {
   shiftMonthKey,
+  shiftDateISO,
+  clampPastOrTodayISO,
   periodRange,
   isValidISODate,
   getYesterdayISO,
@@ -53,6 +55,20 @@ test('shiftMonthKey handles year rollovers cleanly', () => {
   assert.equal(shiftMonthKey('2026-01', -1), '2025-12');
   assert.equal(shiftMonthKey('2026-12', 1), '2027-01');
   assert.equal(shiftMonthKey('2026-02', 1), '2026-03');
+});
+
+test('shiftDateISO handles month, year, and leap-year rollovers cleanly', () => {
+  assert.equal(shiftDateISO('2024-03-01', -1), '2024-02-29');
+  assert.equal(shiftDateISO('2026-03-01', -1), '2026-02-28');
+  assert.equal(shiftDateISO('2026-01-01', -1), '2025-12-31');
+  assert.equal(shiftDateISO('2026-12-31', 1), '2027-01-01');
+});
+
+test('clampPastOrTodayISO rejects invalid or future dates and keeps fallback', () => {
+  assert.equal(clampPastOrTodayISO('2026-12-03', '2026-12-02', '2026-12-02'), '2026-12-02');
+  assert.equal(clampPastOrTodayISO('2026-02-30', '2026-12-02', '2026-12-02'), '2026-12-02');
+  assert.equal(clampPastOrTodayISO('2026-12-02', '2026-12-01', '2026-12-02'), '2026-12-02');
+  assert.equal(clampPastOrTodayISO('2026-11-15', '2026-12-02', '2026-12-02'), '2026-11-15');
 });
 
 test('periodRange handles leap years and custom firstDayOfMonth', () => {
@@ -145,6 +161,9 @@ test('i18n has complete Thai and English dictionaries and month formatting', () 
   }
   assert.ok(formatMonthDisplay('2026-12', 'en').includes('2026'));
   assert.ok(formatMonthDisplay('2026-12', 'th').length > 4);
+  assert.ok(en.daily.length > 0 && th.daily.length > 0);
+  assert.ok(en.dailyTransactionsTitle.length > 0 && th.dailyTransactionsTitle.length > 0);
+  assert.ok(en.selectDate.length > 0 && th.selectDate.length > 0);
 });
 
 test('normalizeApiBaseUrl adds missing scheme and strips trailing slashes', () => {

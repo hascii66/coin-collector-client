@@ -94,8 +94,11 @@ export interface Translations {
   updateCategory: string;
   emptyCategoriesTitle: string;
   emptyCategoriesBody: string;
+  daily: string;
   monthly: string;
   yearly: string;
+  selectDate: string;
+  dailyTransactionsTitle: string;
   savingsRate: string;
   spentRate: string;
   byCategory: string;
@@ -226,8 +229,11 @@ const EN: Translations = {
   updateCategory: 'Save Changes',
   emptyCategoriesTitle: 'No custom categories yet',
   emptyCategoriesBody: 'Create a few categories like Food, Transit, or Salary for one-tap logging.',
+  daily: 'Daily',
   monthly: 'Monthly',
   yearly: 'Yearly',
+  selectDate: 'Select Date',
+  dailyTransactionsTitle: 'Transactions on this day',
   savingsRate: 'Saved',
   spentRate: 'Spent',
   byCategory: 'Spending & Income by Category',
@@ -359,8 +365,11 @@ const TH: Translations = {
   updateCategory: 'บันทึกการแก้ไข',
   emptyCategoriesTitle: 'ยังไม่มีหมวดหมู่ที่สร้างเอง',
   emptyCategoriesBody: 'เพิ่มหมวดหมู่ที่ใช้บ่อย เช่น อาหาร เดินทาง หรือเงินเดือน เพื่อให้บันทึกได้เร็วขึ้น',
+  daily: 'รายวัน',
   monthly: 'รายเดือน',
   yearly: 'รายปี',
+  selectDate: 'เลือกวันที่',
+  dailyTransactionsTitle: 'รายการในวันนี้',
   savingsRate: 'ออมได้',
   spentRate: 'ใช้ไป',
   byCategory: 'สรุปตามหมวดหมู่',
