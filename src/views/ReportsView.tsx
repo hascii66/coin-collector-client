@@ -6,7 +6,7 @@ import { BudgetProgressRow } from '../components/BudgetProgressRow';
 import { CashflowColumnChart, type ColumnMonthItem } from '../components/CashflowColumnChart';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { DatePickerField } from '../components/DatePickerField';
-import { SkeletonRows } from '../components/SkeletonRows';
+import { ReportsSkeleton } from '../components/SkeletonRows';
 import { SpendingBreakdown, type BreakdownSlice } from '../components/SpendingBreakdown';
 import { SummaryCard } from '../components/SummaryCard';
 import { useDatePicker } from '../hooks/useDatePicker';
@@ -254,7 +254,7 @@ export function ReportsView({
       )}
 
       {vm.loading ? (
-        <SkeletonRows count={5} theme={theme} />
+        <ReportsSkeleton mode={vm.mode} theme={theme} isDesktop={isDesktop} />
       ) : vm.mode === 'daily' && vm.daily ? (
         <>
           <SummaryCard

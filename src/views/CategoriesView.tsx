@@ -288,7 +288,7 @@ export function CategoriesView({
       )}
 
       {vm.loading ? (
-        <SkeletonRows count={4} theme={theme} />
+        <SkeletonRows count={5} theme={theme} variant="actions" />
       ) : visibleCategories.length === 0 ? (
         <View
           style={[

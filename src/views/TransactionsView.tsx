@@ -8,7 +8,7 @@ import {
   View,
 } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
-import { SkeletonRows } from '../components/SkeletonRows';
+import { SkeletonRows, SummaryCardSkeleton } from '../components/SkeletonRows';
 import { SummaryCard } from '../components/SummaryCard';
 import { TransactionDetailPanel } from '../components/TransactionDetailPanel';
 import { TransactionRow } from '../components/TransactionRow';
@@ -136,19 +136,23 @@ export function TransactionsView({
         </View>
       </View>
 
-      <SummaryCard
-        income={vm.totals.income}
-        expense={vm.totals.expense}
-        balance={vm.totals.balance}
-        currency={currency}
-        lang={lang}
-        theme={theme}
-        t={t}
-        subtitle={cycleSubtitle}
-        incomeCount={vm.incomeCount}
-        expenseCount={vm.expenseCount}
-        isDesktop={isDesktop}
-      />
+      {vm.loading ? (
+        <SummaryCardSkeleton theme={theme} isDesktop={isDesktop} />
+      ) : (
+        <SummaryCard
+          income={vm.totals.income}
+          expense={vm.totals.expense}
+          balance={vm.totals.balance}
+          currency={currency}
+          lang={lang}
+          theme={theme}
+          t={t}
+          subtitle={cycleSubtitle}
+          incomeCount={vm.incomeCount}
+          expenseCount={vm.expenseCount}
+          isDesktop={isDesktop}
+        />
+      )}
 
       <View style={[styles.filterBar, isDesktop && styles.filterBarDesktop]}>
         <View style={styles.filterPills}>

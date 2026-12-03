@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import Feather from '@expo/vector-icons/Feather';
 import { BottomSheet } from '../components/BottomSheet';
 import { BudgetProgressRow } from '../components/BudgetProgressRow';
-import { SkeletonRows } from '../components/SkeletonRows';
+import { BudgetsSkeleton } from '../components/SkeletonRows';
 import { formatCurrency } from '../utils/format';
 import { formatMonthDisplay, type Translations } from '../utils/i18n';
 import type { BudgetsViewModel } from '../hooks/useBudgets';
@@ -153,7 +153,7 @@ export function BudgetsView({
       )}
 
       {vm.loading ? (
-        <SkeletonRows count={4} theme={theme} />
+        <BudgetsSkeleton theme={theme} />
       ) : vm.items.length === 0 ? (
         <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <View style={[styles.emptyIconWell, { backgroundColor: theme.surface }]}>

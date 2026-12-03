@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { BottomSheet } from '../components/BottomSheet';
+import { SettingsSkeleton } from '../components/SkeletonRows';
 import {
   SUPPORTED_CURRENCIES,
   type AppLanguage,
@@ -62,6 +63,10 @@ export function SettingsView({
         <Text style={[styles.subtitle, { color: theme.textSecondary }]}>{t.settingsSubtitle}</Text>
       </View>
 
+      {vm.loading ? (
+        <SettingsSkeleton theme={theme} isDesktop={isDesktop} />
+      ) : (
+        <>
       <View style={[styles.twoCol, isDesktop && styles.twoColDesktop]}>
         <View
           style={[
@@ -263,6 +268,8 @@ export function SettingsView({
           <Text style={[styles.signOutText, { color: theme.expense }]}>{t.signOut}</Text>
         </Pressable>
       </View>
+        </>
+      )}
 
       <BottomSheet
         visible={daySheetOpen}

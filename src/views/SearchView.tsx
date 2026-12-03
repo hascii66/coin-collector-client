@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,6 +9,7 @@ import {
 } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { DatePickerField } from '../components/DatePickerField';
+import { ShimmerBlock } from '../components/Shimmer';
 import { SkeletonRows } from '../components/SkeletonRows';
 import { TransactionDetailPanel } from '../components/TransactionDetailPanel';
 import { TransactionRow } from '../components/TransactionRow';
@@ -277,9 +277,13 @@ export function SearchView({
         )}
       </View>
 
-      <Text style={[styles.countLabel, { color: theme.textMuted }]}>
-        {vm.totalCount} {t.searchResultsCount}
-      </Text>
+      {vm.loading ? (
+        <ShimmerBlock theme={theme} width={96} height={13} borderRadius={6} />
+      ) : (
+        <Text style={[styles.countLabel, { color: theme.textMuted }]}>
+          {vm.totalCount} {t.searchResultsCount}
+        </Text>
+      )}
 
       {vm.error && (
         <View style={[styles.errorBanner, { backgroundColor: theme.expenseSoft }]}>
@@ -325,19 +329,16 @@ export function SearchView({
                 })}
               </View>
 
-              {vm.hasMore && (
+              {vm.loadingMore ? (
+                <SkeletonRows count={2} theme={theme} />
+              ) : vm.hasMore ? (
                 <Pressable
                   style={[styles.loadMoreBtn, { backgroundColor: theme.card, borderColor: theme.border }]}
                   onPress={() => void vm.loadMore()}
-                  disabled={vm.loadingMore}
                 >
-                  {vm.loadingMore ? (
-                    <ActivityIndicator size="small" color={theme.actionInk} />
-                  ) : (
-                    <Text style={[styles.loadMoreText, { color: theme.actionInk }]}>{t.loadMore}</Text>
-                  )}
+                  <Text style={[styles.loadMoreText, { color: theme.actionInk }]}>{t.loadMore}</Text>
                 </Pressable>
-              )}
+              ) : null}
             </View>
           )}
         </View>
