@@ -1,25 +1,33 @@
-import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
-import { BottomSheet } from './BottomSheet';
-import { CategoryIcon } from './CategoryIcon';
-import { DatePickerField } from './DatePickerField';
-import { useDatePicker } from '../hooks/useDatePicker';
-import { useFxRate } from '../hooks/useFxRate';
-import { categoryTintPair, resolveCategoryColor } from '../utils/categoryColors';
-import { getTodayISO, isValidISODate } from '../utils/dateRange';
-import { formatCurrency } from '../utils/format';
-import { SUPPORTED_CURRENCIES } from '../types/settings';
-import type { CategoryDTO } from '../types/category';
+import React, { useEffect, useState } from "react";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import Feather from "@expo/vector-icons/Feather";
+import { BottomSheet } from "./BottomSheet";
+import { CategoryIcon } from "./CategoryIcon";
+import { DatePickerField } from "./DatePickerField";
+import { useDatePicker } from "../hooks/useDatePicker";
+import { useFxRate } from "../hooks/useFxRate";
+import {
+  categoryTintPair,
+  resolveCategoryColor,
+} from "../utils/categoryColors";
+import { getTodayISO, isValidISODate } from "../utils/dateRange";
+import { formatCurrency } from "../utils/format";
+import { SUPPORTED_CURRENCIES } from "../types/settings";
+import type { CategoryDTO } from "../types/category";
 import type {
   TransactionDTO,
   TransactionType,
   UpsertTransactionRequestDTO,
-} from '../types/transaction';
-import type { Translations } from '../utils/i18n';
-import type { ThemePalette } from '../utils/theme';
+} from "../types/transaction";
+import type {
+  TripMember,
+  TripTransaction,
+  UpsertTripTransactionRequest,
+} from "../types/trip";
+import type { Translations } from "../utils/i18n";
+import type { ThemePalette } from "../utils/theme";
 
-export type RecurringFrequency = 'daily' | 'weekly' | 'monthly' | 'yearly';
+export type RecurringFrequency = "daily" | "weekly" | "monthly" | "yearly";
 
 export interface RecurringFormInitial {
   id?: string;
@@ -60,13 +68,20 @@ interface TransactionFormModalProps {
   recurringMode?: boolean;
   editingRecurring?: RecurringFormInitial | null;
   onSubmitRecurring?: (input: RecurringFormPayload) => Promise<boolean>;
+  tripMode?: boolean;
+  tripBaseCurrency?: string;
+  tripMembers?: TripMember[];
+  recorderUserId?: string;
+  editingTripTxn?: TripTransaction | null;
+  onSubmitTrip?: (input: UpsertTripTransactionRequest) => Promise<boolean>;
+  onLookupTripRate?: (from: string, to: string) => Promise<number | null>;
 }
 
 export function TransactionFormModal({
   visible,
   editing,
   categories,
-  baseCurrency = 'USD',
+  baseCurrency = "USD",
   submitError,
   theme,
   t,
@@ -76,21 +91,34 @@ export function TransactionFormModal({
   recurringMode = false,
   editingRecurring = null,
   onSubmitRecurring,
+  tripMode = false,
+  tripBaseCurrency,
+  tripMembers = [],
+  recorderUserId,
+  editingTripTxn = null,
+  onSubmitTrip,
+  onLookupTripRate,
 }: TransactionFormModalProps) {
-  const [type, setType] = useState<TransactionType>('expense');
-  const [amount, setAmount] = useState('');
-  const [txCurrency, setTxCurrency] = useState(baseCurrency);
-  const [exchangeRate, setExchangeRate] = useState('1');
+  const txBase = tripMode ? tripBaseCurrency || baseCurrency : baseCurrency;
+  const acceptedMembers = tripMembers.filter(
+    (m): m is TripMember & { user_id: string } =>
+      m.status === "accepted" && Boolean(m.user_id),
+  );
+  const [type, setType] = useState<TransactionType>("expense");
+  const [amount, setAmount] = useState("");
+  const [txCurrency, setTxCurrency] = useState(txBase);
+  const [exchangeRate, setExchangeRate] = useState("1");
   const [showCurrencyPicker, setShowCurrencyPicker] = useState(false);
   const [showCustomCategory, setShowCustomCategory] = useState(false);
-  const [category, setCategory] = useState('');
-  const [selectedCategoryId, setSelectedCategoryId] = useState('');
+  const [category, setCategory] = useState("");
+  const [selectedCategoryId, setSelectedCategoryId] = useState("");
+  const [paidByUserId, setPaidByUserId] = useState(recorderUserId || "");
   const [date, setDate] = useState(getTodayISO());
-  const [endDate, setEndDate] = useState('');
-  const [note, setNote] = useState('');
-  const [frequency, setFrequency] = useState<RecurringFrequency>('monthly');
-  const [intervalCount, setIntervalCount] = useState('1');
-  const [dayOfMonth, setDayOfMonth] = useState('1');
+  const [endDate, setEndDate] = useState("");
+  const [note, setNote] = useState("");
+  const [frequency, setFrequency] = useState<RecurringFrequency>("monthly");
+  const [intervalCount, setIntervalCount] = useState("1");
+  const [dayOfMonth, setDayOfMonth] = useState("1");
   const [focusedField, setFocusedField] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -109,64 +137,130 @@ export function TransactionFormModal({
         setType(editingRecurring.type);
         setAmount(String(editingRecurring.amount));
         setSelectedCategoryId(editingRecurring.category_id);
-        const match = categories.find((c) => c.id === editingRecurring.category_id);
-        setCategory(match?.name ?? '');
+        const match = categories.find(
+          (c) => c.id === editingRecurring.category_id,
+        );
+        setCategory(match?.name ?? "");
         setDate(editingRecurring.start_date);
-        setEndDate(editingRecurring.end_date ?? '');
+        setEndDate(editingRecurring.end_date ?? "");
         setNote(editingRecurring.note);
         setFrequency(editingRecurring.frequency);
         setIntervalCount(String(editingRecurring.interval_count || 1));
         setDayOfMonth(String(editingRecurring.day_of_month ?? 1));
       } else {
-        setType('expense');
-        setAmount('');
-        setSelectedCategoryId('');
-        setCategory('');
+        setType("expense");
+        setAmount("");
+        setSelectedCategoryId("");
+        setCategory("");
         setDate(getTodayISO());
-        setEndDate('');
-        setNote('');
-        setFrequency('monthly');
-        setIntervalCount('1');
+        setEndDate("");
+        setNote("");
+        setFrequency("monthly");
+        setIntervalCount("1");
         setDayOfMonth(String(new Date().getDate()));
+      }
+      return;
+    }
+
+    if (tripMode) {
+      if (editingTripTxn) {
+        setType(editingTripTxn.type);
+        const orig =
+          editingTripTxn.original_amount > 0
+            ? editingTripTxn.original_amount
+            : editingTripTxn.amount;
+        setAmount(String(orig));
+        const editCurr =
+          (editingTripTxn.currency && editingTripTxn.currency.trim()) || txBase;
+        setTxCurrency(editCurr);
+        setShowCurrencyPicker(editCurr !== txBase);
+        setExchangeRate(
+          String(
+            editingTripTxn.exchange_rate > 0 ? editingTripTxn.exchange_rate : 1,
+          ),
+        );
+        setSelectedCategoryId(editingTripTxn.category_id ?? "");
+        const match = categories.find(
+          (c) => c.id === editingTripTxn.category_id,
+        );
+        setCategory(match?.name ?? "");
+        setPaidByUserId(editingTripTxn.paid_by_user_id || recorderUserId || "");
+        setDate(editingTripTxn.date);
+        setNote(editingTripTxn.note);
+        fx.clearError();
+      } else {
+        setType("expense");
+        setAmount("");
+        setTxCurrency(txBase);
+        setShowCurrencyPicker(false);
+        setShowCustomCategory(false);
+        setExchangeRate("1");
+        setSelectedCategoryId("");
+        setCategory("");
+        setPaidByUserId(recorderUserId || acceptedMembers[0]?.user_id || "");
+        setDate(getTodayISO());
+        setNote("");
+        fx.clearError();
       }
       return;
     }
 
     if (editing) {
       setType(editing.type);
-      const orig = editing.original_amount && editing.original_amount > 0 ? editing.original_amount : editing.amount;
+      const orig =
+        editing.original_amount && editing.original_amount > 0
+          ? editing.original_amount
+          : editing.amount;
       setAmount(String(orig));
-      const editCurr = (editing.currency && editing.currency.trim()) || baseCurrency;
+      const editCurr = (editing.currency && editing.currency.trim()) || txBase;
       setTxCurrency(editCurr);
-      setShowCurrencyPicker(editCurr !== baseCurrency);
-      setExchangeRate(String(editing.exchange_rate && editing.exchange_rate > 0 ? editing.exchange_rate : 1));
+      setShowCurrencyPicker(editCurr !== txBase);
+      setExchangeRate(
+        String(
+          editing.exchange_rate && editing.exchange_rate > 0
+            ? editing.exchange_rate
+            : 1,
+        ),
+      );
       setCategory(editing.category);
       setShowCustomCategory(false);
       setDate(editing.date);
       setNote(editing.note);
       fx.clearError();
     } else {
-      setType('expense');
-      setAmount('');
-      setTxCurrency(baseCurrency);
+      setType("expense");
+      setAmount("");
+      setTxCurrency(txBase);
       setShowCurrencyPicker(false);
       setShowCustomCategory(false);
-      setExchangeRate('1');
-      setCategory('');
+      setExchangeRate("1");
+      setCategory("");
       setDate(getTodayISO());
-      setNote('');
+      setNote("");
       fx.clearError();
     }
-  }, [visible, editing, recurringMode, editingRecurring, baseCurrency]);
+  }, [
+    visible,
+    editing,
+    recurringMode,
+    editingRecurring,
+    tripMode,
+    editingTripTxn,
+    txBase,
+    recorderUserId,
+  ]);
 
   const handleSelectCurrency = async (code: string) => {
     setTxCurrency(code);
-    if (code === baseCurrency) {
-      setExchangeRate('1');
+    if (code === txBase) {
+      setExchangeRate("1");
       fx.clearError();
       return;
     }
-    const rate = await fx.lookup(code, baseCurrency);
+    const rate =
+      tripMode && onLookupTripRate
+        ? await onLookupTripRate(code, txBase)
+        : await fx.lookup(code, txBase);
     if (rate !== null) {
       setExchangeRate(String(Number(rate.toFixed(6))));
     }
@@ -184,7 +278,9 @@ export function TransactionFormModal({
     if (recurringMode) {
       const chosenCat =
         filteredCategories.find((c) => c.id === selectedCategoryId) ??
-        filteredCategories.find((c) => c.name.toLowerCase() === category.trim().toLowerCase());
+        filteredCategories.find(
+          (c) => c.name.toLowerCase() === category.trim().toLowerCase(),
+        );
       if (!chosenCat) {
         setLocalError(t.errCategoryRequired);
         return;
@@ -197,9 +293,12 @@ export function TransactionFormModal({
         setLocalError(t.errInvalidDate);
         return;
       }
-      const parsedInterval = Math.max(1, Math.trunc(Number(intervalCount) || 1));
+      const parsedInterval = Math.max(
+        1,
+        Math.trunc(Number(intervalCount) || 1),
+      );
       const parsedDom =
-        frequency === 'monthly'
+        frequency === "monthly"
           ? Math.min(31, Math.max(1, Math.trunc(Number(dayOfMonth) || 1)))
           : null;
 
@@ -223,21 +322,63 @@ export function TransactionFormModal({
       return;
     }
 
+    if (tripMode) {
+      const dateStatus = datePicker.validate(false);
+      if (dateStatus === "invalid") {
+        setLocalError(t.errInvalidDate);
+        return;
+      }
+      if (dateStatus === "future") {
+        setLocalError(t.errFutureDate);
+        return;
+      }
+      const parsedRate = txCurrency === txBase ? 1 : Number(exchangeRate);
+      if (!Number.isFinite(parsedRate) || parsedRate <= 0) {
+        setLocalError(t.rateFetchFailed);
+        return;
+      }
+      const chosenCat =
+        filteredCategories.find((c) => c.id === selectedCategoryId) ??
+        filteredCategories.find(
+          (c) => c.name.toLowerCase() === category.trim().toLowerCase(),
+        );
+      const computedBase = Math.round(parsedAmount * parsedRate * 100) / 100;
+
+      setSaving(true);
+      setLocalError(null);
+      const ok = onSubmitTrip
+        ? await onSubmitTrip({
+            paid_by_user_id: paidByUserId || recorderUserId,
+            type,
+            currency: txCurrency,
+            original_amount: parsedAmount,
+            exchange_rate: parsedRate,
+            base_amount: computedBase,
+            category_id: chosenCat?.id ?? null,
+            note: note.trim(),
+            date: date.trim(),
+          })
+        : false;
+      setSaving(false);
+      if (ok) onClose();
+      return;
+    }
+
     if (!category.trim()) {
       setLocalError(t.errCategoryRequired);
       return;
     }
     const dateStatus = datePicker.validate(false);
-    if (dateStatus === 'invalid') {
+    if (dateStatus === "invalid") {
       setLocalError(t.errInvalidDate);
       return;
     }
-    if (dateStatus === 'future') {
+    if (dateStatus === "future") {
       setLocalError(t.errFutureDate);
       return;
     }
 
-    const parsedRate = txCurrency === baseCurrency ? 1 : Number(exchangeRate);
+    const parsedRate = txCurrency === txBase ? 1 : Number(exchangeRate);
     if (!Number.isFinite(parsedRate) || parsedRate <= 0) {
       setLocalError(t.rateFetchFailed);
       return;
@@ -264,7 +405,11 @@ export function TransactionFormModal({
   };
 
   const handleDelete = async () => {
-    const id = recurringMode ? editingRecurring?.id : editing?.id;
+    const id = recurringMode
+      ? editingRecurring?.id
+      : tripMode
+        ? editingTripTxn?.id
+        : editing?.id;
     if (!id || !onDelete) return;
     setSaving(true);
     await onDelete(id);
@@ -285,11 +430,21 @@ export function TransactionFormModal({
     ? editingRecurring
       ? t.editRecurring
       : t.addRecurring
-    : editing
-    ? t.editTransaction
-    : t.newTransaction;
+    : tripMode
+      ? editingTripTxn
+        ? t.editTransaction
+        : t.newTransaction
+      : editing
+        ? t.editTransaction
+        : t.newTransaction;
 
-  const canDelete = Boolean((recurringMode ? editingRecurring?.id : editing?.id) && onDelete);
+  const canDelete = Boolean(
+    (recurringMode
+      ? editingRecurring?.id
+      : tripMode
+        ? editingTripTxn?.id
+        : editing?.id) && onDelete,
+  );
 
   const footer = (
     <View style={styles.footerRow}>
@@ -300,7 +455,9 @@ export function TransactionFormModal({
           disabled={saving}
         >
           <Feather name="trash-2" size={16} color={theme.expense} />
-          <Text style={[styles.deleteText, { color: theme.expense }]}>{t.delete}</Text>
+          <Text style={[styles.deleteText, { color: theme.expense }]}>
+            {t.delete}
+          </Text>
         </Pressable>
       ) : (
         <View />
@@ -308,7 +465,9 @@ export function TransactionFormModal({
 
       <View style={styles.footerRight}>
         <Pressable style={styles.cancelBtn} onPress={onClose} disabled={saving}>
-          <Text style={[styles.cancelText, { color: theme.textSecondary }]}>{t.cancel}</Text>
+          <Text style={[styles.cancelText, { color: theme.textSecondary }]}>
+            {t.cancel}
+          </Text>
         </Pressable>
         <Pressable
           style={[
@@ -336,14 +495,14 @@ export function TransactionFormModal({
       footer={footer}
     >
       <View style={[styles.segmented, { backgroundColor: theme.surface }]}>
-        {(['expense', 'income'] as const).map((opt) => {
+        {(["expense", "income"] as const).map((opt) => {
           const active = type === opt;
           return (
             <Pressable
               key={opt}
               onPress={() => {
                 setType(opt);
-                if (recurringMode) setSelectedCategoryId('');
+                if (recurringMode || tripMode) setSelectedCategoryId("");
               }}
               style={[
                 styles.segBtn,
@@ -355,18 +514,23 @@ export function TransactionFormModal({
               ]}
             >
               <Feather
-                name={opt === 'expense' ? 'arrow-up-right' : 'arrow-down-left'}
+                name={opt === "expense" ? "arrow-up-right" : "arrow-down-left"}
                 size={15}
                 color={
                   active
-                    ? opt === 'expense'
+                    ? opt === "expense"
                       ? theme.expense
                       : theme.income
                     : theme.textMuted
                 }
               />
-              <Text style={[styles.segText, { color: active ? theme.text : theme.textMuted }]}>
-                {opt === 'expense' ? t.expense : t.income}
+              <Text
+                style={[
+                  styles.segText,
+                  { color: active ? theme.text : theme.textMuted },
+                ]}
+              >
+                {opt === "expense" ? t.expense : t.income}
               </Text>
             </Pressable>
           );
@@ -375,7 +539,9 @@ export function TransactionFormModal({
 
       <View style={styles.fieldGroup}>
         <View style={styles.amountHeaderRow}>
-          <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>{t.amountLabel}</Text>
+          <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
+            {t.amountLabel}
+          </Text>
           {!recurringMode && (
             <Pressable
               accessibilityRole="button"
@@ -384,11 +550,11 @@ export function TransactionFormModal({
                 styles.currencyTogglePill,
                 {
                   backgroundColor:
-                    txCurrency !== baseCurrency || showCurrencyPicker
+                    txCurrency !== txBase || showCurrencyPicker
                       ? theme.actionSoft
                       : theme.surface,
                   borderColor:
-                    txCurrency !== baseCurrency || showCurrencyPicker
+                    txCurrency !== txBase || showCurrencyPicker
                       ? theme.actionInk
                       : theme.border,
                 },
@@ -399,7 +565,7 @@ export function TransactionFormModal({
                   styles.currencyToggleText,
                   {
                     color:
-                      txCurrency !== baseCurrency || showCurrencyPicker
+                      txCurrency !== txBase || showCurrencyPicker
                         ? theme.actionInk
                         : theme.textSecondary,
                   },
@@ -408,10 +574,10 @@ export function TransactionFormModal({
                 {txCurrency}
               </Text>
               <Feather
-                name={showCurrencyPicker ? 'chevron-up' : 'chevron-down'}
+                name={showCurrencyPicker ? "chevron-up" : "chevron-down"}
                 size={13}
                 color={
-                  txCurrency !== baseCurrency || showCurrencyPicker
+                  txCurrency !== txBase || showCurrencyPicker
                     ? theme.actionInk
                     : theme.textMuted
                 }
@@ -424,19 +590,20 @@ export function TransactionFormModal({
             styles.heroAmountBox,
             {
               backgroundColor: theme.ground,
-              borderColor: focusedField === 'amount' ? theme.actionInk : theme.border,
+              borderColor:
+                focusedField === "amount" ? theme.actionInk : theme.border,
             },
           ]}
         >
           <Text style={[styles.heroCurrencyPrefix, { color: theme.textMuted }]}>
-            {recurringMode ? baseCurrency : txCurrency}
+            {recurringMode ? txBase : txCurrency}
           </Text>
           <TextInput
             style={[
               styles.heroAmountInput,
               {
-                color: type === 'income' ? theme.income : theme.text,
-                fontVariant: ['tabular-nums'],
+                color: type === "income" ? theme.income : theme.text,
+                fontVariant: ["tabular-nums"],
               },
             ]}
             placeholder={t.amountPlaceholder}
@@ -444,13 +611,13 @@ export function TransactionFormModal({
             keyboardType="decimal-pad"
             value={amount}
             onChangeText={setAmount}
-            onFocus={() => setFocusedField('amount')}
+            onFocus={() => setFocusedField("amount")}
             onBlur={() => setFocusedField(null)}
           />
         </View>
       </View>
 
-      {!recurringMode && (showCurrencyPicker || txCurrency !== baseCurrency) && (
+      {!recurringMode && (showCurrencyPicker || txCurrency !== txBase) && (
         <View style={styles.fieldGroup}>
           <View style={styles.chips}>
             {SUPPORTED_CURRENCIES.map((code) => {
@@ -462,12 +629,19 @@ export function TransactionFormModal({
                   style={[
                     styles.chip,
                     {
-                      backgroundColor: active ? theme.actionSoft : theme.surface,
+                      backgroundColor: active
+                        ? theme.actionSoft
+                        : theme.surface,
                       borderColor: active ? theme.actionInk : theme.border,
                     },
                   ]}
                 >
-                  <Text style={[styles.chipText, { color: active ? theme.actionInk : theme.text }]}>
+                  <Text
+                    style={[
+                      styles.chipText,
+                      { color: active ? theme.actionInk : theme.text },
+                    ]}
+                  >
                     {code}
                   </Text>
                 </Pressable>
@@ -475,38 +649,51 @@ export function TransactionFormModal({
             })}
           </View>
 
-          {txCurrency !== baseCurrency && (
+          {txCurrency !== txBase && (
             <View style={styles.fxBlock}>
               <View style={styles.fxHeader}>
-                <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
-                  {t.exchangeRateLabel} (1 {txCurrency} → {baseCurrency})
+                <Text
+                  style={[styles.fieldLabel, { color: theme.textSecondary }]}
+                >
+                  {t.exchangeRateLabel} (1 {txCurrency} → {txBase})
                 </Text>
                 {fx.loading ? (
-                  <Text style={[styles.helperText, { color: theme.actionInk }]}>{t.fetchingRate}</Text>
+                  <Text style={[styles.helperText, { color: theme.actionInk }]}>
+                    {t.fetchingRate}
+                  </Text>
                 ) : null}
               </View>
               <TextInput
-                style={[...inputStyle('rate'), { fontVariant: ['tabular-nums'] }]}
+                style={[
+                  ...inputStyle("rate"),
+                  { fontVariant: ["tabular-nums"] },
+                ]}
                 keyboardType="decimal-pad"
                 value={exchangeRate}
                 onChangeText={setExchangeRate}
-                onFocus={() => setFocusedField('rate')}
+                onFocus={() => setFocusedField("rate")}
                 onBlur={() => setFocusedField(null)}
               />
               {fx.error ? (
-                <Text style={[styles.helperText, { color: theme.expense }]}>{t.rateFetchFailed}</Text>
+                <Text style={[styles.helperText, { color: theme.expense }]}>
+                  {t.rateFetchFailed}
+                </Text>
               ) : null}
               {Number(amount) > 0 && Number(exchangeRate) > 0 && (
                 <Text
                   style={[
                     styles.helperText,
-                    { color: theme.textSecondary, fontVariant: ['tabular-nums'] },
+                    {
+                      color: theme.textSecondary,
+                      fontVariant: ["tabular-nums"],
+                    },
                   ]}
                 >
-                  {t.convertedPreviewLabel}: ≈{' '}
+                  {t.convertedPreviewLabel}: ≈{" "}
                   {formatCurrency(
-                    Math.round(Number(amount) * Number(exchangeRate) * 100) / 100,
-                    baseCurrency
+                    Math.round(Number(amount) * Number(exchangeRate) * 100) /
+                      100,
+                    txBase,
                   )}
                 </Text>
               )}
@@ -515,10 +702,55 @@ export function TransactionFormModal({
         </View>
       )}
 
+      {tripMode && acceptedMembers.length > 0 && (
+        <View style={styles.fieldGroup}>
+          <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
+            {t.paidByLabel}
+          </Text>
+          <View style={styles.chips}>
+            {acceptedMembers.map((m) => {
+              const active = paidByUserId === m.user_id;
+              const label =
+                m.display_name ||
+                m.invited_email ||
+                (m.user_id === recorderUserId
+                  ? t.recordedByLabel
+                  : m.user_id.slice(0, 6));
+              return (
+                <Pressable
+                  key={m.id}
+                  onPress={() => setPaidByUserId(m.user_id)}
+                  style={[
+                    styles.chip,
+                    {
+                      backgroundColor: active
+                        ? theme.actionSoft
+                        : theme.surface,
+                      borderColor: active ? theme.actionInk : theme.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.chipText,
+                      { color: active ? theme.actionInk : theme.text },
+                    ]}
+                  >
+                    {label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      )}
+
       <View style={styles.fieldGroup}>
         <View style={styles.amountHeaderRow}>
-          <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>{t.categoryLabel}</Text>
-          {!recurringMode && filteredCategories.length > 0 && (
+          <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
+            {t.categoryLabel}
+          </Text>
+          {!recurringMode && !tripMode && filteredCategories.length > 0 && (
             <Pressable onPress={() => setShowCustomCategory((v) => !v)}>
               <Text style={[styles.customCatLink, { color: theme.actionInk }]}>
                 {t.customCategoryToggle}
@@ -526,24 +758,32 @@ export function TransactionFormModal({
             </Pressable>
           )}
         </View>
-        {!recurringMode && (showCustomCategory || filteredCategories.length === 0) && (
-          <TextInput
-            style={inputStyle('category')}
-            placeholder={t.categoryPlaceholder}
-            placeholderTextColor={theme.textMuted}
-            value={category}
-            onChangeText={setCategory}
-            onFocus={() => setFocusedField('category')}
-            onBlur={() => setFocusedField(null)}
-          />
-        )}
+        {!recurringMode &&
+          !tripMode &&
+          (showCustomCategory || filteredCategories.length === 0) && (
+            <TextInput
+              style={inputStyle("category")}
+              placeholder={t.categoryPlaceholder}
+              placeholderTextColor={theme.textMuted}
+              value={category}
+              onChangeText={setCategory}
+              onFocus={() => setFocusedField("category")}
+              onBlur={() => setFocusedField(null)}
+            />
+          )}
         {filteredCategories.length > 0 ? (
           <View style={styles.catGrid}>
             {filteredCategories.map((c) => {
-              const selected = recurringMode
-                ? selectedCategoryId === c.id
-                : category.trim().toLowerCase() === c.name.toLowerCase();
-              const catHex = resolveCategoryColor(c.color, c.icon, c.name, c.type);
+              const selected =
+                recurringMode || tripMode
+                  ? selectedCategoryId === c.id
+                  : category.trim().toLowerCase() === c.name.toLowerCase();
+              const catHex = resolveCategoryColor(
+                c.color,
+                c.icon,
+                c.name,
+                c.type,
+              );
               const tint = categoryTintPair(catHex, theme.mode);
               return (
                 <Pressable
@@ -561,7 +801,9 @@ export function TransactionFormModal({
                     setShowCustomCategory(false);
                   }}
                 >
-                  <View style={[styles.catTileIcon, { backgroundColor: tint.bg }]}>
+                  <View
+                    style={[styles.catTileIcon, { backgroundColor: tint.bg }]}
+                  >
                     <CategoryIcon
                       icon={c.icon}
                       categoryName={c.name}
@@ -599,10 +841,10 @@ export function TransactionFormModal({
             <View style={styles.chips}>
               {(
                 [
-                  { key: 'daily', label: t.freqDaily },
-                  { key: 'weekly', label: t.freqWeekly },
-                  { key: 'monthly', label: t.freqMonthly },
-                  { key: 'yearly', label: t.freqYearly },
+                  { key: "daily", label: t.freqDaily },
+                  { key: "weekly", label: t.freqWeekly },
+                  { key: "monthly", label: t.freqMonthly },
+                  { key: "yearly", label: t.freqYearly },
                 ] as const
               ).map((f) => {
                 const active = frequency === f.key;
@@ -613,12 +855,19 @@ export function TransactionFormModal({
                     style={[
                       styles.chip,
                       {
-                        backgroundColor: active ? theme.actionSoft : theme.surface,
+                        backgroundColor: active
+                          ? theme.actionSoft
+                          : theme.surface,
                         borderColor: active ? theme.actionInk : theme.border,
                       },
                     ]}
                   >
-                    <Text style={[styles.chipText, { color: active ? theme.actionInk : theme.text }]}>
+                    <Text
+                      style={[
+                        styles.chipText,
+                        { color: active ? theme.actionInk : theme.text },
+                      ]}
+                    >
                       {f.label}
                     </Text>
                   </Pressable>
@@ -633,25 +882,27 @@ export function TransactionFormModal({
                 {t.intervalLabel}
               </Text>
               <TextInput
-                style={inputStyle('interval')}
+                style={inputStyle("interval")}
                 keyboardType="number-pad"
                 value={intervalCount}
                 onChangeText={setIntervalCount}
-                onFocus={() => setFocusedField('interval')}
+                onFocus={() => setFocusedField("interval")}
                 onBlur={() => setFocusedField(null)}
               />
             </View>
-            {frequency === 'monthly' && (
+            {frequency === "monthly" && (
               <View style={[styles.fieldGroup, { flex: 1 }]}>
-                <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
+                <Text
+                  style={[styles.fieldLabel, { color: theme.textSecondary }]}
+                >
                   {t.dayOfMonthLabel}
                 </Text>
                 <TextInput
-                  style={inputStyle('dom')}
+                  style={inputStyle("dom")}
                   keyboardType="number-pad"
                   value={dayOfMonth}
                   onChangeText={setDayOfMonth}
-                  onFocus={() => setFocusedField('dom')}
+                  onFocus={() => setFocusedField("dom")}
                   onBlur={() => setFocusedField(null)}
                 />
               </View>
@@ -685,14 +936,16 @@ export function TransactionFormModal({
       )}
 
       <View style={styles.fieldGroup}>
-        <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>{t.noteLabel}</Text>
+        <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
+          {t.noteLabel}
+        </Text>
         <TextInput
-          style={inputStyle('note')}
+          style={inputStyle("note")}
           placeholder={t.notePlaceholder}
           placeholderTextColor={theme.textMuted}
           value={note}
           onChangeText={setNote}
-          onFocus={() => setFocusedField('note')}
+          onFocus={() => setFocusedField("note")}
           onBlur={() => setFocusedField(null)}
         />
       </View>
@@ -711,27 +964,31 @@ export function TransactionFormModal({
 
 const styles = StyleSheet.create({
   segmented: {
-    flexDirection: 'row',
+    flexDirection: "row",
     borderRadius: 12,
     padding: 4,
     gap: 4,
   },
   segBtn: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
     gap: 6,
     paddingVertical: 10,
     borderRadius: 9,
     minHeight: 42,
   },
-  segText: { fontSize: 14, fontWeight: '700' },
+  segText: { fontSize: 14, fontWeight: "700" },
   fieldGroup: { gap: 6 },
   fxBlock: { gap: 6, marginTop: 6 },
-  fxHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  inlineRow: { flexDirection: 'row', gap: 10 },
-  fieldLabel: { fontSize: 13, fontWeight: '600' },
+  fxHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  inlineRow: { flexDirection: "row", gap: 10 },
+  fieldLabel: { fontSize: 13, fontWeight: "600" },
   helperText: { fontSize: 13 },
   input: {
     borderWidth: 1.5,
@@ -741,21 +998,25 @@ const styles = StyleSheet.create({
     fontSize: 15,
     minHeight: 46,
   },
-  amountInput: { fontSize: 22, fontWeight: '800' },
-  amountHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  amountInput: { fontSize: 22, fontWeight: "800" },
+  amountHeaderRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
   currencyTogglePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 4,
     borderWidth: 1,
     borderRadius: 99,
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
-  currencyToggleText: { fontSize: 12, fontWeight: '800' },
+  currencyToggleText: { fontSize: 12, fontWeight: "800" },
   heroAmountBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 10,
     borderWidth: 1.5,
     borderRadius: 16,
@@ -763,14 +1024,20 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     minHeight: 62,
   },
-  heroCurrencyPrefix: { fontSize: 18, fontWeight: '800' },
-  heroAmountInput: { flex: 1, fontSize: 32, fontWeight: '800', letterSpacing: -0.6, paddingVertical: 2 },
-  customCatLink: { fontSize: 12, fontWeight: '700' },
-  catGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 2 },
+  heroCurrencyPrefix: { fontSize: 18, fontWeight: "800" },
+  heroAmountInput: {
+    flex: 1,
+    fontSize: 32,
+    fontWeight: "800",
+    letterSpacing: -0.6,
+    paddingVertical: 2,
+  },
+  customCatLink: { fontSize: 12, fontWeight: "700" },
+  catGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 2 },
   catTile: {
-    width: '48.5%',
-    flexDirection: 'row',
-    alignItems: 'center',
+    width: "48.5%",
+    flexDirection: "row",
+    alignItems: "center",
     gap: 8,
     borderWidth: 1.5,
     borderRadius: 12,
@@ -782,14 +1049,14 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
-  catTileText: { fontSize: 13, fontWeight: '700', flex: 1 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
+  catTileText: { fontSize: 13, fontWeight: "700", flex: 1 },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 },
   chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 6,
     borderWidth: 1,
     borderRadius: 99,
@@ -797,39 +1064,44 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     minHeight: 34,
   },
-  chipText: { fontSize: 13, fontWeight: '600' },
+  chipText: { fontSize: 13, fontWeight: "600" },
   errorBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 8,
     padding: 12,
     borderRadius: 12,
   },
-  errorText: { fontSize: 13, fontWeight: '600', flex: 1 },
+  errorText: { fontSize: 13, fontWeight: "600", flex: 1 },
   footerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
   },
-  footerRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  footerRight: { flexDirection: "row", alignItems: "center", gap: 8 },
   deleteBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 6,
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: 10,
     minHeight: 44,
   },
-  deleteText: { fontSize: 13, fontWeight: '700' },
-  cancelBtn: { paddingHorizontal: 14, paddingVertical: 10, minHeight: 44, justifyContent: 'center' },
-  cancelText: { fontSize: 14, fontWeight: '600' },
+  deleteText: { fontSize: 13, fontWeight: "700" },
+  cancelBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    minHeight: 44,
+    justifyContent: "center",
+  },
+  cancelText: { fontSize: 14, fontWeight: "600" },
   saveBtn: {
     borderRadius: 12,
     paddingHorizontal: 22,
     paddingVertical: 11,
     minHeight: 44,
-    justifyContent: 'center',
+    justifyContent: "center",
   },
-  saveText: { fontSize: 14, fontWeight: '700' },
+  saveText: { fontSize: 14, fontWeight: "700" },
 });

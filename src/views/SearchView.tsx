@@ -31,6 +31,7 @@ interface SearchViewProps {
   isDesktop: boolean;
   onEdit: (tx: TransactionDTO) => void;
   onChanged?: () => void;
+  onOpenTrips?: () => void;
 }
 
 export function SearchView({
@@ -43,6 +44,7 @@ export function SearchView({
   isDesktop,
   onEdit,
   onChanged,
+  onOpenTrips,
 }: SearchViewProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [filtersExpanded, setFiltersExpanded] = useState(isDesktop);
@@ -439,6 +441,7 @@ export function SearchView({
           theme={theme}
           t={t}
           isDesktop={isDesktop}
+          onOpenTrip={onOpenTrips}
           onClose={() => setSelectedId(null)}
           onEdit={onEdit}
           onDelete={async (id) => {

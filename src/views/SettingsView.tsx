@@ -17,6 +17,7 @@ interface SettingsViewProps {
   onSignOut: () => Promise<void>;
   onOpenRecurring: () => void;
   onOpenCategories?: () => void;
+  onOpenBudgets?: () => void;
 }
 
 const DAY_ROWS = [
@@ -33,6 +34,7 @@ export function SettingsView({
   onSignOut,
   onOpenRecurring,
   onOpenCategories,
+  onOpenBudgets,
 }: SettingsViewProps) {
   const { theme, t, settings } = vm;
   const [daySheetOpen, setDaySheetOpen] = useState(false);
@@ -294,6 +296,46 @@ export function SettingsView({
               <Feather name="chevron-right" size={18} color={theme.textMuted} />
             </Pressable>
 
+            {!isDesktop && onOpenBudgets ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={onOpenBudgets}
+                style={({ pressed }) => [
+                  styles.pickerRow,
+                  {
+                    backgroundColor: pressed
+                      ? theme.surfaceMuted
+                      : theme.surface,
+                    borderColor: theme.border,
+                    marginTop: 8,
+                  },
+                ]}
+              >
+                <View style={styles.pickerLeft}>
+                  <View
+                    style={[
+                      styles.pickerIcon,
+                      { backgroundColor: theme.actionSoft },
+                    ]}
+                  >
+                    <Feather
+                      name="pie-chart"
+                      size={16}
+                      color={theme.actionInk}
+                    />
+                  </View>
+                  <Text style={[styles.pickerValue, { color: theme.text }]}>
+                    {t.navBudgets}
+                  </Text>
+                </View>
+                <Feather
+                  name="chevron-right"
+                  size={18}
+                  color={theme.textMuted}
+                />
+              </Pressable>
+            ) : null}
+
             {!isDesktop && onOpenCategories ? (
               <Pressable
                 accessibilityRole="button"
@@ -361,6 +403,23 @@ export function SettingsView({
                 {t.signOut}
               </Text>
             </Pressable>
+          </View>
+
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: theme.card, borderColor: theme.border },
+            ]}
+          >
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>
+              {t.aboutSection}
+            </Text>
+            <Text style={[styles.pickerValue, { color: theme.text }]}>
+              {t.tripsLimitationsTitle}
+            </Text>
+            <Text style={[styles.hint, { color: theme.textSecondary }]}>
+              {t.tripsLimitationsBody}
+            </Text>
           </View>
         </>
       )}

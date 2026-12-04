@@ -1,12 +1,26 @@
-import React from 'react';
-import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
-import type { Translations } from '../utils/i18n';
-import type { ThemePalette } from '../utils/theme';
+import React from "react";
+import {
+  Image,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import Feather from "@expo/vector-icons/Feather";
+import type { Translations } from "../utils/i18n";
+import type { ThemePalette } from "../utils/theme";
 
-const APP_ICON = require('../../assets/icon.png');
+const APP_ICON = require("../../assets/icon.png");
 
-export type AppTab = 'transactions' | 'search' | 'budgets' | 'categories' | 'reports' | 'settings';
+export type AppTab =
+  | "transactions"
+  | "search"
+  | "trips"
+  | "budgets"
+  | "categories"
+  | "reports"
+  | "settings";
 
 interface NavigationShellProps {
   active: AppTab;
@@ -31,24 +45,38 @@ export function NavigationShell({
   currency,
   firstDayOfMonth,
 }: NavigationShellProps) {
-  const navItems: { key: AppTab; label: string; icon: React.ComponentProps<typeof Feather>['name'] }[] = [
-    { key: 'transactions', label: t.navLedger, icon: 'list' },
-    { key: 'search', label: t.navSearch, icon: 'search' },
-    { key: 'budgets', label: t.navBudgets, icon: 'pie-chart' },
-    { key: 'reports', label: t.navReports, icon: 'bar-chart-2' },
-    { key: 'categories', label: t.navCategories, icon: 'tag' },
-    { key: 'settings', label: t.navSettings, icon: 'sliders' },
+  const navItems: {
+    key: AppTab;
+    label: string;
+    icon: React.ComponentProps<typeof Feather>["name"];
+  }[] = [
+    { key: "transactions", label: t.navLedger, icon: "list" },
+    { key: "search", label: t.navSearch, icon: "search" },
+    { key: "trips", label: t.navTrips, icon: "map" },
+    { key: "budgets", label: t.navBudgets, icon: "pie-chart" },
+    { key: "reports", label: t.navReports, icon: "bar-chart-2" },
+    { key: "categories", label: t.navCategories, icon: "tag" },
+    { key: "settings", label: t.navSettings, icon: "sliders" },
   ];
 
   if (isDesktop) {
     return (
-      <View style={[styles.sidebar, { backgroundColor: theme.card, borderColor: theme.border }]}>
+      <View
+        style={[
+          styles.sidebar,
+          { backgroundColor: theme.card, borderColor: theme.border },
+        ]}
+      >
         <View>
           <View style={styles.brandBlock}>
             <Image source={APP_ICON} style={styles.brandIcon} />
             <View>
-              <Text style={[styles.brandTitle, { color: theme.text }]}>{t.appName}</Text>
-              <Text style={[styles.brandSub, { color: theme.textMuted }]}>{t.tagline}</Text>
+              <Text style={[styles.brandTitle, { color: theme.text }]}>
+                {t.appName}
+              </Text>
+              <Text style={[styles.brandSub, { color: theme.textMuted }]}>
+                {t.tagline}
+              </Text>
             </View>
           </View>
 
@@ -90,7 +118,9 @@ export function NavigationShell({
                   <Text
                     style={[
                       styles.desktopNavText,
-                      { color: isActive ? theme.actionInk : theme.textSecondary },
+                      {
+                        color: isActive ? theme.actionInk : theme.textSecondary,
+                      },
                       isActive && styles.desktopNavTextActive,
                     ]}
                   >
@@ -106,7 +136,10 @@ export function NavigationShell({
           <Text style={[styles.footerMeta, { color: theme.textMuted }]}>
             {currency} · {t.dayPrefix} {firstDayOfMonth}
           </Text>
-          <Text numberOfLines={1} style={[styles.footerEmail, { color: theme.textSecondary }]}>
+          <Text
+            numberOfLines={1}
+            style={[styles.footerEmail, { color: theme.textSecondary }]}
+          >
             {userEmail}
           </Text>
         </View>
@@ -114,15 +147,18 @@ export function NavigationShell({
     );
   }
 
-  // Mobile bottom bar keeps 4 destinations flanking center + FAB (Search is in top bar; Categories under Settings).
+  // Mobile bottom bar keeps 4 destinations flanking center + FAB (Search is in top bar; Budgets & Categories under Settings).
   const leftTabs = [navItems[0], navItems[2]];
-  const rightTabs = [navItems[3], navItems[5]];
+  const rightTabs = [navItems[4], navItems[6]];
 
   return (
     <View
       style={[
         styles.bottomBar,
-        Platform.OS === 'web' && ({ paddingBottom: 'max(10px, env(safe-area-inset-bottom))' } as object),
+        Platform.OS === "web" &&
+          ({
+            paddingBottom: "max(10px, env(safe-area-inset-bottom))",
+          } as object),
         { backgroundColor: theme.card, borderColor: theme.border },
       ]}
     >
@@ -163,7 +199,7 @@ export function NavigationShell({
             styles.fab,
             {
               backgroundColor: theme.action,
-              shadowColor: '#000000',
+              shadowColor: "#000000",
               transform: [{ scale: pressed ? 0.95 : 1 }],
             },
           ]}
@@ -209,11 +245,11 @@ const styles = StyleSheet.create({
     borderRightWidth: 1,
     paddingHorizontal: 16,
     paddingVertical: 22,
-    justifyContent: 'space-between',
+    justifyContent: "space-between",
   },
   brandBlock: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 12,
     paddingHorizontal: 6,
     marginBottom: 20,
@@ -223,42 +259,42 @@ const styles = StyleSheet.create({
     height: 38,
     borderRadius: 19,
   },
-  brandTitle: { fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
+  brandTitle: { fontSize: 18, fontWeight: "800", letterSpacing: -0.3 },
   brandSub: { fontSize: 11, marginTop: 1 },
   desktopAddBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
     gap: 8,
     paddingVertical: 13,
     borderRadius: 12,
     marginBottom: 18,
   },
-  desktopAddText: { fontSize: 14, fontWeight: '700' },
+  desktopAddText: { fontSize: 14, fontWeight: "700" },
   navList: { gap: 4 },
   desktopNavItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderRadius: 12,
     minHeight: 46,
   },
-  desktopNavText: { fontSize: 14, fontWeight: '600' },
-  desktopNavTextActive: { fontWeight: '700' },
+  desktopNavText: { fontSize: 14, fontWeight: "600" },
+  desktopNavTextActive: { fontWeight: "700" },
   sidebarFooter: {
     borderTopWidth: 1,
     paddingTop: 14,
     paddingHorizontal: 6,
     gap: 3,
   },
-  footerMeta: { fontSize: 12, fontWeight: '600' },
+  footerMeta: { fontSize: 12, fontWeight: "600" },
   footerEmail: { fontSize: 12 },
 
   bottomBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     borderTopWidth: 1,
     paddingHorizontal: 6,
     paddingTop: 6,
@@ -268,23 +304,23 @@ const styles = StyleSheet.create({
   },
   mobileTab: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     minHeight: 48,
     gap: 3,
   },
-  mobileTabText: { fontSize: 11, fontWeight: '600' },
+  mobileTabText: { fontSize: 11, fontWeight: "600" },
   fabSlot: {
     width: 66,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   fab: {
     width: 52,
     height: 52,
     borderRadius: 26,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     marginTop: -22,
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.22,

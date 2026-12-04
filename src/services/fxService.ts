@@ -58,3 +58,22 @@ export async function fetchExchangeRate(
   rateCache.set(key, { rate: rate2, dayKey: today });
   return { rate: rate2, source: "frankfurter.app" };
 }
+
+/**
+ * Converts a trip base-currency amount into the user's chosen display currency.
+ * Returns baseAmount unchanged when currencies match or rate is invalid.
+ */
+export function convertBaseToDisplay(
+  baseAmount: number,
+  tripBaseCurrency: string,
+  displayCurrency: string,
+  rate: number,
+): number {
+  const from = tripBaseCurrency.trim().toUpperCase();
+  const to = displayCurrency.trim().toUpperCase();
+  if (!Number.isFinite(baseAmount)) return 0;
+  if (!from || !to || from === to || !Number.isFinite(rate) || rate <= 0) {
+    return Math.round(baseAmount * 100) / 100;
+  }
+  return Math.round(baseAmount * rate * 100) / 100;
+}

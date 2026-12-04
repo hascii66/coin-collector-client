@@ -42,6 +42,7 @@ interface TransactionsViewProps {
   isDesktop: boolean;
   onAddNew: () => void;
   onEdit: (tx: TransactionDTO) => void;
+  onOpenTrips?: () => void;
 }
 
 export function TransactionsView({
@@ -56,6 +57,7 @@ export function TransactionsView({
   isDesktop,
   onAddNew,
   onEdit,
+  onOpenTrips,
 }: TransactionsViewProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [upcomingOpen, setUpcomingOpen] = useState(false);
@@ -452,6 +454,7 @@ export function TransactionsView({
           theme={theme}
           t={t}
           isDesktop={isDesktop}
+          onOpenTrip={onOpenTrips}
           onClose={() => setSelectedId(null)}
           onEdit={onEdit}
           onDelete={vm.deleteTransaction}

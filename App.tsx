@@ -12,6 +12,8 @@ import {
 import Feather from "@expo/vector-icons/Feather";
 import { StatusBar } from "expo-status-bar";
 import { PendingRecurringSheet } from "./src/components/PendingRecurringSheet";
+import { PendingInvitesSheet } from "./src/components/PendingInvitesSheet";
+import { PendingTripInviteBanner } from "./src/components/PendingTripInviteBanner";
 import { SplashScreen } from "./src/components/SplashScreen";
 import { SyncStatusBar } from "./src/components/SyncStatusBar";
 import { NavigationShell, type AppTab } from "./src/components/TabBar";
@@ -32,6 +34,7 @@ import { useReportsViewModel } from "./src/hooks/useReportsViewModel";
 import { useSearch } from "./src/hooks/useSearch";
 import { useSettingsViewModel } from "./src/hooks/useSettingsViewModel";
 import { useTransactionsViewModel } from "./src/hooks/useTransactionsViewModel";
+import { useTrips } from "./src/hooks/useTrips";
 import { AuthView } from "./src/views/AuthView";
 import { BudgetsView } from "./src/views/BudgetsView";
 import { CategoriesView } from "./src/views/CategoriesView";
@@ -40,6 +43,8 @@ import { ReportsView } from "./src/views/ReportsView";
 import { SearchView } from "./src/views/SearchView";
 import { SettingsView } from "./src/views/SettingsView";
 import { TransactionsView } from "./src/views/TransactionsView";
+import { TripDetailView } from "./src/views/TripDetailView";
+import { TripsListView } from "./src/views/TripsListView";
 import type { TransactionDTO } from "./src/types/transaction";
 
 const APP_ICON = require("./assets/icon.png");
@@ -54,6 +59,8 @@ export default function App() {
 
 function AppShell() {
   const [tab, setTab] = useState<AppTab>("transactions");
+  const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
+  const [invitesSheetOpen, setInvitesSheetOpen] = useState(false);
   const [showRecurring, setShowRecurring] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<TransactionDTO | null>(null);
@@ -77,6 +84,7 @@ function AppShell() {
     authed && tab === "reports",
     settings.firstDayOfMonth,
   );
+  const tripsVM = useTrips(authed, authVM.user?.id, authVM.user?.email);
   const recVM = useRecurring(authed && tab === "settings" && showRecurring);
   const upcoming7VM = useRecurringPreview(authed && tab === "transactions", 7);
   const preview30VM = useRecurringPreview(
@@ -93,6 +101,7 @@ function AppShell() {
     if (tab === "search") void searchVM.refresh();
     if (tab === "budgets" || tab === "reports") void budVM.refresh();
     if (tab === "reports") void repVM.refresh();
+    if (tab === "trips") void tripsVM.refresh();
     if (tab === "settings" && showRecurring) {
       void recVM.refresh();
       void preview30VM.refresh(true);
@@ -106,6 +115,7 @@ function AppShell() {
     searchVM.refresh,
     budVM.refresh,
     repVM.refresh,
+    tripsVM.refresh,
     recVM.refresh,
     preview30VM.refresh,
   ]);
@@ -130,7 +140,18 @@ function AppShell() {
     pendingVM.syncExternalCount,
   ]);
 
-  const offlineVM = useOfflineQueue(authed, refreshAllActive);
+  const handleTempIdReconciled = useCallback(
+    (tempId: string, realId: string) => {
+      setSelectedTripId((curr) => (curr === tempId ? realId : curr));
+    },
+    [],
+  );
+
+  const offlineVM = useOfflineQueue(
+    authed,
+    refreshAllActive,
+    handleTempIdReconciled,
+  );
 
   // Lock mobile web root to dynamic viewport height (100dvh) so top/bottom bars stay pinned.
   useEffect(() => {
@@ -169,6 +190,9 @@ function AppShell() {
 
   const handleSelectTab = (next: AppTab) => {
     setTab(next);
+    if (next !== "trips") {
+      setSelectedTripId(null);
+    }
     if (next !== "settings") {
       setShowRecurring(false);
     }
@@ -226,6 +250,10 @@ function AppShell() {
           isDesktop={isDesktop}
           onAddNew={openQuickAdd}
           onEdit={openEditTx}
+          onOpenTrips={() => {
+            setSelectedTripId(null);
+            setTab("trips");
+          }}
         />
       )}
       {tab === "search" && (
@@ -239,8 +267,43 @@ function AppShell() {
           isDesktop={isDesktop}
           onEdit={openEditTx}
           onChanged={() => void txVM.refresh()}
+          onOpenTrips={() => {
+            setSelectedTripId(null);
+            setTab("trips");
+          }}
         />
       )}
+      {tab === "trips" &&
+        (selectedTripId ? (
+          <TripDetailView
+            tripId={selectedTripId}
+            currentUserId={authVM.user.id}
+            categories={catVM.categories}
+            defaultDisplayCurrency={settings.currency}
+            lang={settings.language}
+            theme={theme}
+            t={t}
+            isDesktop={isDesktop}
+            onBack={() => setSelectedTripId(null)}
+            onTripChanged={() => {
+              void tripsVM.refresh();
+              void txVM.refresh();
+            }}
+          />
+        ) : (
+          <TripsListView
+            trips={tripsVM.trips}
+            loading={tripsVM.loading}
+            error={tripsVM.error}
+            defaultBaseCurrency={settings.currency}
+            theme={theme}
+            t={t}
+            isDesktop={isDesktop}
+            onSelectTrip={(id) => setSelectedTripId(id)}
+            onCreateTrip={tripsVM.createTrip}
+            onRefresh={() => void tripsVM.refresh()}
+          />
+        ))}
       {tab === "budgets" && (
         <BudgetsView
           vm={budVM}
@@ -297,6 +360,7 @@ function AppShell() {
             onSignOut={authVM.signOut}
             onOpenRecurring={() => setShowRecurring(true)}
             onOpenCategories={() => setTab("categories")}
+            onOpenBudgets={() => setTab("budgets")}
           />
         ))}
     </View>
@@ -321,6 +385,12 @@ function AppShell() {
           />
           <View style={styles.desktopMain}>
             <SyncStatusBar vm={offlineVM} theme={theme} t={t} />
+            <PendingTripInviteBanner
+              count={tripsVM.pendingInvites.length}
+              theme={theme}
+              t={t}
+              onPress={() => setInvitesSheetOpen(true)}
+            />
             {activeScreen}
           </View>
         </View>
@@ -372,6 +442,12 @@ function AppShell() {
           </View>
 
           <SyncStatusBar vm={offlineVM} theme={theme} t={t} />
+          <PendingTripInviteBanner
+            count={tripsVM.pendingInvites.length}
+            theme={theme}
+            t={t}
+            onPress={() => setInvitesSheetOpen(true)}
+          />
 
           <View style={styles.mobileBody}>{activeScreen}</View>
 
@@ -426,6 +502,17 @@ function AppShell() {
         lang={settings.language}
         theme={theme}
         t={t}
+      />
+
+      <PendingInvitesSheet
+        visible={invitesSheetOpen}
+        invites={tripsVM.pendingInvites}
+        lang={settings.language}
+        theme={theme}
+        t={t}
+        onClose={() => setInvitesSheetOpen(false)}
+        onAccept={tripsVM.acceptInvite}
+        onDecline={tripsVM.declineInvite}
       />
     </SafeAreaView>
   );

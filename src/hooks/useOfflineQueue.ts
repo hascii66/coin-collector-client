@@ -3,6 +3,7 @@ import {
   dismissOfflineToast,
   initOfflineQueue,
   subscribeOfflineQueue,
+  subscribeTempIdReconciled,
   syncOfflineQueue,
 } from '../services/apiClient';
 import { useNetworkStatus } from './useNetworkStatus';
@@ -14,7 +15,11 @@ export interface OfflineQueueViewModel extends OfflineSyncState {
   dismissToast: () => void;
 }
 
-export function useOfflineQueue(enabled: boolean, onSynced?: () => void): OfflineQueueViewModel {
+export function useOfflineQueue(
+  enabled: boolean,
+  onSynced?: () => void,
+  onTempIdReconciled?: (tempId: string, realId: string) => void
+): OfflineQueueViewModel {
   const { isOnline, ready } = useNetworkStatus();
   const [state, setState] = useState<OfflineSyncState>({
     pendingCount: 0,
@@ -26,11 +31,20 @@ export function useOfflineQueue(enabled: boolean, onSynced?: () => void): Offlin
 
   const onSyncedRef = useRef(onSynced);
   onSyncedRef.current = onSynced;
+  const onReconciledRef = useRef(onTempIdReconciled);
+  onReconciledRef.current = onTempIdReconciled;
   const prevOnlineRef = useRef<boolean>(isOnline);
 
   useEffect(() => {
     void initOfflineQueue();
-    return subscribeOfflineQueue(setState);
+    const unsubState = subscribeOfflineQueue(setState);
+    const unsubReconciled = subscribeTempIdReconciled((tempId, realId) => {
+      onReconciledRef.current?.(tempId, realId);
+    });
+    return () => {
+      unsubState();
+      unsubReconciled();
+    };
   }, []);
 
   const runSync = useCallback(

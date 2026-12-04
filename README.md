@@ -25,7 +25,7 @@ coin-collector-client/
 
 ## Features & UX Tradeoffs
 
-- **Date Picker (`useDatePicker` + `DatePickerField`):** Uses `@react-native-community/datetimepicker` on iOS/Android and native `<input type="date" max={today}>` on Web, keeping `Today`/`Yesterday` quick chips and rejecting impossible or future transaction dates. *Tradeoff vs `react-native-calendars`:* native OS pickers keep the web bundle small and match platform ergonomics, at the cost of platform-native picker chrome rather than a single custom-themed calendar grid.
+- **Date Picker (`useDatePicker` + `DatePickerField`):** Uses `@react-native-community/datetimepicker` on iOS/Android and native `<input type="date" max={today}>` on Web, keeping `Today`/`Yesterday` quick chips and rejecting impossible or future transaction dates. _Tradeoff vs `react-native-calendars`:_ native OS pickers keep the web bundle small and match platform ergonomics, at the cost of platform-native picker chrome rather than a single custom-themed calendar grid.
 - **Transaction Detail:** Desktop (`>=768px`) renders a side detail panel next to the ledger; mobile renders a Bottom Sheet showing amount, type, category + icon, date, note, `created_at`, `updated_at`, Edit (reusing the transaction Bottom Sheet), and confirmed Delete.
 - **Budgets (`useBudgets` + `BudgetsView`):** Monthly/yearly overall and per-category budgets aligned with `firstDayOfMonth`, with green (`<70%`), amber (`70–90%`), and red (`>90%`/over) progress bars plus a summary widget in Reports.
 - **Recurring Rules, Preview & Skip/Snooze (`useRecurring`, `useRecurringPreview`, `useRecurringPending`):** Reuses the transaction Bottom Sheet with frequency/interval/day-of-month/dates plus the idempotent **Salary / เงินเดือน** preset. Displays a projection-only **"Next 30 days"** preview per rule in `RecurringView` and a collapsed **"Upcoming (7 days)"** strip in Ledger (excluded from totals). When overdue occurrences exceed 36, `PendingRecurringBanner` + `PendingRecurringSheet` let users Confirm, Skip, Snooze (+1d/+3d/+7d), or bulk Confirm all / Skip all — working offline via `cc_offline_queue` op types `confirm_recurring`, `skip_recurring`, and `snooze_recurring`.
@@ -34,10 +34,19 @@ coin-collector-client/
 - **Global Search (`useSearch` + `SearchView`):** Debounced (300 ms) paginated search across all dates, notes, and categories (EN + TH), with type/category chips, date-range picker, and min/max base-amount filters; rows reuse `TransactionRow` and open `TransactionDetailPanel`.
 - **Multi-Currency Transactions (`useFxRate` + `fxService`):** Optional per-transaction currency selector defaulting to the user's base currency, auto-fetching daily rates from `open.er-api.com` (fallback `frankfurter.app`) with manual override. Rates are persisted per transaction (`original_amount`, `exchange_rate`, `base_amount`) so history never drifts; ledger/detail display original + converted (e.g. `¥10,000 ≈ $68.50`) and CSV/JSON exports include all four fields.
 - **Offline Queue (`NetworkProvider` + `useNetworkStatus` + `useOfflineQueue` + `SyncStatusBar`):** Client-only FIFO queue persisted at `cc_offline_queue` (IndexedDB on Web, `AsyncStorage` on iOS/Android) with per-query read cache, optimistic negative temp IDs reconciled to server UUIDs on sync, 4xx drop toast, and 5xx/network exponential backoff capped at 3 retries. Lazy recurring materialization is skipped while offline and resumes on reconnect.
+- **Shared Trips (`TripsListView` + `TripDetailView` + Realtime + Offline):**
+  1. **Create & Invite:** Open **Trips** (desktop sidebar or mobile bottom tab), create a trip with date range, `base_currency`, and optional budget, then invite members by email in `InviteMemberSheet` (idempotent in-app invite; no email sent).
+  2. **Accept Invites:** Invited users see `PendingTripInviteBanner` at the top of the app and accept or decline in `PendingInvitesSheet` (works offline via optimistic `accept_trip_invite`/`decline_trip_invite` queue ops).
+  3. **Record & Multi-Currency Display:** Record trip expenses/income via `TransactionFormModal` (`tripMode`) with `paid_by` picker (defaults to recorder), recorder's categories, and currency conversion to trip `base_currency`. Switch the trip header **Display Currency** (`useDisplayCurrency`) to view amounts as 2-line `original ≈ display` (`TripTransactionRow`) with trip base currency on long-press.
+  4. **Personal Ledger Mirror Badge:** Each recorded trip transaction mirrors into the recorder's personal ledger with a `Trip` badge (`TransactionRow`) and a read-only `"Part of trip"` banner (`TransactionDetailPanel`) — edits are blocked both in UI and offline interceptor so changes happen inside the trip.
+  5. **Realtime Indicator & Offline Behavior:** `TripDetailView` subscribes to a single reference-counted Supabase Realtime channel (`trip_transactions` + `trip_members`) only while mounted, displaying `Live`, `Polling` (30s fallback on channel error/close), or `Offline`. All 10 trip mutations enqueue in `cc_offline_queue`, reconcile `trip_id` and `trip_transaction_id` placeholders FIFO on reconnect, reflect in `SyncStatusBar`, and drop permanent `4xx`/`403` errors with a dismissible toast.
+  - _Screenshots (placeholders):_ `docs/screenshots/trips-list.png`, `docs/screenshots/trip-detail-live.png`, `docs/screenshots/trip-txn-modal.png`.
+  - _Out of Scope:_ Expense splitting / settle-up, trip ownership transfer (owners cannot leave), trip-specific categories, recurring rules in trips, and outbound emails.
 
 ## Mac & Windows Desktop Path (Simplest Free Option + Tradeoff)
 
 **Chosen path: Installable PWA from the GitHub Pages Expo Web deployment.**
+
 - **How to install:** Open the deployed GitHub Pages URL in Chrome, Edge, or Safari (macOS Sonoma+), then click **Install CoinCollector** / **Add to Dock**.
 - **Why this path:** Zero extra desktop build toolchain, zero maintenance, automatic updates on every `git push`, and **no macOS Gatekeeper or Windows SmartScreen unsigned-binary warnings** (which native wrappers like Tauri/Electron trigger without paid \$99+/yr code-signing certificates).
 - **Tradeoff:** Runs inside the browser's standalone PWA shell rather than as an offline native binary with native OS menus or direct filesystem watchers.
@@ -75,7 +84,7 @@ npm start
 
 ## Free-Tier Limits to Know
 
-- **Supabase Free Tier:** Projects automatically pause after **7 days of inactivity** (resume from the Supabase dashboard). Includes 500 MB Postgres storage and 50,000 MAUs.
+- **Supabase Free Tier:** Projects automatically pause after **7 days of inactivity** (resume from the Supabase dashboard). Includes 500 MB Postgres storage, 50,000 MAUs, and 200 concurrent Realtime connections (client subscribes to one shared channel only while `TripDetailView` is mounted).
 - **GitHub Pages:** 1 GB published site size, 100 GB/month soft bandwidth limit, 10 builds/hour, public repos on GitHub Free.
 - **Cloudflare Workers Free Tier:** 100,000 requests/day, 10 ms CPU per request, 3 MB compressed Worker bundle limit (no Cron Triggers).
-- **Public FX APIs (Free):** `open.er-api.com` (~1,500 req/day soft limit) with `frankfurter.app` fallback; cached per pair/day in memory and persisted on every transaction so history never requires re-fetching.
+- **Public FX APIs & No Email (Free):** `open.er-api.com` (~1,500 req/day soft limit) and `frankfurter.app` (ECB rates), cached per `(from, to, day)` in `AsyncStorage` and in-memory Worker isolate so historical totals never drift. Trip invites are in-app only (no paid transactional email provider).

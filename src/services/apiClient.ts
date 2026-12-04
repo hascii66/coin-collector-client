@@ -26,6 +26,16 @@ export function subscribeOfflineQueue(listener: (state: OfflineSyncState) => voi
   return offlineEngine.subscribe(listener);
 }
 
+export function subscribeTempIdReconciled(
+  listener: (tempId: string, realId: string) => void
+): () => void {
+  return offlineEngine.subscribeReconciled(listener);
+}
+
+export function invalidateOfflineCache(prefix: string): Promise<void> {
+  return offlineEngine.invalidateReadCache(prefix);
+}
+
 export function dismissOfflineToast(): void {
   offlineEngine.dismissToast();
 }
@@ -119,6 +129,7 @@ function normalizeCacheKey(path: string): string {
 }
 
 function buildOptimisticResult<T>(
+  op: string,
   method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   payload: unknown,
@@ -128,7 +139,9 @@ function buildOptimisticResult<T>(
     return { result: undefined as T };
   }
   const obj = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : {};
-  const id = tempId ?? path.split('/').pop()?.split('?')[0] ?? offlineEngine.nextTempId();
+  const cleanPath = path.split('?')[0];
+  const segs = cleanPath.split('/').filter(Boolean);
+  const id = tempId ?? segs[segs.length - 1] ?? offlineEngine.nextTempId();
   const now = new Date().toISOString();
 
   if (path === '/api/v1/recurring/presets/salary') {
@@ -152,6 +165,73 @@ function buildOptimisticResult<T>(
     return { result: { rule, created: true } as T, record: rule };
   }
 
+  if (op === 'create_trip') {
+    const trip: Record<string, unknown> = {
+      id,
+      owner_user_id: 'offline',
+      name: String(obj.name || ''),
+      start_date: String(obj.start_date || now.slice(0, 10)),
+      end_date: (obj.end_date as string | null | undefined) ?? null,
+      base_currency: String(obj.base_currency || 'THB'),
+      budget_amount: (obj.budget_amount as number | null | undefined) ?? null,
+      is_active: true,
+      created_at: now,
+      updated_at: now,
+    };
+    return { result: trip as T, record: trip };
+  }
+
+  if (op === 'create_trip_transaction' || op === 'update_trip_transaction') {
+    const tripId = segs[3] ? decodeURIComponent(segs[3]) : '';
+    const origAmt = Number(obj.original_amount ?? 0);
+    const rate = Number(obj.exchange_rate ?? 1);
+    const baseAmt =
+      obj.base_amount !== undefined && obj.base_amount !== null
+        ? Number(obj.base_amount)
+        : Math.round(origAmt * rate * 100) / 100;
+    const txn: Record<string, unknown> = {
+      ...obj,
+      id,
+      trip_id: tripId,
+      user_id: 'offline',
+      paid_by_user_id: String(obj.paid_by_user_id || 'offline'),
+      amount: baseAmt,
+      base_amount: baseAmt,
+      created_at: now,
+      updated_at: now,
+    };
+    return { result: txn as T, record: txn };
+  }
+
+  if (op === 'invite_trip_member') {
+    const tripId = segs[3] ? decodeURIComponent(segs[3]) : '';
+    const member: Record<string, unknown> = {
+      id,
+      trip_id: tripId,
+      user_id: null,
+      role: 'member',
+      status: 'pending',
+      invited_by_user_id: 'offline',
+      invited_email: String(obj.email || ''),
+      joined_at: null,
+      created_at: now,
+    };
+    return { result: { member, created: true } as T, record: member };
+  }
+
+  if (op === 'accept_trip_invite' || op === 'decline_trip_invite') {
+    const tripId = segs[3] ? decodeURIComponent(segs[3]) : '';
+    const memberId = segs[5] ? decodeURIComponent(segs[5]) : id;
+    const member: Record<string, unknown> = {
+      id: memberId,
+      trip_id: tripId,
+      role: 'member',
+      status: op === 'accept_trip_invite' ? 'accepted' : 'declined',
+      joined_at: op === 'accept_trip_invite' ? now : null,
+    };
+    return { result: member as T, record: member };
+  }
+
   const record: Record<string, unknown> = {
     ...obj,
     id,
@@ -160,6 +240,48 @@ function buildOptimisticResult<T>(
     updated_at: now,
   };
   return { result: record as T, record };
+}
+
+async function enqueueOfflineWrite<T>(
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  path: string,
+  init: RequestInit
+): Promise<T> {
+  const cleanPath = path.split('?')[0];
+  const entity = detectEntityFromPath(path);
+
+  // Never enqueue offline edits to trip-mirrored personal ledger transactions.
+  if (
+    entity === 'transactions' &&
+    (method === 'PUT' || method === 'PATCH') &&
+    /^\/api\/v1\/transactions\/[^/]+$/.test(cleanPath)
+  ) {
+    const txId = decodeURIComponent(cleanPath.split('/').pop() ?? '');
+    if (txId && (await offlineEngine.isMirroredTransaction(txId))) {
+      throw new Error('Trip-mirrored transactions must be edited inside the trip');
+    }
+  }
+
+  const payload = typeof init.body === 'string' ? JSON.parse(init.body) : undefined;
+  const op = detectQueueOp(method, path, entity);
+  const isActionWithoutTempId =
+    op === 'skip_recurring' ||
+    op === 'snooze_recurring' ||
+    op === 'confirm_recurring' ||
+    op === 'accept_trip_invite' ||
+    op === 'decline_trip_invite';
+  const tempId = method === 'POST' && !isActionWithoutTempId ? offlineEngine.nextTempId() : undefined;
+  const { result, record } = buildOptimisticResult<T>(op, method, path, payload, tempId);
+  await offlineEngine.enqueueWrite({
+    op,
+    method,
+    path,
+    payload,
+    entity,
+    tempId,
+    optimisticRecord: record,
+  });
+  return result;
 }
 
 export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -175,23 +297,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
 
   // Offline write: enqueue to cc_offline_queue with optimistic local cache update.
   if (method !== 'GET' && !networkOnline) {
-    const payload = typeof init.body === 'string' ? JSON.parse(init.body) : undefined;
-    const entity = detectEntityFromPath(path);
-    const op = detectQueueOp(method, path, entity);
-    const isRecurringAction =
-      op === 'skip_recurring' || op === 'snooze_recurring' || op === 'confirm_recurring';
-    const tempId = method === 'POST' && !isRecurringAction ? offlineEngine.nextTempId() : undefined;
-    const { result, record } = buildOptimisticResult<T>(method, path, payload, tempId);
-    await offlineEngine.enqueueWrite({
-      op,
-      method,
-      path,
-      payload,
-      entity,
-      tempId,
-      optimisticRecord: record,
-    });
-    return result;
+    return enqueueOfflineWrite<T>(method, path, init);
   }
 
   try {
@@ -209,23 +315,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
         const cached = await offlineEngine.getReadCache<T>(cacheKey);
         if (cached !== null) return cached;
       } else {
-        const payload = typeof init.body === 'string' ? JSON.parse(init.body) : undefined;
-        const entity = detectEntityFromPath(path);
-        const op = detectQueueOp(method, path, entity);
-        const isRecurringAction =
-          op === 'skip_recurring' || op === 'snooze_recurring' || op === 'confirm_recurring';
-        const tempId = method === 'POST' && !isRecurringAction ? offlineEngine.nextTempId() : undefined;
-        const { result, record } = buildOptimisticResult<T>(method, path, payload, tempId);
-        await offlineEngine.enqueueWrite({
-          op,
-          method,
-          path,
-          payload,
-          entity,
-          tempId,
-          optimisticRecord: record,
-        });
-        return result;
+        return enqueueOfflineWrite<T>(method, path, init);
       }
     }
     throw err;

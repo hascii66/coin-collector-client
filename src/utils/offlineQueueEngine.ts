@@ -12,12 +12,23 @@ export type QueueEntity =
   | "transactions"
   | "categories"
   | "budgets"
-  | "recurring";
+  | "recurring"
+  | "trips";
 
 export type OfflineQueueOp =
   | "skip_recurring"
   | "snooze_recurring"
   | "confirm_recurring"
+  | "create_trip"
+  | "update_trip"
+  | "delete_trip"
+  | "invite_trip_member"
+  | "accept_trip_invite"
+  | "decline_trip_invite"
+  | "remove_trip_member"
+  | "create_trip_transaction"
+  | "update_trip_transaction"
+  | "delete_trip_transaction"
   | (string & {});
 
 export function detectQueueOp(
@@ -25,23 +36,80 @@ export function detectQueueOp(
   path: string,
   entity: QueueEntity,
 ): OfflineQueueOp {
+  const cleanPath = path.split("?")[0];
   if (
     method === "POST" &&
-    /^\/api\/v1\/recurring\/[^/?]+\/skip(?:$|\?)/.test(path)
+    /^\/api\/v1\/recurring\/[^/]+\/skip$/.test(cleanPath)
   ) {
     return "skip_recurring";
   }
   if (
     method === "POST" &&
-    /^\/api\/v1\/recurring\/[^/?]+\/snooze(?:$|\?)/.test(path)
+    /^\/api\/v1\/recurring\/[^/]+\/snooze$/.test(cleanPath)
   ) {
     return "snooze_recurring";
   }
   if (
     method === "POST" &&
-    /^\/api\/v1\/recurring\/[^/?]+\/confirm(?:$|\?)/.test(path)
+    /^\/api\/v1\/recurring\/[^/]+\/confirm$/.test(cleanPath)
   ) {
     return "confirm_recurring";
+  }
+  if (entity === "trips") {
+    if (method === "POST" && /^\/api\/v1\/trips$/.test(cleanPath)) {
+      return "create_trip";
+    }
+    if (
+      (method === "PUT" || method === "PATCH") &&
+      /^\/api\/v1\/trips\/[^/]+$/.test(cleanPath)
+    ) {
+      return "update_trip";
+    }
+    if (method === "DELETE" && /^\/api\/v1\/trips\/[^/]+$/.test(cleanPath)) {
+      return "delete_trip";
+    }
+    if (
+      method === "POST" &&
+      /^\/api\/v1\/trips\/[^/]+\/invite$/.test(cleanPath)
+    ) {
+      return "invite_trip_member";
+    }
+    if (
+      method === "POST" &&
+      /^\/api\/v1\/trips\/[^/]+\/members\/[^/]+\/accept$/.test(cleanPath)
+    ) {
+      return "accept_trip_invite";
+    }
+    if (
+      method === "POST" &&
+      /^\/api\/v1\/trips\/[^/]+\/members\/[^/]+\/decline$/.test(cleanPath)
+    ) {
+      return "decline_trip_invite";
+    }
+    if (
+      method === "DELETE" &&
+      /^\/api\/v1\/trips\/[^/]+\/members\/[^/]+$/.test(cleanPath)
+    ) {
+      return "remove_trip_member";
+    }
+    if (
+      method === "POST" &&
+      /^\/api\/v1\/trips\/[^/]+\/transactions$/.test(cleanPath)
+    ) {
+      return "create_trip_transaction";
+    }
+    if (
+      (method === "PUT" || method === "PATCH") &&
+      /^\/api\/v1\/trips\/[^/]+\/transactions\/[^/]+$/.test(cleanPath)
+    ) {
+      return "update_trip_transaction";
+    }
+    if (
+      method === "DELETE" &&
+      /^\/api\/v1\/trips\/[^/]+\/transactions\/[^/]+$/.test(cleanPath)
+    ) {
+      return "delete_trip_transaction";
+    }
   }
   return `${method} ${entity}`;
 }
@@ -118,15 +186,18 @@ function replaceTempIdInPath(
   tempId: string,
   realId: string,
 ): string {
-  const encoded = encodeURIComponent(tempId);
-  return path
-    .split(`/${encoded}`)
-    .join(`/${encodeURIComponent(realId)}`)
-    .split(`/${tempId}`)
-    .join(`/${encodeURIComponent(realId)}`);
+  const [pathname, query] = path.split("?");
+  const encodedTemp = encodeURIComponent(tempId);
+  const encodedReal = encodeURIComponent(realId);
+  const replacedPath = pathname
+    .split("/")
+    .map((seg) => (seg === tempId || seg === encodedTemp ? encodedReal : seg))
+    .join("/");
+  return query !== undefined ? `${replacedPath}?${query}` : replacedPath;
 }
 
 export function detectEntityFromPath(path: string): QueueEntity {
+  if (path.startsWith("/api/v1/trips")) return "trips";
   if (path.startsWith("/api/v1/categories")) return "categories";
   if (path.startsWith("/api/v1/budgets")) return "budgets";
   if (path.startsWith("/api/v1/recurring")) return "recurring";
@@ -155,6 +226,9 @@ export interface OfflineQueueEngine {
   getQueue: () => OfflineQueueItem[];
   getState: () => OfflineSyncState;
   subscribe: (listener: (state: OfflineSyncState) => void) => () => void;
+  subscribeReconciled: (
+    listener: (tempId: string, realId: string) => void,
+  ) => () => void;
   dismissToast: () => void;
   nextTempId: () => string;
   enqueueWrite: (input: {
@@ -168,6 +242,8 @@ export interface OfflineQueueEngine {
   }) => Promise<OfflineQueueItem>;
   getReadCache: <T>(key: string) => Promise<T | null>;
   saveReadCache: (key: string, data: unknown) => Promise<void>;
+  invalidateReadCache: (prefix: string) => Promise<void>;
+  isMirroredTransaction: (txId: string) => Promise<boolean>;
   reconcileTempId: (tempId: string, realId: string) => Promise<void>;
   clearAll: () => Promise<void>;
   syncQueue: (
@@ -196,6 +272,7 @@ export function createOfflineQueueEngine(
   let lastSyncedAt: string | null = null;
   let toastMessage: string | null = null;
   const listeners = new Set<(state: OfflineSyncState) => void>();
+  const reconciledListeners = new Set<(tempId: string, realId: string) => void>();
 
   const buildState = (): OfflineSyncState => ({
     pendingCount: queue.length,
@@ -313,6 +390,208 @@ export function createOfflineQueueEngine(
             };
           }
         }
+      }
+      return;
+    }
+
+    if (entity === "trips") {
+      const cleanPath = path.split("?")[0];
+      const segs = cleanPath.split("/").filter(Boolean); // ['api','v1','trips', tripId?, ...]
+      const tripIdFromPath = segs[3] ? decodeURIComponent(segs[3]) : "";
+      const recomputeTripTotals = (txns: Record<string, unknown>[]) => {
+        let spent = 0;
+        let income = 0;
+        for (const tx of txns) {
+          const amt = Number(tx.base_amount ?? tx.amount ?? 0);
+          if (tx.type === "income") income += amt;
+          else if (tx.type === "expense") spent += amt;
+        }
+        spent = Math.round(spent * 100) / 100;
+        income = Math.round(income * 100) / 100;
+        return {
+          spent_base: spent,
+          income_base: income,
+          net_base: Math.round((income - spent) * 100) / 100,
+          txn_count: txns.length,
+        };
+      };
+
+      if (op === "create_trip" && record) {
+        const id = String(record.id ?? "");
+        const summary = {
+          ...record,
+          member_count: 1,
+          txn_count: 0,
+          spent_base: 0,
+        };
+        if (Array.isArray(cache["/api/v1/trips"])) {
+          cache["/api/v1/trips"] = [
+            summary,
+            ...(cache["/api/v1/trips"] as Record<string, unknown>[]),
+          ];
+        } else {
+          cache["/api/v1/trips"] = [summary];
+        }
+        if (id) {
+          const detailKey = `/api/v1/trips/${encodeURIComponent(id)}`;
+          cache[detailKey] = {
+            ...record,
+            members: [],
+            totals: { spent_base: 0, income_base: 0, net_base: 0, txn_count: 0 },
+            member_count: 1,
+          };
+          cache[`${detailKey}/transactions`] = [];
+        }
+        return;
+      }
+
+      if (op === "update_trip" && record) {
+        if (Array.isArray(cache["/api/v1/trips"])) {
+          cache["/api/v1/trips"] = (
+            cache["/api/v1/trips"] as Record<string, unknown>[]
+          ).map((t) =>
+            String(t.id) === tripIdFromPath ? { ...t, ...record } : t,
+          );
+        }
+        const detailKey = `/api/v1/trips/${encodeURIComponent(tripIdFromPath)}`;
+        if (cache[detailKey] && typeof cache[detailKey] === "object") {
+          cache[detailKey] = {
+            ...(cache[detailKey] as Record<string, unknown>),
+            ...record,
+          };
+        }
+        return;
+      }
+
+      if (op === "delete_trip") {
+        if (Array.isArray(cache["/api/v1/trips"])) {
+          cache["/api/v1/trips"] = (
+            cache["/api/v1/trips"] as Record<string, unknown>[]
+          ).filter((t) => String(t.id) !== tripIdFromPath);
+        }
+        const prefix = `/api/v1/trips/${encodeURIComponent(tripIdFromPath)}`;
+        for (const k of Object.keys(cache)) {
+          if (k === prefix || k.startsWith(`${prefix}/`)) {
+            delete cache[k];
+          }
+        }
+        return;
+      }
+
+      if (
+        op === "invite_trip_member" ||
+        op === "accept_trip_invite" ||
+        op === "decline_trip_invite" ||
+        op === "remove_trip_member"
+      ) {
+        const memberId = segs[5] ? decodeURIComponent(segs[5]) : "";
+        const detailKey = `/api/v1/trips/${encodeURIComponent(tripIdFromPath)}`;
+        const updateMembers = (members: Record<string, unknown>[]) => {
+          if (op === "invite_trip_member" && record) {
+            return [...members, record];
+          }
+          if (op === "accept_trip_invite") {
+            return members.map((m) =>
+              String(m.id) === memberId
+                ? { ...m, status: "accepted", joined_at: new Date().toISOString() }
+                : m,
+            );
+          }
+          if (op === "decline_trip_invite") {
+            return members.map((m) =>
+              String(m.id) === memberId ? { ...m, status: "declined" } : m,
+            );
+          }
+          if (op === "remove_trip_member") {
+            return members.filter((m) => String(m.id) !== memberId);
+          }
+          return members;
+        };
+
+        const detail = cache[detailKey] as
+          | { members?: Record<string, unknown>[]; [k: string]: unknown }
+          | undefined;
+        if (detail && Array.isArray(detail.members)) {
+          const nextMembers = updateMembers(detail.members);
+          cache[detailKey] = {
+            ...detail,
+            members: nextMembers,
+            member_count: nextMembers.filter((m) => m.status === "accepted")
+              .length,
+          };
+        }
+        if (Array.isArray(cache["/api/v1/trips"])) {
+          cache["/api/v1/trips"] = (
+            cache["/api/v1/trips"] as Record<string, unknown>[]
+          ).map((t) => {
+            if (String(t.id) !== tripIdFromPath) return t;
+            if (Array.isArray(t.members)) {
+              const nextMembers = updateMembers(
+                t.members as Record<string, unknown>[],
+              );
+              return {
+                ...t,
+                members: nextMembers,
+                member_count: nextMembers.filter((m) => m.status === "accepted")
+                  .length,
+              };
+            }
+            return t;
+          });
+        }
+        return;
+      }
+
+      if (
+        op === "create_trip_transaction" ||
+        op === "update_trip_transaction" ||
+        op === "delete_trip_transaction"
+      ) {
+        const txPrefix = `/api/v1/trips/${encodeURIComponent(tripIdFromPath)}/transactions`;
+        let latestList: Record<string, unknown>[] | null = null;
+        for (const [k, val] of Object.entries(cache)) {
+          if (
+            (k === txPrefix || k.startsWith(`${txPrefix}?`)) &&
+            Array.isArray(val)
+          ) {
+            let arr = [...(val as Record<string, unknown>[])];
+            if (op === "create_trip_transaction" && record) {
+              arr = [record, ...arr];
+            } else if (op === "update_trip_transaction" && record) {
+              arr = arr.map((it) =>
+                String(it.id) === targetId ? { ...it, ...record } : it,
+              );
+            } else if (op === "delete_trip_transaction") {
+              arr = arr.filter((it) => String(it.id) !== targetId);
+            }
+            cache[k] = arr;
+            if (k === txPrefix) latestList = arr;
+          }
+        }
+        if (latestList) {
+          const totals = recomputeTripTotals(latestList);
+          const detailKey = `/api/v1/trips/${encodeURIComponent(tripIdFromPath)}`;
+          if (cache[detailKey] && typeof cache[detailKey] === "object") {
+            cache[detailKey] = {
+              ...(cache[detailKey] as Record<string, unknown>),
+              totals,
+            };
+          }
+          if (Array.isArray(cache["/api/v1/trips"])) {
+            cache["/api/v1/trips"] = (
+              cache["/api/v1/trips"] as Record<string, unknown>[]
+            ).map((t) =>
+              String(t.id) === tripIdFromPath
+                ? {
+                    ...t,
+                    spent_base: totals.spent_base,
+                    txn_count: totals.txn_count,
+                  }
+                : t,
+            );
+          }
+        }
+        return;
       }
       return;
     }
@@ -466,9 +745,15 @@ export function createOfflineQueueEngine(
       path: replaceTempIdInPath(item.path, tempId, realId),
       payload: replaceTempIdDeep(item.payload, tempId, realId),
     }));
-    cache = replaceTempIdDeep(cache, tempId, realId) as Record<string, unknown>;
+    const nextCache: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(cache)) {
+      const nextKey = replaceTempIdInPath(k, tempId, realId);
+      nextCache[nextKey] = replaceTempIdDeep(v, tempId, realId);
+    }
+    cache = nextCache;
     await persistQueue();
     await persistCache();
+    for (const fn of reconciledListeners) fn(tempId, realId);
   };
 
   const enqueueWrite: OfflineQueueEngine["enqueueWrite"] = async (input) => {
@@ -508,6 +793,55 @@ export function createOfflineQueueEngine(
     await init();
     cache[key] = data;
     await persistCache();
+  };
+
+  const invalidateReadCache = async (prefix: string): Promise<void> => {
+    await init();
+    let changed = false;
+    for (const key of Object.keys(cache)) {
+      if (key === prefix || key.startsWith(`${prefix}?`) || key.startsWith(`${prefix}/`)) {
+        delete cache[key];
+        changed = true;
+      }
+    }
+    if (changed) {
+      await persistCache();
+    }
+  };
+
+  const isMirroredTransaction = async (txId: string): Promise<boolean> => {
+    await init();
+    const direct = cache[`/api/v1/transactions/${encodeURIComponent(txId)}`];
+    if (
+      direct &&
+      typeof direct === "object" &&
+      Boolean((direct as Record<string, unknown>).trip_transaction_id)
+    ) {
+      return true;
+    }
+    for (const [key, val] of Object.entries(cache)) {
+      if (!key.startsWith("/api/v1/transactions")) continue;
+      const list = Array.isArray(val)
+        ? val
+        : val &&
+            typeof val === "object" &&
+            "items" in val &&
+            Array.isArray((val as { items: unknown[] }).items)
+          ? (val as { items: unknown[] }).items
+          : null;
+      if (!list) continue;
+      for (const row of list) {
+        if (
+          row &&
+          typeof row === "object" &&
+          String((row as Record<string, unknown>).id) === txId &&
+          Boolean((row as Record<string, unknown>).trip_transaction_id)
+        ) {
+          return true;
+        }
+      }
+    }
+    return false;
   };
 
   const syncQueue: OfflineQueueEngine["syncQueue"] = async (
@@ -564,7 +898,11 @@ export function createOfflineQueueEngine(
                   typeof (serverRecord.rule as Record<string, unknown>).id ===
                     "string"
                 ? String((serverRecord.rule as Record<string, unknown>).id)
-                : null;
+                : serverRecord?.member &&
+                    typeof (serverRecord.member as Record<string, unknown>)
+                      .id === "string"
+                  ? String((serverRecord.member as Record<string, unknown>).id)
+                  : null;
 
           if (current.temp_id && serverId) {
             await reconcileTempId(current.temp_id, serverId);
@@ -640,6 +978,12 @@ export function createOfflineQueueEngine(
         listeners.delete(listener);
       };
     },
+    subscribeReconciled: (listener) => {
+      reconciledListeners.add(listener);
+      return () => {
+        reconciledListeners.delete(listener);
+      };
+    },
     dismissToast: () => {
       toastMessage = null;
       emit();
@@ -648,6 +992,8 @@ export function createOfflineQueueEngine(
     enqueueWrite,
     getReadCache,
     saveReadCache,
+    invalidateReadCache,
+    isMirroredTransaction,
     reconcileTempId,
     clearAll,
     syncQueue,

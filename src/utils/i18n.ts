@@ -8,6 +8,7 @@ export interface Translations {
   navCategories: string;
   navReports: string;
   navSettings: string;
+  navTrips: string;
   addTransaction: string;
   quickAdd: string;
   prev: string;
@@ -196,6 +197,48 @@ export interface Translations {
   compareVs: string;
   categoryChangesTitle: string;
   noPreviousData: string;
+  tripsTitle: string;
+  tripsSubtitle: string;
+  createTrip: string;
+  editTrip: string;
+  deleteTrip: string;
+  tripNameLabel: string;
+  tripNamePlaceholder: string;
+  tripBaseCurrency: string;
+  tripBudget: string;
+  noTripsTitle: string;
+  noTripsBody: string;
+  inviteMember: string;
+  inviteEmailPlaceholder: string;
+  sendInvite: string;
+  resendInvite: string;
+  revokeInvite: string;
+  pendingInvites: string;
+  pendingInvitesBanner: string;
+  acceptedMembers: string;
+  acceptBtn: string;
+  declineBtn: string;
+  paidByLabel: string;
+  recordedByLabel: string;
+  displayCurrencyLabel: string;
+  partOfTrip: string;
+  editInTrip: string;
+  leaveTrip: string;
+  removeMember: string;
+  spentLabel: string;
+  remainingLabel: string;
+  membersTab: string;
+  settingsTab: string;
+  tripBaseHint: string;
+  ownerBadge: string;
+  pendingBadge: string;
+  memberCountLabel: string;
+  realtimeLive: string;
+  realtimePolling: string;
+  realtimeOffline: string;
+  aboutSection: string;
+  tripsLimitationsTitle: string;
+  tripsLimitationsBody: string;
 }
 
 const EN: Translations = {
@@ -206,6 +249,7 @@ const EN: Translations = {
   navCategories: "Categories",
   navReports: "Reports",
   navSettings: "Settings",
+  navTrips: "Trips",
   addTransaction: "Add Transaction",
   quickAdd: "Add",
   prev: "Prev",
@@ -404,6 +448,50 @@ const EN: Translations = {
   compareVs: "vs",
   categoryChangesTitle: "Top Category Changes",
   noPreviousData: "New",
+  tripsTitle: "Shared Trips",
+  tripsSubtitle: "Track group travel expenses together",
+  createTrip: "Create trip",
+  editTrip: "Edit trip",
+  deleteTrip: "Delete trip",
+  tripNameLabel: "Trip name",
+  tripNamePlaceholder: "e.g. Tokyo Autumn 2026",
+  tripBaseCurrency: "Trip base currency",
+  tripBudget: "Trip budget",
+  noTripsTitle: "No trips yet",
+  noTripsBody:
+    "Create a shared trip to track expenses with friends in any currency.",
+  inviteMember: "Invite member",
+  inviteEmailPlaceholder: "friend@example.com",
+  sendInvite: "Send invite",
+  resendInvite: "Resend",
+  revokeInvite: "Revoke",
+  pendingInvites: "Pending invites",
+  pendingInvitesBanner: "pending trip invites",
+  acceptedMembers: "Accepted members",
+  acceptBtn: "Accept",
+  declineBtn: "Decline",
+  paidByLabel: "Paid by",
+  recordedByLabel: "Recorded by",
+  displayCurrencyLabel: "Display currency",
+  partOfTrip: "Part of trip",
+  editInTrip: "Edit in the trip",
+  leaveTrip: "Leave trip",
+  removeMember: "Remove member",
+  spentLabel: "Spent",
+  remainingLabel: "Remaining",
+  membersTab: "Members",
+  settingsTab: "Settings",
+  tripBaseHint: "Trip base",
+  ownerBadge: "Owner",
+  pendingBadge: "Pending",
+  memberCountLabel: "members",
+  realtimeLive: "Live",
+  realtimePolling: "Polling",
+  realtimeOffline: "Offline",
+  aboutSection: "About",
+  tripsLimitationsTitle: "Shared Trips Limitations",
+  tripsLimitationsBody:
+    "Trip owners cannot leave a trip (ownership transfer is not supported yet). Email invites, split/settle-up, and recurring trip rules are out of scope.",
 };
 
 const TH: Translations = {
@@ -414,6 +502,7 @@ const TH: Translations = {
   navCategories: "หมวดหมู่",
   navReports: "สรุปผล",
   navSettings: "ตั้งค่า",
+  navTrips: "ทริป",
   addTransaction: "เพิ่มรายการ",
   quickAdd: "เพิ่ม",
   prev: "ก่อนหน้า",
@@ -610,6 +699,49 @@ const TH: Translations = {
   compareVs: "เทียบ",
   categoryChangesTitle: "หมวดหมู่ที่เปลี่ยนแปลงมากสุด",
   noPreviousData: "ใหม่",
+  tripsTitle: "ทริปร่วมกัน",
+  tripsSubtitle: "บันทึกรายจ่ายท่องเที่ยวร่วมกับเพื่อน",
+  createTrip: "สร้างทริป",
+  editTrip: "แก้ไขทริป",
+  deleteTrip: "ลบทริป",
+  tripNameLabel: "ชื่อทริป",
+  tripNamePlaceholder: "เช่น โตเกียว 2026",
+  tripBaseCurrency: "สกุลเงินหลักของทริป",
+  tripBudget: "งบประมาณทริป",
+  noTripsTitle: "ยังไม่มีทริป",
+  noTripsBody: "สร้างทริปร่วมกันเพื่อจดรายจ่ายกับเพื่อนได้ทุกสกุลเงิน",
+  inviteMember: "เชิญสมาชิก",
+  inviteEmailPlaceholder: "friend@example.com",
+  sendInvite: "ส่งคำเชิญ",
+  resendInvite: "ส่งซ้ำ",
+  revokeInvite: "ยกเลิกคำเชิญ",
+  pendingInvites: "คำเชิญที่รอตอบรับ",
+  pendingInvitesBanner: "คำเชิญทริปที่รอตอบรับ",
+  acceptedMembers: "สมาชิกที่เข้าร่วม",
+  acceptBtn: "ตอบรับ",
+  declineBtn: "ปฏิเสธ",
+  paidByLabel: "จ่ายโดย",
+  recordedByLabel: "บันทึกโดย",
+  displayCurrencyLabel: "สกุลเงินที่แสดง",
+  partOfTrip: "ส่วนหนึ่งของทริป",
+  editInTrip: "แก้ไขในหน้าทริป",
+  leaveTrip: "ออกจากทริป",
+  removeMember: "ลบสมาชิก",
+  spentLabel: "ใช้ไปแล้ว",
+  remainingLabel: "คงเหลือ",
+  membersTab: "สมาชิก",
+  settingsTab: "ตั้งค่า",
+  tripBaseHint: "ฐานทริป",
+  ownerBadge: "เจ้าของ",
+  pendingBadge: "รอตอบรับ",
+  memberCountLabel: "สมาชิก",
+  realtimeLive: "เรียลไทม์",
+  realtimePolling: "อัปเดตอัตโนมัติ",
+  realtimeOffline: "ออฟไลน์",
+  aboutSection: "เกี่ยวกับ",
+  tripsLimitationsTitle: "ข้อจำกัดของทริปร่วมกัน",
+  tripsLimitationsBody:
+    "เจ้าของทริปไม่สามารถออกจากทริปได้ (ยังไม่รองรับการโอนสิทธิ์) ยังไม่รองรับการส่งอีเมล การหารบิล/เคลียร์ยอด และรายการเกิดซ้ำในทริป",
 };
 
 export function getTranslations(lang: AppLanguage): Translations {

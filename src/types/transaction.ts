@@ -12,6 +12,7 @@ export interface TransactionDTO {
   category: string;
   date: string; // YYYY-MM-DD
   note: string;
+  trip_transaction_id?: string | null;
   created_at?: string;
   updated_at?: string;
 }

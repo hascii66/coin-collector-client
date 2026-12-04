@@ -1,12 +1,15 @@
-import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
-import { CategoryIcon } from './CategoryIcon';
-import { categoryTintPair, resolveCategoryColor } from '../utils/categoryColors';
-import { formatTransactionAmount } from '../utils/format';
-import type { AppLanguage } from '../types/settings';
-import type { TransactionDTO } from '../types/transaction';
-import type { ThemePalette } from '../utils/theme';
+import React from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import Feather from "@expo/vector-icons/Feather";
+import { CategoryIcon } from "./CategoryIcon";
+import {
+  categoryTintPair,
+  resolveCategoryColor,
+} from "../utils/categoryColors";
+import { formatTransactionAmount } from "../utils/format";
+import type { AppLanguage } from "../types/settings";
+import type { TransactionDTO } from "../types/transaction";
+import type { ThemePalette } from "../utils/theme";
 
 interface TransactionRowProps {
   item: TransactionDTO;
@@ -33,10 +36,15 @@ export function TransactionRow({
   subtitlePrefix,
   onPress,
 }: TransactionRowProps) {
-  const isInc = item.type === 'income';
+  const isInc = item.type === "income";
   const formatted = formatTransactionAmount(item, baseCurrency, lang);
-  const subText = [subtitlePrefix, item.note].filter(Boolean).join(' · ');
-  const resolvedColor = resolveCategoryColor(categoryColor, iconKey, item.category, item.type);
+  const subText = [subtitlePrefix, item.note].filter(Boolean).join(" · ");
+  const resolvedColor = resolveCategoryColor(
+    categoryColor,
+    iconKey,
+    item.category,
+    item.type,
+  );
   const tint = categoryTintPair(resolvedColor, theme.mode);
 
   return (
@@ -63,11 +71,29 @@ export function TransactionRow({
       </View>
 
       <View style={styles.txInfo}>
-        <Text numberOfLines={1} style={[styles.txCategory, { color: theme.text }]}>
-          {item.category}
-        </Text>
+        <View style={styles.categoryRow}>
+          <Text
+            numberOfLines={1}
+            style={[styles.txCategory, { color: theme.text }]}
+          >
+            {item.category}
+          </Text>
+          {item.trip_transaction_id ? (
+            <View
+              style={[styles.tripBadge, { backgroundColor: theme.actionSoft }]}
+            >
+              <Feather name="map" size={10} color={theme.actionInk} />
+              <Text style={[styles.tripBadgeText, { color: theme.actionInk }]}>
+                {lang === "th" ? "ทริป" : "Trip"}
+              </Text>
+            </View>
+          ) : null}
+        </View>
         {subText ? (
-          <Text numberOfLines={1} style={[styles.txNote, { color: theme.textSecondary }]}>
+          <Text
+            numberOfLines={1}
+            style={[styles.txNote, { color: theme.textSecondary }]}
+          >
             {subText}
           </Text>
         ) : null}
@@ -80,7 +106,7 @@ export function TransactionRow({
               styles.txAmount,
               {
                 color: isInc ? theme.income : theme.expense,
-                fontVariant: ['tabular-nums'],
+                fontVariant: ["tabular-nums"],
               },
             ]}
           >
@@ -90,7 +116,7 @@ export function TransactionRow({
             <Text
               style={[
                 styles.txConverted,
-                { color: theme.textMuted, fontVariant: ['tabular-nums'] },
+                { color: theme.textMuted, fontVariant: ["tabular-nums"] },
               ]}
             >
               {formatted.secondary}
@@ -105,8 +131,8 @@ export function TransactionRow({
 
 const styles = StyleSheet.create({
   txRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     paddingHorizontal: 16,
     paddingVertical: 14,
     gap: 12,
@@ -116,14 +142,24 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   txInfo: { flex: 1, minWidth: 0, gap: 2 },
-  txCategory: { fontSize: 15, fontWeight: '700' },
+  categoryRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  txCategory: { fontSize: 15, fontWeight: "700", flexShrink: 1 },
+  tripBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  tripBadgeText: { fontSize: 10, fontWeight: "800" },
   txNote: { fontSize: 13 },
-  txRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  amountCol: { alignItems: 'flex-end', gap: 1 },
-  txAmount: { fontSize: 15, fontWeight: '800' },
-  txConverted: { fontSize: 11, fontWeight: '600' },
+  txRight: { flexDirection: "row", alignItems: "center", gap: 6 },
+  amountCol: { alignItems: "flex-end", gap: 1 },
+  txAmount: { fontSize: 15, fontWeight: "800" },
+  txConverted: { fontSize: 11, fontWeight: "600" },
 });
