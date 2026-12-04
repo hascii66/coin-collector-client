@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
+import { AppButton, AppChip } from "./common";
 import { BottomSheet } from "./BottomSheet";
 import { CategoryIcon } from "./CategoryIcon";
 import { DatePickerField } from "./DatePickerField";
@@ -69,6 +70,7 @@ interface TransactionFormModalProps {
   editingRecurring?: RecurringFormInitial | null;
   onSubmitRecurring?: (input: RecurringFormPayload) => Promise<boolean>;
   tripMode?: boolean;
+  tripName?: string;
   tripBaseCurrency?: string;
   tripMembers?: TripMember[];
   recorderUserId?: string;
@@ -92,6 +94,7 @@ export function TransactionFormModal({
   editingRecurring = null,
   onSubmitRecurring,
   tripMode = false,
+  tripName,
   tripBaseCurrency,
   tripMembers = [],
   recorderUserId,
@@ -432,8 +435,8 @@ export function TransactionFormModal({
       : t.addRecurring
     : tripMode
       ? editingTripTxn
-        ? t.editTransaction
-        : t.newTransaction
+        ? t.editTripTransaction
+        : t.newTripTransaction
       : editing
         ? t.editTransaction
         : t.newTransaction;
@@ -449,38 +452,32 @@ export function TransactionFormModal({
   const footer = (
     <View style={styles.footerRow}>
       {canDelete ? (
-        <Pressable
-          style={[styles.deleteBtn, { backgroundColor: theme.expenseSoft }]}
-          onPress={() => void handleDelete()}
+        <AppButton
+          label={t.delete}
+          icon="trash-2"
+          variant="dangerSoft"
           disabled={saving}
-        >
-          <Feather name="trash-2" size={16} color={theme.expense} />
-          <Text style={[styles.deleteText, { color: theme.expense }]}>
-            {t.delete}
-          </Text>
-        </Pressable>
+          theme={theme}
+          onPress={() => void handleDelete()}
+        />
       ) : (
         <View />
       )}
 
       <View style={styles.footerRight}>
-        <Pressable style={styles.cancelBtn} onPress={onClose} disabled={saving}>
-          <Text style={[styles.cancelText, { color: theme.textSecondary }]}>
-            {t.cancel}
-          </Text>
-        </Pressable>
-        <Pressable
-          style={[
-            styles.saveBtn,
-            { backgroundColor: theme.action, opacity: saving ? 0.65 : 1 },
-          ]}
-          onPress={() => void handleSave()}
+        <AppButton
+          label={t.cancel}
+          variant="ghost"
           disabled={saving}
-        >
-          <Text style={[styles.saveText, { color: theme.actionText }]}>
-            {saving ? t.saving : t.save}
-          </Text>
-        </Pressable>
+          theme={theme}
+          onPress={onClose}
+        />
+        <AppButton
+          label={saving ? t.saving : t.save}
+          loading={saving}
+          theme={theme}
+          onPress={() => void handleSave()}
+        />
       </View>
     </View>
   );
@@ -494,6 +491,35 @@ export function TransactionFormModal({
       onClose={onClose}
       footer={footer}
     >
+      {tripMode && (
+        <View
+          style={[
+            styles.tripBanner,
+            { backgroundColor: theme.actionSoft, borderColor: theme.border },
+          ]}
+        >
+          <View style={styles.tripBannerTop}>
+            <View style={styles.tripBannerTitleRow}>
+              <Feather name="map" size={15} color={theme.actionInk} />
+              <Text
+                numberOfLines={1}
+                style={[styles.tripBannerTitle, { color: theme.actionInk }]}
+              >
+                {tripName ? `${t.navTrips}: ${tripName}` : t.navTrips}
+              </Text>
+            </View>
+            <View style={[styles.tripBasePill, { backgroundColor: theme.card, borderColor: theme.border }]}>
+              <Text style={[styles.tripBaseText, { color: theme.actionInk }]}>
+                {txBase}
+              </Text>
+            </View>
+          </View>
+          <Text style={[styles.tripBannerSub, { color: theme.textSecondary }]}>
+            {t.tripFormContextNote}
+          </Text>
+        </View>
+      )}
+
       <View style={[styles.segmented, { backgroundColor: theme.surface }]}>
         {(["expense", "income"] as const).map((opt) => {
           const active = type === opt;
@@ -620,33 +646,15 @@ export function TransactionFormModal({
       {!recurringMode && (showCurrencyPicker || txCurrency !== txBase) && (
         <View style={styles.fieldGroup}>
           <View style={styles.chips}>
-            {SUPPORTED_CURRENCIES.map((code) => {
-              const active = txCurrency === code;
-              return (
-                <Pressable
-                  key={code}
-                  onPress={() => void handleSelectCurrency(code)}
-                  style={[
-                    styles.chip,
-                    {
-                      backgroundColor: active
-                        ? theme.actionSoft
-                        : theme.surface,
-                      borderColor: active ? theme.actionInk : theme.border,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.chipText,
-                      { color: active ? theme.actionInk : theme.text },
-                    ]}
-                  >
-                    {code}
-                  </Text>
-                </Pressable>
-              );
-            })}
+            {SUPPORTED_CURRENCIES.map((code) => (
+              <AppChip
+                key={code}
+                label={code}
+                active={txCurrency === code}
+                theme={theme}
+                onPress={() => void handleSelectCurrency(code)}
+              />
+            ))}
           </View>
 
           {txCurrency !== txBase && (
@@ -717,28 +725,13 @@ export function TransactionFormModal({
                   ? t.recordedByLabel
                   : m.user_id.slice(0, 6));
               return (
-                <Pressable
+                <AppChip
                   key={m.id}
+                  label={label}
+                  active={active}
+                  theme={theme}
                   onPress={() => setPaidByUserId(m.user_id)}
-                  style={[
-                    styles.chip,
-                    {
-                      backgroundColor: active
-                        ? theme.actionSoft
-                        : theme.surface,
-                      borderColor: active ? theme.actionInk : theme.border,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.chipText,
-                      { color: active ? theme.actionInk : theme.text },
-                    ]}
-                  >
-                    {label}
-                  </Text>
-                </Pressable>
+                />
               );
             })}
           </View>
@@ -980,6 +973,35 @@ const styles = StyleSheet.create({
     minHeight: 42,
   },
   segText: { fontSize: 14, fontWeight: "700" },
+  tripBanner: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 4,
+  },
+  tripBannerTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  tripBannerTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    flex: 1,
+    minWidth: 0,
+  },
+  tripBannerTitle: { fontSize: 13, fontWeight: "800", flexShrink: 1 },
+  tripBasePill: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  tripBaseText: { fontSize: 11, fontWeight: "800" },
+  tripBannerSub: { fontSize: 12, fontWeight: "500" },
   fieldGroup: { gap: 6 },
   fxBlock: { gap: 6, marginTop: 6 },
   fxHeader: {

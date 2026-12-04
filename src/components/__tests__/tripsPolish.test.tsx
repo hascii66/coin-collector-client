@@ -97,6 +97,7 @@ describe("Phase 4 Trip UI Polish & Validation Matrix", () => {
           t,
           onClose,
           tripMode: true,
+          tripName: "Tokyo 2026",
           tripBaseCurrency: "THB",
           recorderUserId: "u1",
           tripMembers: [
@@ -127,6 +128,9 @@ describe("Phase 4 Trip UI Polish & Validation Matrix", () => {
         }),
       );
     });
+
+    expect(container.textContent).toContain("Tokyo 2026");
+    expect(container.textContent).toContain(t.tripFormContextNote);
 
     const findSaveBtn = () =>
       Array.from(container.querySelectorAll("button")).find(

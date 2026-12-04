@@ -8,7 +8,7 @@ import {
   View,
 } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
-import { AppButton, AppChip } from "../components/common";
+import { AppButton, AppCard, AppChip } from "../components/common";
 import { CreateTripSheet } from "../components/CreateTripSheet";
 import { InviteMemberSheet } from "../components/InviteMemberSheet";
 import { SkeletonRows } from "../components/SkeletonRows";
@@ -144,12 +144,17 @@ export function TripDetailView({
           { backgroundColor: theme.ground, padding: 20 },
         ]}
       >
-        <Pressable onPress={onBack} style={styles.backRow}>
-          <Feather name="arrow-left" size={18} color={theme.actionInk} />
-          <Text style={[styles.backText, { color: theme.actionInk }]}>
-            {t.navTrips}
-          </Text>
-        </Pressable>
+        <View style={{ alignSelf: "flex-start" }}>
+          <AppButton
+            label={t.navTrips}
+            icon="arrow-left"
+            variant="outline"
+            size="md"
+            theme={theme}
+            onPress={onBack}
+            style={styles.backBtn}
+          />
+        </View>
         <Text style={[styles.errorText, { color: theme.expense }]}>
           {detailVm.error || t.emptyTransactionsTitle}
         </Text>
@@ -189,16 +194,15 @@ export function TripDetailView({
       >
         <View style={styles.topBar}>
           <View style={styles.topLeft}>
-            <Pressable
-              accessibilityRole="button"
+            <AppButton
+              label={t.navTrips}
+              icon="arrow-left"
+              variant="outline"
+              size="md"
+              theme={theme}
               onPress={onBack}
-              style={({ pressed }) => [styles.backRow, pressFeedback(pressed)]}
-            >
-              <Feather name="arrow-left" size={18} color={theme.actionInk} />
-              <Text style={[styles.backText, { color: theme.actionInk }]}>
-                {t.navTrips}
-              </Text>
-            </Pressable>
+              style={styles.backBtn}
+            />
             <View
               style={[
                 styles.statusBadge,
@@ -258,6 +262,7 @@ export function TripDetailView({
                 pressFeedback(pressed),
               ]}
             >
+              <Feather name="globe" size={14} color={theme.textSecondary} />
               <Text
                 style={[
                   styles.currencyPillLabel,
@@ -273,28 +278,21 @@ export function TripDetailView({
               </Text>
               <Feather
                 name={showCurrencyMenu ? "chevron-up" : "chevron-down"}
-                size={13}
+                size={14}
                 color={theme.actionInk}
               />
             </Pressable>
 
             {isOwner && (
-              <Pressable
-                accessibilityRole="button"
+              <AppButton
+                label={t.inviteMember}
+                icon="user-plus"
+                variant="soft"
+                size="md"
+                theme={theme}
                 onPress={() => setInviteOpen(true)}
-                style={({ pressed }) => [
-                  styles.inviteBtn,
-                  { backgroundColor: theme.actionSoft },
-                  pressFeedback(pressed),
-                ]}
-              >
-                <Feather name="user-plus" size={14} color={theme.actionInk} />
-                <Text
-                  style={[styles.inviteBtnText, { color: theme.actionInk }]}
-                >
-                  {t.inviteMember}
-                </Text>
-              </Pressable>
+                style={styles.inviteBtn}
+              />
             )}
           </View>
         </View>
@@ -321,12 +319,7 @@ export function TripDetailView({
           </View>
         )}
 
-        <View
-          style={[
-            styles.heroCard,
-            { backgroundColor: theme.card, borderColor: theme.border },
-          ]}
-        >
+        <AppCard theme={theme} style={styles.heroCard}>
           <View style={styles.heroHead}>
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={[styles.tripTitle, { color: theme.text }]}>
@@ -456,7 +449,7 @@ export function TripDetailView({
               </Text>
             </View>
           ) : null}
-        </View>
+        </AppCard>
 
         <View style={[styles.segmented, { backgroundColor: theme.surface }]}>
           {visibleTabs.map((tab) => {
@@ -464,14 +457,16 @@ export function TripDetailView({
             return (
               <Pressable
                 key={tab.key}
+                accessibilityRole="button"
                 onPress={() => setActiveTab(tab.key)}
-                style={[
+                style={({ pressed }) => [
                   styles.segBtn,
                   active && {
                     backgroundColor: theme.card,
                     borderColor: theme.border,
                     borderWidth: 1,
                   },
+                  pressFeedback(pressed),
                 ]}
               >
                 <Text
@@ -784,6 +779,7 @@ export function TripDetailView({
           setEditingTxn(null);
         }}
         tripMode
+        tripName={trip.name}
         tripBaseCurrency={trip.base_currency}
         tripMembers={members}
         recorderUserId={currentUserId}
@@ -813,54 +809,54 @@ const styles = StyleSheet.create({
   },
   topBar: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 8,
+    gap: 10,
   },
   topLeft: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
   },
-  backRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingVertical: 4,
+  backBtn: {
+    minHeight: 40,
+    borderRadius: 12,
   },
-  backText: { fontSize: 14, fontWeight: "700" },
   statusBadge: {
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    minHeight: 32,
     borderRadius: 999,
     borderWidth: 1,
   },
-  statusDot: { width: 6, height: 6, borderRadius: 3 },
-  statusText: { fontSize: 11, fontWeight: "700" },
-  topActions: { flexDirection: "row", alignItems: "center", gap: 8 },
+  statusDot: { width: 7, height: 7, borderRadius: 3.5 },
+  statusText: { fontSize: 12, fontWeight: "700" },
+  topActions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 8,
+  },
   currencyPillBtn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    minHeight: 40,
+    borderRadius: 12,
     borderWidth: 1,
   },
-  currencyPillLabel: { fontSize: 12 },
-  currencyPillCode: { fontSize: 12, fontWeight: "800" },
+  currencyPillLabel: { fontSize: 12, fontWeight: "600" },
+  currencyPillCode: { fontSize: 13, fontWeight: "800" },
   inviteBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 999,
+    minHeight: 40,
+    borderRadius: 12,
   },
-  inviteBtnText: { fontSize: 12, fontWeight: "700" },
   currencyDrawer: {
     flexDirection: "row",
     flexWrap: "wrap",

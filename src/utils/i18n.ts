@@ -239,6 +239,9 @@ export interface Translations {
   aboutSection: string;
   tripsLimitationsTitle: string;
   tripsLimitationsBody: string;
+  newTripTransaction: string;
+  editTripTransaction: string;
+  tripFormContextNote: string;
 }
 
 const EN: Translations = {
@@ -492,6 +495,10 @@ const EN: Translations = {
   tripsLimitationsTitle: "Shared Trips Limitations",
   tripsLimitationsBody:
     "Trip owners cannot leave a trip (ownership transfer is not supported yet). Email invites, split/settle-up, and recurring trip rules are out of scope.",
+  newTripTransaction: "New Trip Transaction",
+  editTripTransaction: "Edit Trip Transaction",
+  tripFormContextNote:
+    "Shared trip entry · Automatically synced to your ledger",
 };
 
 const TH: Translations = {
@@ -742,6 +749,10 @@ const TH: Translations = {
   tripsLimitationsTitle: "ข้อจำกัดของทริปร่วมกัน",
   tripsLimitationsBody:
     "เจ้าของทริปไม่สามารถออกจากทริปได้ (ยังไม่รองรับการโอนสิทธิ์) ยังไม่รองรับการส่งอีเมล การหารบิล/เคลียร์ยอด และรายการเกิดซ้ำในทริป",
+  newTripTransaction: "เพิ่มรายการในทริป",
+  editTripTransaction: "แก้ไขรายการในทริป",
+  tripFormContextNote:
+    "บันทึกในทริปร่วมกัน · ซิงก์เข้าบัญชีส่วนตัวของคุณอัตโนมัติ",
 };
 
 export function getTranslations(lang: AppLanguage): Translations {
