@@ -170,6 +170,14 @@ function AppShell() {
       rootEl.style.maxHeight = "100dvh";
       rootEl.style.overflow = "hidden";
     }
+    if (!document.getElementById("cc-press-feedback")) {
+      const styleEl = document.createElement("style");
+      styleEl.id = "cc-press-feedback";
+      styleEl.textContent =
+        '[role="button"],button{cursor:pointer;transition:opacity 110ms ease,transform 110ms ease;}' +
+        '[role="button"]:active:not([aria-disabled="true"]),button:active:not(:disabled){opacity:0.72;transform:scale(0.97);}';
+      document.head.appendChild(styleEl);
+    }
   }, [theme.ground, theme.mode]);
 
   // Dismiss static pre-JS PWA splash smoothly once auth state resolves.

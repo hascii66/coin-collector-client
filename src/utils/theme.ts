@@ -86,3 +86,6 @@ export function resolveTheme(
   if (preference === "light") return LIGHT_THEME;
   return systemScheme === "dark" ? DARK_THEME : LIGHT_THEME;
 }
+
+export const pressFeedback = (pressed: boolean) =>
+  pressed ? ({ opacity: 0.72, transform: [{ scale: 0.97 }] } as const) : null;

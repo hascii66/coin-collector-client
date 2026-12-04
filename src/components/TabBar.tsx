@@ -8,6 +8,7 @@ import {
   View,
 } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
+import { AppButton } from "./common";
 import type { Translations } from "../utils/i18n";
 import type { ThemePalette } from "../utils/theme";
 
@@ -80,20 +81,15 @@ export function NavigationShell({
             </View>
           </View>
 
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t.addTransaction}
+          <AppButton
+            label={t.addTransaction}
+            icon="plus"
+            size="lg"
+            fullWidth
+            theme={theme}
             onPress={onQuickAdd}
-            style={({ pressed }) => [
-              styles.desktopAddBtn,
-              { backgroundColor: theme.action, opacity: pressed ? 0.9 : 1 },
-            ]}
-          >
-            <Feather name="plus" size={18} color={theme.actionText} />
-            <Text style={[styles.desktopAddText, { color: theme.actionText }]}>
-              {t.addTransaction}
-            </Text>
-          </Pressable>
+            style={styles.desktopAddBtn}
+          />
 
           <View style={styles.navList}>
             {navItems.map((item) => {

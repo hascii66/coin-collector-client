@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { AppButton, AppChip } from "./common";
 import { BottomSheet } from "./BottomSheet";
 import { DatePickerField } from "./DatePickerField";
 import { useDatePicker } from "../hooks/useDatePicker";
@@ -166,32 +167,15 @@ export function CreateTripSheet({
             {t.tripBaseCurrency}
           </Text>
           <View style={styles.chips}>
-            {SUPPORTED_CURRENCIES.map((code) => {
-              const active = baseCurrency === code;
-              return (
-                <Pressable
-                  key={code}
-                  accessibilityRole="button"
-                  onPress={() => setBaseCurrency(code)}
-                  style={[
-                    styles.chip,
-                    {
-                      backgroundColor: active ? theme.actionSoft : theme.ground,
-                      borderColor: active ? theme.actionInk : theme.border,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.chipText,
-                      { color: active ? theme.actionInk : theme.textSecondary },
-                    ]}
-                  >
-                    {code}
-                  </Text>
-                </Pressable>
-              );
-            })}
+            {SUPPORTED_CURRENCIES.map((code) => (
+              <AppChip
+                key={code}
+                label={code}
+                active={baseCurrency === code}
+                theme={theme}
+                onPress={() => setBaseCurrency(code)}
+              />
+            ))}
           </View>
         </View>
 
@@ -217,19 +201,14 @@ export function CreateTripSheet({
           />
         </View>
 
-        <Pressable
-          accessibilityRole="button"
-          disabled={saving}
+        <AppButton
+          label={saving ? t.saving : t.save}
+          size="lg"
+          fullWidth
+          loading={saving}
+          theme={theme}
           onPress={() => void handleSave()}
-          style={[
-            styles.saveBtn,
-            { backgroundColor: theme.action, opacity: saving ? 0.65 : 1 },
-          ]}
-        >
-          <Text style={[styles.saveText, { color: theme.actionText }]}>
-            {saving ? t.saving : t.save}
-          </Text>
-        </Pressable>
+        />
       </View>
     </BottomSheet>
   );

@@ -1,5 +1,6 @@
 import { apiRequest } from "./apiClient";
 import type {
+  PendingTripInviteItem,
   Trip,
   TripDetail,
   TripFXRateResponse,
@@ -14,6 +15,10 @@ import type {
 export const tripService = {
   listTrips(): Promise<TripSummary[]> {
     return apiRequest<TripSummary[]>("/api/v1/trips");
+  },
+
+  listPendingInvites(): Promise<PendingTripInviteItem[]> {
+    return apiRequest<PendingTripInviteItem[]>("/api/v1/trips/invites");
   },
 
   createTrip(input: UpsertTripRequest): Promise<Trip> {

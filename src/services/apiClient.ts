@@ -53,23 +53,102 @@ function isLikelyNetworkError(err: unknown): boolean {
   return false;
 }
 
-async function rawExecute(path: string, init: RequestInit = {}): Promise<QueueExecuteResult> {
-  const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
-  if (!token) {
-    return { status: 401, error: 'Not authenticated' };
-  }
+const EXPIRY_SKEW_SECONDS = 30;
+let refreshInFlight: Promise<string | null> | null = null;
 
+function isPermanentAuthError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const status = (err as { status?: unknown }).status;
+  return typeof status === 'number' && status >= 400 && status < 500;
+}
+
+async function signOutLocally(): Promise<void> {
+  if (typeof supabase.auth.signOut !== 'function') return;
+  try {
+    await supabase.auth.signOut({ scope: 'local' });
+  } catch {
+    // Ignore local sign-out cleanup failures.
+  }
+}
+
+async function refreshAccessToken(): Promise<string | null> {
+  if (!networkOnline || typeof supabase.auth.refreshSession !== 'function') {
+    return null;
+  }
+  if (refreshInFlight) return refreshInFlight;
+
+  refreshInFlight = (async () => {
+    try {
+      const { data, error } = await supabase.auth.refreshSession();
+      const nextToken = data?.session?.access_token ?? null;
+      if (!error && nextToken) {
+        return nextToken;
+      }
+      if (!error || isPermanentAuthError(error)) {
+        await signOutLocally();
+      }
+      return null;
+    } catch {
+      return null;
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+
+  return refreshInFlight;
+}
+
+async function getValidAccessToken(): Promise<string | null> {
+  const { data } = await supabase.auth.getSession();
+  const session = data.session;
+  if (!session?.access_token) {
+    return refreshAccessToken();
+  }
+  const expiresAt = session.expires_at;
+  if (
+    networkOnline &&
+    typeof expiresAt === 'number' &&
+    expiresAt <= Math.floor(Date.now() / 1000) + EXPIRY_SKEW_SECONDS
+  ) {
+    const refreshed = await refreshAccessToken();
+    return refreshed ?? session.access_token;
+  }
+  return session.access_token;
+}
+
+async function fetchWithToken(
+  path: string,
+  init: RequestInit,
+  token: string
+): Promise<Response> {
   const headers: Record<string, string> = {
     Authorization: `Bearer ${token}`,
     ...(init.body ? { 'Content-Type': 'application/json' } : {}),
     ...((init.headers as Record<string, string>) ?? {}),
   };
-
-  const res = await fetch(`${API_BASE_URL}${path}`, {
+  return fetch(`${API_BASE_URL}${path}`, {
     ...init,
     headers,
   });
+}
+
+async function rawExecute(path: string, init: RequestInit = {}): Promise<QueueExecuteResult> {
+  const token = await getValidAccessToken();
+  if (!token) {
+    return { status: 401, error: 'Not authenticated' };
+  }
+
+  let res = await fetchWithToken(path, init, token);
+
+  // On 401, refresh the Supabase JWT once (single-flight) and retry once.
+  if (res.status === 401 && networkOnline) {
+    const refreshed = await refreshAccessToken();
+    if (refreshed) {
+      res = await fetchWithToken(path, init, refreshed);
+    } else {
+      return { status: 401, error: 'Session expired. Please sign in again.' };
+    }
+  }
 
   if (res.status === 204) {
     return { status: 204, data: undefined };

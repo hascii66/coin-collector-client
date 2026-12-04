@@ -39,36 +39,15 @@ export function useTrips(
     setLoading(true);
     setError(null);
     try {
-      const list = await tripService.listTrips();
+      const [list, invitesRes] = await Promise.all([
+        tripService.listTrips(),
+        tripService
+          .listPendingInvites()
+          .catch(() => [] as PendingTripInviteItem[]),
+      ]);
       const safe = Array.isArray(list) ? list : [];
       setTrips(safe);
-
-      // Extract any pending invites if surfaced by trips payload with embedded members.
-      const invites: PendingTripInviteItem[] = [];
-      for (const t of safe) {
-        const maybeMembers = (
-          t as unknown as { members?: PendingTripInviteItem["member"][] }
-        ).members;
-        if (!Array.isArray(maybeMembers)) continue;
-        for (const m of maybeMembers) {
-          if (m.status !== "pending") continue;
-          const matchesUser =
-            (currentUserId && m.user_id === currentUserId) ||
-            (currentUserEmail &&
-              m.invited_email &&
-              m.invited_email.toLowerCase() === currentUserEmail.toLowerCase());
-          if (matchesUser) {
-            invites.push({
-              trip_id: t.id,
-              trip_name: t.name,
-              base_currency: t.base_currency,
-              start_date: t.start_date,
-              member: m,
-            });
-          }
-        }
-      }
-      setPendingInvites(invites);
+      setPendingInvites(Array.isArray(invitesRes) ? invitesRes : []);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load trips");
     } finally {

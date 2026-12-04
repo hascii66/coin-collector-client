@@ -14,6 +14,7 @@ import {
 jest.mock("../../services/tripService", () => ({
   tripService: {
     listTrips: jest.fn(),
+    listPendingInvites: jest.fn(),
     createTrip: jest.fn(),
     getTrip: jest.fn(),
     updateTrip: jest.fn(),
@@ -68,6 +69,7 @@ describe("Phase 4 Trip Hook Coverage Gaps", () => {
 
   it("useTrips handles createTrip errors cleanly and exposes error message", async () => {
     mockedTripSvc.listTrips.mockResolvedValue([]);
+    mockedTripSvc.listPendingInvites.mockResolvedValue([]);
     mockedTripSvc.createTrip.mockRejectedValue(
       new Error("Trip name is required"),
     );

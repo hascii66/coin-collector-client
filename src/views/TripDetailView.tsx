@@ -8,6 +8,7 @@ import {
   View,
 } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
+import { AppButton, AppChip } from "../components/common";
 import { CreateTripSheet } from "../components/CreateTripSheet";
 import { InviteMemberSheet } from "../components/InviteMemberSheet";
 import { SkeletonRows } from "../components/SkeletonRows";
@@ -27,7 +28,7 @@ import type {
 } from "../types/trip";
 import { formatCurrency } from "../utils/format";
 import type { Translations } from "../utils/i18n";
-import type { ThemePalette } from "../utils/theme";
+import { pressFeedback, type ThemePalette } from "../utils/theme";
 
 type TripTab = "transactions" | "members" | "settings";
 
@@ -191,7 +192,7 @@ export function TripDetailView({
             <Pressable
               accessibilityRole="button"
               onPress={onBack}
-              style={styles.backRow}
+              style={({ pressed }) => [styles.backRow, pressFeedback(pressed)]}
             >
               <Feather name="arrow-left" size={18} color={theme.actionInk} />
               <Text style={[styles.backText, { color: theme.actionInk }]}>
@@ -251,9 +252,10 @@ export function TripDetailView({
             <Pressable
               accessibilityRole="button"
               onPress={() => setShowCurrencyMenu((v) => !v)}
-              style={[
+              style={({ pressed }) => [
                 styles.currencyPillBtn,
                 { backgroundColor: theme.card, borderColor: theme.border },
+                pressFeedback(pressed),
               ]}
             >
               <Text
@@ -280,9 +282,10 @@ export function TripDetailView({
               <Pressable
                 accessibilityRole="button"
                 onPress={() => setInviteOpen(true)}
-                style={[
+                style={({ pressed }) => [
                   styles.inviteBtn,
                   { backgroundColor: theme.actionSoft },
+                  pressFeedback(pressed),
                 ]}
               >
                 <Feather name="user-plus" size={14} color={theme.actionInk} />
@@ -303,36 +306,18 @@ export function TripDetailView({
               { backgroundColor: theme.card, borderColor: theme.border },
             ]}
           >
-            {SUPPORTED_CURRENCIES.map((code) => {
-              const active = displayVm.displayCurrency === code;
-              return (
-                <Pressable
-                  key={code}
-                  onPress={() => {
-                    displayVm.setDisplayCurrency(code);
-                    setShowCurrencyMenu(false);
-                  }}
-                  style={[
-                    styles.chip,
-                    {
-                      backgroundColor: active
-                        ? theme.actionSoft
-                        : theme.surface,
-                      borderColor: active ? theme.actionInk : theme.border,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.chipText,
-                      { color: active ? theme.actionInk : theme.text },
-                    ]}
-                  >
-                    {code}
-                  </Text>
-                </Pressable>
-              );
-            })}
+            {SUPPORTED_CURRENCIES.map((code) => (
+              <AppChip
+                key={code}
+                label={code}
+                active={displayVm.displayCurrency === code}
+                theme={theme}
+                onPress={() => {
+                  displayVm.setDisplayCurrency(code);
+                  setShowCurrencyMenu(false);
+                }}
+              />
+            ))}
           </View>
         )}
 
@@ -533,7 +518,7 @@ export function TripDetailView({
                 value={txnsVm.to}
                 onChangeText={txnsVm.setTo}
               />
-              {(txnsVm.from || txnsVm.to) && (
+              {Boolean(txnsVm.from || txnsVm.to) && (
                 <Pressable
                   onPress={txnsVm.clearFilters}
                   style={[styles.clearFilterBtn, { borderColor: theme.border }]}
@@ -542,21 +527,16 @@ export function TripDetailView({
                 </Pressable>
               )}
               {isDesktop && (
-                <Pressable
-                  accessibilityRole="button"
+                <AppButton
+                  label={t.newTransaction}
+                  icon="plus"
+                  size="sm"
+                  theme={theme}
                   onPress={() => {
                     setEditingTxn(null);
                     setTxnModalOpen(true);
                   }}
-                  style={[styles.addTxnBtn, { backgroundColor: theme.action }]}
-                >
-                  <Feather name="plus" size={15} color={theme.actionText} />
-                  <Text
-                    style={[styles.addTxnText, { color: theme.actionText }]}
-                  >
-                    {t.newTransaction}
-                  </Text>
-                </Pressable>
+                />
               )}
             </View>
 
@@ -572,19 +552,14 @@ export function TripDetailView({
                 <Text style={[styles.emptyTitle, { color: theme.text }]}>
                   {t.emptyTransactionsTitle}
                 </Text>
-                <Pressable
+                <AppButton
+                  label={t.newTransaction}
+                  theme={theme}
                   onPress={() => {
                     setEditingTxn(null);
                     setTxnModalOpen(true);
                   }}
-                  style={[styles.emptyCta, { backgroundColor: theme.action }]}
-                >
-                  <Text
-                    style={[styles.addTxnText, { color: theme.actionText }]}
-                  >
-                    {t.newTransaction}
-                  </Text>
-                </Pressable>
+                />
               </View>
             ) : (
               <View
@@ -645,10 +620,12 @@ export function TripDetailView({
                   </View>
                   {isOwner && m.user_id !== trip.owner_user_id && (
                     <Pressable
+                      accessibilityRole="button"
                       onPress={() => void membersVm.remove(m.id)}
-                      style={[
+                      style={({ pressed }) => [
                         styles.smallDangerBtn,
                         { backgroundColor: theme.expenseSoft },
+                        pressFeedback(pressed),
                       ]}
                     >
                       <Text
@@ -666,19 +643,13 @@ export function TripDetailView({
             })}
 
             {!isOwner && (
-              <Pressable
+              <AppButton
+                label={t.leaveTrip}
+                variant="dangerSoft"
+                fullWidth
+                theme={theme}
                 onPress={() => void handleLeaveTrip()}
-                style={[
-                  styles.leaveBtn,
-                  { backgroundColor: theme.expenseSoft },
-                ]}
-              >
-                <Text
-                  style={[styles.smallDangerText, { color: theme.expense }]}
-                >
-                  {t.leaveTrip}
-                </Text>
-              </Pressable>
+              />
             )}
           </View>
         )}
@@ -695,72 +666,44 @@ export function TripDetailView({
               },
             ]}
           >
-            <Pressable
+            <AppButton
+              label={t.editTrip}
+              icon="edit-2"
+              variant="soft"
+              fullWidth
+              theme={theme}
               onPress={() => setEditTripOpen(true)}
-              style={[
-                styles.settingsActionBtn,
-                { backgroundColor: theme.actionSoft },
-              ]}
-            >
-              <Feather name="edit-2" size={16} color={theme.actionInk} />
-              <Text
-                style={[styles.settingsActionText, { color: theme.actionInk }]}
-              >
-                {t.editTrip}
-              </Text>
-            </Pressable>
+            />
 
             {!confirmDeleteTrip ? (
-              <Pressable
+              <AppButton
+                label={t.deleteTrip}
+                icon="trash-2"
+                variant="dangerSoft"
+                fullWidth
+                theme={theme}
                 onPress={() => setConfirmDeleteTrip(true)}
-                style={[
-                  styles.settingsActionBtn,
-                  { backgroundColor: theme.expenseSoft },
-                ]}
-              >
-                <Feather name="trash-2" size={16} color={theme.expense} />
-                <Text
-                  style={[styles.settingsActionText, { color: theme.expense }]}
-                >
-                  {t.deleteTrip}
-                </Text>
-              </Pressable>
+              />
             ) : (
               <View style={styles.confirmRow}>
                 <Text style={[styles.confirmText, { color: theme.expense }]}>
                   {t.confirmDelete}
                 </Text>
                 <View style={{ flexDirection: "row", gap: 8 }}>
-                  <Pressable
+                  <AppButton
+                    label={t.cancel}
+                    variant="outline"
+                    size="sm"
+                    theme={theme}
                     onPress={() => setConfirmDeleteTrip(false)}
-                    style={[
-                      styles.chip,
-                      {
-                        borderColor: theme.border,
-                        backgroundColor: theme.surface,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={{ color: theme.textSecondary, fontWeight: "600" }}
-                    >
-                      {t.cancel}
-                    </Text>
-                  </Pressable>
-                  <Pressable
+                  />
+                  <AppButton
+                    label={t.delete}
+                    variant="danger"
+                    size="sm"
+                    theme={theme}
                     onPress={() => void handleDeleteTrip()}
-                    style={[
-                      styles.chip,
-                      {
-                        borderColor: theme.expense,
-                        backgroundColor: theme.expense,
-                      },
-                    ]}
-                  >
-                    <Text style={{ color: "#fff", fontWeight: "700" }}>
-                      {t.delete}
-                    </Text>
-                  </Pressable>
+                  />
                 </View>
               </View>
             )}
@@ -776,7 +719,11 @@ export function TripDetailView({
             setEditingTxn(null);
             setTxnModalOpen(true);
           }}
-          style={[styles.fab, { backgroundColor: theme.action }]}
+          style={({ pressed }) => [
+            styles.fab,
+            { backgroundColor: theme.action },
+            pressFeedback(pressed),
+          ]}
         >
           <Feather name="plus" size={22} color={theme.actionText} />
         </Pressable>

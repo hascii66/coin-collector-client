@@ -5,7 +5,7 @@ import { BottomSheet } from "./BottomSheet";
 import type { TripMembersViewModel } from "../hooks/useTripMembers";
 import type { TripMember } from "../types/trip";
 import type { Translations } from "../utils/i18n";
-import type { ThemePalette } from "../utils/theme";
+import { pressFeedback, type ThemePalette } from "../utils/theme";
 
 interface InviteMemberSheetProps {
   visible: boolean;
@@ -82,9 +82,10 @@ export function InviteMemberSheet({
               accessibilityRole="button"
               disabled={vm.busy}
               onPress={() => void handleInvite(email)}
-              style={[
+              style={({ pressed }) => [
                 styles.sendBtn,
                 { backgroundColor: theme.action, opacity: vm.busy ? 0.6 : 1 },
+                !vm.busy && pressFeedback(pressed),
               ]}
             >
               <Text style={[styles.sendText, { color: theme.actionText }]}>
@@ -125,13 +126,15 @@ export function InviteMemberSheet({
                   <View style={styles.rowActions}>
                     {m.invited_email ? (
                       <Pressable
+                        accessibilityRole="button"
                         onPress={() => void handleInvite(m.invited_email!)}
-                        style={[
+                        style={({ pressed }) => [
                           styles.pill,
                           {
                             borderColor: theme.border,
                             backgroundColor: theme.card,
                           },
+                          pressFeedback(pressed),
                         ]}
                       >
                         <Text
@@ -142,13 +145,15 @@ export function InviteMemberSheet({
                       </Pressable>
                     ) : null}
                     <Pressable
+                      accessibilityRole="button"
                       onPress={() => void vm.remove(m.id)}
-                      style={[
+                      style={({ pressed }) => [
                         styles.pill,
                         {
                           borderColor: theme.expense,
                           backgroundColor: theme.expenseSoft,
                         },
+                        pressFeedback(pressed),
                       ]}
                     >
                       <Text style={[styles.pillText, { color: theme.expense }]}>
@@ -189,13 +194,15 @@ export function InviteMemberSheet({
               </View>
               {isOwner && m.role !== "owner" && (
                 <Pressable
+                  accessibilityRole="button"
                   onPress={() => void vm.remove(m.id)}
-                  style={[
+                  style={({ pressed }) => [
                     styles.pill,
                     {
                       borderColor: theme.expense,
                       backgroundColor: theme.expenseSoft,
                     },
+                    pressFeedback(pressed),
                   ]}
                 >
                   <Text style={[styles.pillText, { color: theme.expense }]}>

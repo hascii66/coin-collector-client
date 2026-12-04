@@ -2,7 +2,7 @@ import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 import type { Translations } from "../utils/i18n";
-import type { ThemePalette } from "../utils/theme";
+import { pressFeedback, type ThemePalette } from "../utils/theme";
 
 interface PendingTripInviteBannerProps {
   count: number;
@@ -23,9 +23,10 @@ export function PendingTripInviteBanner({
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      style={[
+      style={({ pressed }) => [
         styles.banner,
         { backgroundColor: theme.actionSoft, borderColor: theme.actionInk },
+        pressFeedback(pressed),
       ]}
     >
       <View style={styles.left}>

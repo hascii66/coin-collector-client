@@ -6,7 +6,7 @@ import { formatCurrency } from "../utils/format";
 import { formatShortDate, type Translations } from "../utils/i18n";
 import type { AppLanguage } from "../types/settings";
 import type { TripMember, TripTransaction } from "../types/trip";
-import type { ThemePalette } from "../utils/theme";
+import { pressFeedback, type ThemePalette } from "../utils/theme";
 
 interface TripTransactionDetailSheetProps {
   transaction: TripTransaction | null;
@@ -179,11 +179,13 @@ export function TripTransactionDetailSheet({
             </Text>
             <View style={styles.confirmRow}>
               <Pressable
+                accessibilityRole="button"
                 onPress={() => setConfirmingDelete(false)}
                 disabled={deleting}
-                style={[
+                style={({ pressed }) => [
                   styles.secBtn,
                   { backgroundColor: theme.card, borderColor: theme.border },
+                  pressFeedback(pressed),
                 ]}
               >
                 <Text style={[styles.secBtnText, { color: theme.text }]}>
@@ -191,14 +193,16 @@ export function TripTransactionDetailSheet({
                 </Text>
               </Pressable>
               <Pressable
+                accessibilityRole="button"
                 onPress={() => void handleDelete()}
                 disabled={deleting}
-                style={[
+                style={({ pressed }) => [
                   styles.delBtn,
                   {
                     backgroundColor: theme.expense,
                     opacity: deleting ? 0.6 : 1,
                   },
+                  !deleting && pressFeedback(pressed),
                 ]}
               >
                 <Text style={styles.delBtnText}>{t.delete}</Text>
@@ -214,7 +218,11 @@ export function TripTransactionDetailSheet({
                   onClose();
                   onEdit(transaction);
                 }}
-                style={[styles.editBtn, { backgroundColor: theme.action }]}
+                style={({ pressed }) => [
+                  styles.editBtn,
+                  { backgroundColor: theme.action },
+                  pressFeedback(pressed),
+                ]}
               >
                 <Feather name="edit-2" size={15} color={theme.actionText} />
                 <Text style={[styles.editBtnText, { color: theme.actionText }]}>
@@ -226,9 +234,10 @@ export function TripTransactionDetailSheet({
               <Pressable
                 accessibilityRole="button"
                 onPress={() => setConfirmingDelete(true)}
-                style={[
+                style={({ pressed }) => [
                   styles.delOutBtn,
                   { backgroundColor: theme.expenseSoft },
+                  pressFeedback(pressed),
                 ]}
               >
                 <Feather name="trash-2" size={15} color={theme.expense} />

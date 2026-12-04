@@ -15,6 +15,11 @@ export const AccessibilityInfo = {
   isReduceMotionEnabled: jest.fn(async () => false),
 };
 
+export const AppState = {
+  currentState: "active",
+  addEventListener: jest.fn(() => ({ remove: jest.fn() })),
+};
+
 function flattenStyle(style: unknown): Record<string, unknown> | undefined {
   if (!style) return undefined;
   if (Array.isArray(style)) {
@@ -30,6 +35,7 @@ function domProps(rest: Record<string, any>): Record<string, any> {
     numberOfLines: _nol,
     accessibilityRole: _ar,
     accessibilityLabel: _al,
+    accessibilityState: _as,
     keyboardType: _kt,
     placeholderTextColor: _ptc,
     hitSlop: _hs,

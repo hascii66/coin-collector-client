@@ -1,5 +1,6 @@
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { AppButton } from "./common";
 import { BottomSheet } from "./BottomSheet";
 import type { PendingTripInviteItem } from "../types/trip";
 import { formatShortDate, type Translations } from "../utils/i18n";
@@ -58,33 +59,19 @@ export function PendingInvitesSheet({
                 </Text>
               </View>
               <View style={styles.actions}>
-                <Pressable
-                  accessibilityRole="button"
+                <AppButton
+                  label={t.acceptBtn}
+                  theme={theme}
                   onPress={() => void onAccept(inv.trip_id, inv.member.id)}
-                  style={[styles.btn, { backgroundColor: theme.action }]}
-                >
-                  <Text style={[styles.btnText, { color: theme.actionText }]}>
-                    {t.acceptBtn}
-                  </Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
+                  style={styles.btn}
+                />
+                <AppButton
+                  label={t.declineBtn}
+                  variant="outline"
+                  theme={theme}
                   onPress={() => void onDecline(inv.trip_id, inv.member.id)}
-                  style={[
-                    styles.btn,
-                    {
-                      backgroundColor: theme.card,
-                      borderColor: theme.border,
-                      borderWidth: 1,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[styles.btnText, { color: theme.textSecondary }]}
-                  >
-                    {t.declineBtn}
-                  </Text>
-                </Pressable>
+                  style={styles.btn}
+                />
               </View>
             </View>
           ))}

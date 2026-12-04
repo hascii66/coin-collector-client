@@ -8,6 +8,7 @@ import {
   View,
 } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
+import { AppButton, AppCard } from "../components/common";
 import { CreateTripSheet } from "../components/CreateTripSheet";
 import { SkeletonRows } from "../components/SkeletonRows";
 import { formatCurrency } from "../utils/format";
@@ -77,16 +78,12 @@ export function TripsListView({
               {t.tripsSubtitle}
             </Text>
           </View>
-          <Pressable
-            accessibilityRole="button"
+          <AppButton
+            label={t.createTrip}
+            icon="plus"
+            theme={theme}
             onPress={() => setCreateOpen(true)}
-            style={[styles.headerCta, { backgroundColor: theme.action }]}
-          >
-            <Feather name="plus" size={16} color={theme.actionText} />
-            <Text style={[styles.headerCtaText, { color: theme.actionText }]}>
-              {t.createTrip}
-            </Text>
-          </Pressable>
+          />
         </View>
 
         {error ? (
@@ -128,16 +125,14 @@ export function TripsListView({
             <Text style={[styles.emptyBody, { color: theme.textSecondary }]}>
               {t.noTripsBody}
             </Text>
-            <Pressable
-              accessibilityRole="button"
+            <AppButton
+              label={t.createTrip}
+              icon="plus"
+              size="lg"
+              theme={theme}
               onPress={() => setCreateOpen(true)}
-              style={[styles.emptyBtn, { backgroundColor: theme.action }]}
-            >
-              <Feather name="plus" size={16} color={theme.actionText} />
-              <Text style={[styles.emptyBtnText, { color: theme.actionText }]}>
-                {t.createTrip}
-              </Text>
-            </Pressable>
+              style={styles.emptyBtn}
+            />
           </View>
         ) : (
           <View style={styles.list}>
@@ -157,17 +152,11 @@ export function TripsListView({
                 hasBudget && trip.spent_base > (trip.budget_amount as number);
 
               return (
-                <Pressable
+                <AppCard
                   key={trip.id}
-                  accessibilityRole="button"
+                  theme={theme}
                   onPress={() => onSelectTrip(trip.id)}
-                  style={({ pressed }) => [
-                    styles.card,
-                    {
-                      backgroundColor: pressed ? theme.surface : theme.card,
-                      borderColor: theme.border,
-                    },
-                  ]}
+                  style={styles.card}
                 >
                   <View style={styles.cardTop}>
                     <View style={styles.cardTitleWrap}>
@@ -279,23 +268,12 @@ export function TripsListView({
                       </Text>
                     </View>
                   ) : null}
-                </Pressable>
+                </AppCard>
               );
             })}
           </View>
         )}
       </ScrollView>
-
-      {!isDesktop && trips.length > 0 && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t.createTrip}
-          onPress={() => setCreateOpen(true)}
-          style={[styles.fab, { backgroundColor: theme.action }]}
-        >
-          <Feather name="plus" size={22} color={theme.actionText} />
-        </Pressable>
-      )}
 
       <CreateTripSheet
         visible={createOpen}
@@ -410,19 +388,4 @@ const styles = StyleSheet.create({
   progressTrack: { height: 6, borderRadius: 3, overflow: "hidden" },
   progressFill: { height: "100%", borderRadius: 3 },
   budgetCaption: { fontSize: 11, textAlign: "right" },
-  fab: {
-    position: "absolute",
-    right: 18,
-    bottom: 24,
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#000",
-    shadowOpacity: 0.16,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 5,
-  },
 });

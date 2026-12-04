@@ -272,7 +272,9 @@ export function createOfflineQueueEngine(
   let lastSyncedAt: string | null = null;
   let toastMessage: string | null = null;
   const listeners = new Set<(state: OfflineSyncState) => void>();
-  const reconciledListeners = new Set<(tempId: string, realId: string) => void>();
+  const reconciledListeners = new Set<
+    (tempId: string, realId: string) => void
+  >();
 
   const buildState = (): OfflineSyncState => ({
     pendingCount: queue.length,
@@ -437,7 +439,12 @@ export function createOfflineQueueEngine(
           cache[detailKey] = {
             ...record,
             members: [],
-            totals: { spent_base: 0, income_base: 0, net_base: 0, txn_count: 0 },
+            totals: {
+              spent_base: 0,
+              income_base: 0,
+              net_base: 0,
+              txn_count: 0,
+            },
             member_count: 1,
           };
           cache[`${detailKey}/transactions`] = [];
@@ -493,7 +500,11 @@ export function createOfflineQueueEngine(
           if (op === "accept_trip_invite") {
             return members.map((m) =>
               String(m.id) === memberId
-                ? { ...m, status: "accepted", joined_at: new Date().toISOString() }
+                ? {
+                    ...m,
+                    status: "accepted",
+                    joined_at: new Date().toISOString(),
+                  }
                 : m,
             );
           }
@@ -538,6 +549,14 @@ export function createOfflineQueueEngine(
             }
             return t;
           });
+        }
+        if (
+          (op === "accept_trip_invite" || op === "decline_trip_invite") &&
+          Array.isArray(cache["/api/v1/trips/invites"])
+        ) {
+          cache["/api/v1/trips/invites"] = (
+            cache["/api/v1/trips/invites"] as { member?: { id?: string } }[]
+          ).filter((inv) => String(inv.member?.id) !== memberId);
         }
         return;
       }
@@ -799,7 +818,11 @@ export function createOfflineQueueEngine(
     await init();
     let changed = false;
     for (const key of Object.keys(cache)) {
-      if (key === prefix || key.startsWith(`${prefix}?`) || key.startsWith(`${prefix}/`)) {
+      if (
+        key === prefix ||
+        key.startsWith(`${prefix}?`) ||
+        key.startsWith(`${prefix}/`)
+      ) {
         delete cache[key];
         changed = true;
       }

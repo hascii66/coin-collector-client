@@ -11,6 +11,7 @@ import * as fxService from "../../services/fxService";
 jest.mock("../../services/tripService", () => ({
   tripService: {
     listTrips: jest.fn(),
+    listPendingInvites: jest.fn(),
     createTrip: jest.fn(),
     getTrip: jest.fn(),
     updateTrip: jest.fn(),
@@ -77,19 +78,25 @@ describe("Trip ViewModels", () => {
         member_count: 2,
         txn_count: 3,
         spent_base: 12000,
-        members: [
-          {
-            id: "m2",
-            trip_id: "trip-1",
-            user_id: "u2",
-            role: "member",
-            status: "pending",
-            invited_by_user_id: "u1",
-            invited_email: "u2@example.com",
-            joined_at: null,
-          },
-        ],
-      } as any,
+      },
+    ]);
+    mockedTripSvc.listPendingInvites.mockResolvedValue([
+      {
+        trip_id: "trip-1",
+        trip_name: "Tokyo 2026",
+        base_currency: "THB",
+        start_date: "2026-04-01",
+        member: {
+          id: "m2",
+          trip_id: "trip-1",
+          user_id: "u2",
+          role: "member",
+          status: "pending",
+          invited_by_user_id: "u1",
+          invited_email: "u2@example.com",
+          joined_at: null,
+        },
+      },
     ]);
     mockedTripSvc.createTrip.mockResolvedValue({
       id: "trip-2",

@@ -8,6 +8,7 @@ import {
   type AppLanguage,
   type ThemePreference,
 } from "../types/settings";
+import { AppButton } from "../components/common";
 import type { SettingsViewModel } from "../hooks/useSettingsViewModel";
 
 interface SettingsViewProps {
@@ -391,18 +392,15 @@ export function SettingsView({
                 {userEmail}
               </Text>
             </View>
-            <Pressable
-              style={[
-                styles.signOutBtn,
-                { backgroundColor: theme.expenseSoft },
-              ]}
+            <AppButton
+              label={t.signOut}
+              icon="log-out"
+              variant="dangerSoft"
+              size="lg"
+              fullWidth
+              theme={theme}
               onPress={() => void onSignOut()}
-            >
-              <Feather name="log-out" size={16} color={theme.expense} />
-              <Text style={[styles.signOutText, { color: theme.expense }]}>
-                {t.signOut}
-              </Text>
-            </Pressable>
+            />
           </View>
 
           <View

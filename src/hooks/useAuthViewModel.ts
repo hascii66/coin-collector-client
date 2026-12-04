@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Platform } from "react-native";
+import { AppState, Platform } from "react-native";
 import { clearOfflineData } from "../services/apiClient";
 import { isSupabaseConfigured, supabase } from "../services/supabase";
 import { clearComparisonCache } from "./useComparison";
@@ -50,6 +50,33 @@ export function useAuthViewModel(): AuthViewModel {
       mounted = false;
       sub.subscription.unsubscribe();
     };
+  }, []);
+
+  // Restart Supabase auto-refresh on foreground so backgrounded PWA/mobile tabs don't hold stale JWTs.
+  useEffect(() => {
+    if (Platform.OS === "web") {
+      if (typeof document === "undefined") return;
+      const syncVisibility = () => {
+        if (document.visibilityState === "visible") {
+          void supabase.auth.startAutoRefresh?.();
+        } else {
+          void supabase.auth.stopAutoRefresh?.();
+        }
+      };
+      syncVisibility();
+      document.addEventListener("visibilitychange", syncVisibility);
+      return () =>
+        document.removeEventListener("visibilitychange", syncVisibility);
+    }
+
+    const appSub = AppState.addEventListener("change", (state) => {
+      if (state === "active") {
+        void supabase.auth.startAutoRefresh?.();
+      } else {
+        void supabase.auth.stopAutoRefresh?.();
+      }
+    });
+    return () => appSub.remove();
   }, []);
 
   const signIn = useCallback(

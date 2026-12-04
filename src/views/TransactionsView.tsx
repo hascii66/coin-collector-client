@@ -28,6 +28,7 @@ import type { CategoryDTO } from "../types/category";
 import type { RecurringPreviewDTO } from "../types/recurring";
 import type { AppLanguage } from "../types/settings";
 import type { TransactionDTO } from "../types/transaction";
+import { AppButton } from "../components/common";
 import type { ThemePalette } from "../utils/theme";
 
 interface TransactionsViewProps {
@@ -390,16 +391,13 @@ export function TransactionsView({
                   ? t.emptyFilteredBody
                   : t.emptyTransactionsBody}
               </Text>
-              <Pressable
-                style={[styles.emptyCta, { backgroundColor: theme.action }]}
+              <AppButton
+                label={hasActiveFilters ? t.clearFilters : t.addTransaction}
+                size="lg"
+                theme={theme}
                 onPress={hasActiveFilters ? vm.clearFilters : onAddNew}
-              >
-                <Text
-                  style={[styles.emptyCtaText, { color: theme.actionText }]}
-                >
-                  {hasActiveFilters ? t.clearFilters : t.addTransaction}
-                </Text>
-              </Pressable>
+                style={styles.emptyCta}
+              />
             </View>
           ) : (
             <View style={styles.groupsWrap}>
