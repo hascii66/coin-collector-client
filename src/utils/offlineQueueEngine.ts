@@ -29,6 +29,12 @@ export type OfflineQueueOp =
   | "create_trip_transaction"
   | "update_trip_transaction"
   | "delete_trip_transaction"
+  | "create_trip_budget"
+  | "update_trip_budget"
+  | "delete_trip_budget"
+  | "transfer_trip_ownership"
+  | "leave_trip"
+  | "end_trip"
   | (string & {});
 
 export function detectQueueOp(
@@ -67,6 +73,24 @@ export function detectQueueOp(
     }
     if (method === "DELETE" && /^\/api\/v1\/trips\/[^/]+$/.test(cleanPath)) {
       return "delete_trip";
+    }
+    if (
+      method === "POST" &&
+      /^\/api\/v1\/trips\/[^/]+\/transfer-ownership$/.test(cleanPath)
+    ) {
+      return "transfer_trip_ownership";
+    }
+    if (
+      method === "POST" &&
+      /^\/api\/v1\/trips\/[^/]+\/leave$/.test(cleanPath)
+    ) {
+      return "leave_trip";
+    }
+    if (
+      method === "POST" &&
+      /^\/api\/v1\/trips\/[^/]+\/end$/.test(cleanPath)
+    ) {
+      return "end_trip";
     }
     if (
       method === "POST" &&
@@ -109,6 +133,24 @@ export function detectQueueOp(
       /^\/api\/v1\/trips\/[^/]+\/transactions\/[^/]+$/.test(cleanPath)
     ) {
       return "delete_trip_transaction";
+    }
+    if (
+      method === "POST" &&
+      /^\/api\/v1\/trips\/[^/]+\/budgets$/.test(cleanPath)
+    ) {
+      return "create_trip_budget";
+    }
+    if (
+      (method === "PUT" || method === "PATCH") &&
+      /^\/api\/v1\/trips\/[^/]+\/budgets\/[^/]+$/.test(cleanPath)
+    ) {
+      return "update_trip_budget";
+    }
+    if (
+      method === "DELETE" &&
+      /^\/api\/v1\/trips\/[^/]+\/budgets\/[^/]+$/.test(cleanPath)
+    ) {
+      return "delete_trip_budget";
     }
   }
   return `${method} ${entity}`;
@@ -609,6 +651,42 @@ export function createOfflineQueueEngine(
                 : t,
             );
           }
+        }
+        return;
+      }
+
+      if (
+        op === "create_trip_budget" ||
+        op === "update_trip_budget" ||
+        op === "delete_trip_budget"
+      ) {
+        const budKey = `/api/v1/trips/${encodeURIComponent(tripIdFromPath)}/budgets`;
+        const bid = segs[5] ? decodeURIComponent(segs[5]) : targetId;
+        const list = Array.isArray(cache[budKey])
+          ? [...(cache[budKey] as Record<string, unknown>[])]
+          : [];
+        if (op === "create_trip_budget" && record) {
+          cache[budKey] = [...list, record];
+        } else if (op === "update_trip_budget" && record) {
+          cache[budKey] = list.map((b) => {
+            if (String(b.id) !== bid) return b;
+            const nextBudget = Number(record.budget ?? b.budget ?? 0);
+            const spent = Number(b.spent_base ?? 0);
+            const rem = Math.round((nextBudget - spent) * 100) / 100;
+            const pct =
+              nextBudget > 0
+                ? Math.round((spent / nextBudget) * 10000) / 100
+                : 0;
+            return {
+              ...b,
+              ...record,
+              budget: nextBudget,
+              remaining: rem,
+              percentage: pct,
+            };
+          });
+        } else if (op === "delete_trip_budget") {
+          cache[budKey] = list.filter((b) => String(b.id) !== bid);
         }
         return;
       }

@@ -1,16 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { invalidateOfflineCache } from "../services/apiClient";
-import {
-  isRealtimeErrorStatus,
-  subscribeTripRealtime,
-  type TripChannelStatus,
-  type TripRealtimeStatus,
-} from "../services/tripRealtime";
+import { useCallback, useEffect, useState } from "react";
+import type { TripRealtimeStatus } from "../services/tripRealtime";
 import { tripService } from "../services/tripService";
 import { isValidISODate } from "../utils/dateRange";
-import { isTempId } from "../utils/offlineQueueEngine";
-import { useNetworkStatus } from "./useNetworkStatus";
-import { TRIP_POLL_INTERVAL_MS } from "./useTripDetail";
+import { useTripRealtimeSync } from "./useTripRealtimeSync";
 import type {
   TripTransaction,
   UpsertTripTransactionRequest,
@@ -40,14 +32,11 @@ export function useTripTransactions(
   enabled = true,
   onMutated?: () => void,
 ): TripTransactionsViewModel {
-  const { isOnline } = useNetworkStatus();
   const [items, setItems] = useState<TripTransaction[]>([]);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [channelStatus, setChannelStatus] =
-    useState<TripChannelStatus>("JOINING");
 
   const refresh = useCallback(async () => {
     if (!enabled || !tripId) {
@@ -76,56 +65,19 @@ export function useTripTransactions(
     }
   }, [enabled, tripId, from, to]);
 
-  const refreshRef = useRef(refresh);
-  refreshRef.current = refresh;
-
   useEffect(() => {
     void refresh();
   }, [refresh]);
 
-  useEffect(() => {
-    if (!enabled || !tripId || !isOnline || isTempId(tripId)) {
-      setChannelStatus("CLOSED");
-      return;
-    }
-    setChannelStatus("JOINING");
-    const cachePrefix = `/api/v1/trips/${encodeURIComponent(tripId)}/transactions`;
-    const handleChange = () => {
-      void invalidateOfflineCache(cachePrefix).finally(() => {
-        void refreshRef.current();
-      });
-    };
-    return subscribeTripRealtime(tripId, {
-      onTransactionsChange: handleChange,
-      onStatus: setChannelStatus,
-    });
-  }, [enabled, tripId, isOnline]);
-
-  useEffect(() => {
-    if (!enabled || !tripId || isTempId(tripId)) return;
-    const needsPolling = !isOnline || isRealtimeErrorStatus(channelStatus);
-    if (!needsPolling) return;
-
-    const cachePrefix = `/api/v1/trips/${encodeURIComponent(tripId)}/transactions`;
-    const timer = setInterval(() => {
-      if (isOnline) {
-        void invalidateOfflineCache(cachePrefix).finally(() => {
-          void refreshRef.current();
-        });
-      } else {
-        void refreshRef.current();
-      }
-    }, TRIP_POLL_INTERVAL_MS);
-
-    return () => clearInterval(timer);
-  }, [enabled, tripId, isOnline, channelStatus]);
-
-  const realtimeStatus: TripRealtimeStatus =
-    !isOnline || isTempId(tripId)
-      ? "offline"
-      : channelStatus === "SUBSCRIBED"
-        ? "live"
-        : "polling";
+  const realtimeStatus = useTripRealtimeSync({
+    tripId,
+    enabled,
+    cachePrefix: tripId
+      ? `/api/v1/trips/${encodeURIComponent(tripId)}/transactions`
+      : "",
+    listenTransactions: true,
+    onRefresh: refresh,
+  });
 
   const clearFilters = useCallback(() => {
     setFrom("");

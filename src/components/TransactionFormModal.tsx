@@ -20,8 +20,10 @@ import type {
   TransactionType,
   UpsertTransactionRequestDTO,
 } from "../types/transaction";
+import { isTripEnded } from "../hooks/useTripDetail";
 import type {
   TripMember,
+  TripSummary,
   TripTransaction,
   UpsertTripTransactionRequest,
 } from "../types/trip";
@@ -70,6 +72,8 @@ interface TransactionFormModalProps {
   editingRecurring?: RecurringFormInitial | null;
   onSubmitRecurring?: (input: RecurringFormPayload) => Promise<boolean>;
   tripMode?: boolean;
+  tripEnded?: boolean;
+  endedTrips?: TripSummary[];
   tripName?: string;
   tripBaseCurrency?: string;
   tripMembers?: TripMember[];
@@ -94,6 +98,8 @@ export function TransactionFormModal({
   editingRecurring = null,
   onSubmitRecurring,
   tripMode = false,
+  tripEnded = false,
+  endedTrips = [],
   tripName,
   tripBaseCurrency,
   tripMembers = [],
@@ -166,6 +172,10 @@ export function TransactionFormModal({
     }
 
     if (tripMode) {
+      if (tripEnded && !editingTripTxn) {
+        setLocalError(t.tripEndedNoNewTxn);
+        return;
+      }
       if (editingTripTxn) {
         setType(editingTripTxn.type);
         const orig =
@@ -326,6 +336,10 @@ export function TransactionFormModal({
     }
 
     if (tripMode) {
+      if (tripEnded && !editingTripTxn) {
+        setLocalError(t.tripEndedNoNewTxn);
+        return;
+      }
       const dateStatus = datePicker.validate(false);
       if (dateStatus === "invalid") {
         setLocalError(t.errInvalidDate);
@@ -475,6 +489,7 @@ export function TransactionFormModal({
         <AppButton
           label={saving ? t.saving : t.save}
           loading={saving}
+          disabled={tripMode && tripEnded && !editingTripTxn}
           theme={theme}
           onPress={() => void handleSave()}
         />
@@ -915,6 +930,47 @@ export function TransactionFormModal({
         showQuickChips={!recurringMode}
       />
 
+      {!tripMode &&
+        !recurringMode &&
+        endedTrips.some((tr) => {
+          if (!isTripEnded(tr)) return false;
+          const start = tr.start_date.slice(0, 10);
+          const end = tr.end_date ? tr.end_date.slice(0, 10) : null;
+          return date >= start && (!end || date <= end);
+        }) && (
+          <View
+            style={[
+              styles.infoNoteBox,
+              {
+                backgroundColor: theme.warningBg,
+                borderColor: theme.border,
+              },
+            ]}
+          >
+            <Feather name="info" size={14} color={theme.warningText} />
+            <Text style={[styles.infoNoteText, { color: theme.warningText }]}>
+              {t.personalDateInEndedTripNote}
+            </Text>
+          </View>
+        )}
+
+      {tripMode && tripEnded && !editingTripTxn && (
+        <View
+          style={[
+            styles.infoNoteBox,
+            {
+              backgroundColor: theme.warningBg,
+              borderColor: theme.border,
+            },
+          ]}
+        >
+          <Feather name="info" size={14} color={theme.warningText} />
+          <Text style={[styles.infoNoteText, { color: theme.warningText }]}>
+            {t.tripEndedNoNewTxn}
+          </Text>
+        </View>
+      )}
+
       {recurringMode && (
         <DatePickerField
           label={t.endDateLabel}
@@ -1095,6 +1151,16 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   errorText: { fontSize: 13, fontWeight: "600", flex: 1 },
+  infoNoteBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  infoNoteText: { fontSize: 12, fontWeight: "600", flex: 1 },
   footerRow: {
     flexDirection: "row",
     justifyContent: "space-between",

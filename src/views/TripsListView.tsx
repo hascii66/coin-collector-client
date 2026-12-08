@@ -11,6 +11,7 @@ import Feather from "@expo/vector-icons/Feather";
 import { AppButton, AppCard } from "../components/common";
 import { CreateTripSheet } from "../components/CreateTripSheet";
 import { SkeletonRows } from "../components/SkeletonRows";
+import { isTripEnded } from "../hooks/useTripDetail";
 import { formatCurrency } from "../utils/format";
 import type { Trip, TripSummary, UpsertTripRequest } from "../types/trip";
 import type { Translations } from "../utils/i18n";
@@ -150,6 +151,7 @@ export function TripsListView({
                 : 0;
               const overBudget =
                 hasBudget && trip.spent_base > (trip.budget_amount as number);
+              const ended = isTripEnded(trip);
 
               return (
                 <AppCard
@@ -176,20 +178,42 @@ export function TripsListView({
                         {trip.end_date ? ` → ${trip.end_date}` : ""}
                       </Text>
                     </View>
-                    <View
-                      style={[
-                        styles.currencyPill,
-                        { backgroundColor: theme.actionSoft },
-                      ]}
-                    >
-                      <Text
+                    <View style={styles.pillRow}>
+                      <View
                         style={[
-                          styles.currencyPillText,
-                          { color: theme.actionInk },
+                          styles.statusPill,
+                          {
+                            backgroundColor: ended
+                              ? theme.expenseSoft
+                              : theme.actionSoft,
+                            borderColor: ended ? theme.expense : theme.action,
+                          },
                         ]}
                       >
-                        {trip.base_currency}
-                      </Text>
+                        <Text
+                          style={[
+                            styles.currencyPillText,
+                            { color: ended ? theme.expense : theme.actionInk },
+                          ]}
+                        >
+                          {ended ? t.tripEndedBadge : t.tripActiveBadge}
+                        </Text>
+                      </View>
+                      <View
+                        style={[
+                          styles.currencyPill,
+                          { backgroundColor: theme.surface },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.currencyPillText,
+                            { color: theme.textSecondary },
+                          ]}
+                        >
+                          {trip.base_currency}
+                        </Text>
+                      </View>
                     </View>
                   </View>
 
@@ -365,6 +389,13 @@ const styles = StyleSheet.create({
   cardTitleWrap: { flex: 1, gap: 3 },
   cardTitle: { fontSize: 16, fontWeight: "700" },
   cardDates: { fontSize: 12 },
+  pillRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  statusPill: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
   currencyPill: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999 },
   currencyPillText: { fontSize: 11, fontWeight: "800" },
   cardStats: {

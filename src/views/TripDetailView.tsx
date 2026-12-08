@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -8,20 +8,27 @@ import {
   View,
 } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
+import { BarChart } from "../components/BarChart";
 import { AppButton, AppCard, AppChip } from "../components/common";
 import { CreateTripSheet } from "../components/CreateTripSheet";
 import { InviteMemberSheet } from "../components/InviteMemberSheet";
 import { SkeletonRows } from "../components/SkeletonRows";
 import { TransactionFormModal } from "../components/TransactionFormModal";
+import { TransferOwnershipSheet } from "../components/TransferOwnershipSheet";
+import { TripBudgetFormSheet } from "../components/TripBudgetFormSheet";
 import { TripTransactionDetailSheet } from "../components/TripTransactionDetailSheet";
 import { TripTransactionRow } from "../components/TripTransactionRow";
 import { useDisplayCurrency } from "../hooks/useDisplayCurrency";
+import { useSettleUp } from "../hooks/useSettleUp";
+import { useTripBudgets } from "../hooks/useTripBudgets";
 import { useTripDetail } from "../hooks/useTripDetail";
 import { useTripMembers } from "../hooks/useTripMembers";
+import { useTripOwnership } from "../hooks/useTripOwnership";
 import { useTripTransactions } from "../hooks/useTripTransactions";
 import { SUPPORTED_CURRENCIES, type AppLanguage } from "../types/settings";
 import type { CategoryDTO } from "../types/category";
 import type {
+  TripBudget,
   TripTransaction,
   UpsertTripRequest,
   UpsertTripTransactionRequest,
@@ -30,7 +37,12 @@ import { formatCurrency } from "../utils/format";
 import type { Translations } from "../utils/i18n";
 import { pressFeedback, type ThemePalette } from "../utils/theme";
 
-type TripTab = "transactions" | "members" | "settings";
+type TripTab =
+  | "transactions"
+  | "budgets"
+  | "settle_up"
+  | "members"
+  | "settings";
 
 interface TripDetailViewProps {
   tripId: string;
@@ -60,6 +72,9 @@ export function TripDetailView({
   const [activeTab, setActiveTab] = useState<TripTab>("transactions");
   const [inviteOpen, setInviteOpen] = useState(false);
   const [editTripOpen, setEditTripOpen] = useState(false);
+  const [transferOpen, setTransferOpen] = useState(false);
+  const [budgetSheetOpen, setBudgetSheetOpen] = useState(false);
+  const [editingBudget, setEditingBudget] = useState<TripBudget | null>(null);
   const [confirmDeleteTrip, setConfirmDeleteTrip] = useState(false);
   const [txnModalOpen, setTxnModalOpen] = useState(false);
   const [editingTxn, setEditingTxn] = useState<TripTransaction | null>(null);
@@ -67,17 +82,32 @@ export function TripDetailView({
   const [showCurrencyMenu, setShowCurrencyMenu] = useState(false);
 
   const detailVm = useTripDetail(tripId, true);
+  const budgetsRefreshRef = useRef<() => Promise<void>>(async () => {});
+  const settleRefreshRef = useRef<() => Promise<void>>(async () => {});
 
   const handleMutated = useCallback(() => {
     void detailVm.refresh();
+    void budgetsRefreshRef.current();
+    void settleRefreshRef.current();
     onTripChanged();
   }, [detailVm.refresh, onTripChanged]);
 
   const txnsVm = useTripTransactions(tripId, true, handleMutated);
   const membersVm = useTripMembers(tripId, handleMutated);
+  const ownershipVm = useTripOwnership(tripId, handleMutated);
 
   const trip = detailVm.detail;
   const isOwner = Boolean(trip && trip.owner_user_id === currentUserId);
+  const budgetsVm = useTripBudgets(
+    tripId,
+    isOwner,
+    detailVm.isEnded,
+    true,
+    handleMutated,
+  );
+  const settleVm = useSettleUp(tripId, true);
+  budgetsRefreshRef.current = budgetsVm.invalidateAndRefresh;
+  settleRefreshRef.current = settleVm.invalidateAndRefresh;
   const displayVm = useDisplayCurrency(
     tripId,
     trip?.base_currency || "THB",
@@ -111,12 +141,8 @@ export function TripDetailView({
     return txnsVm.deleteTransaction(txnId);
   };
 
-  const handleLeaveTrip = async () => {
-    const myMember = (detailVm.members || []).find(
-      (m) => m.user_id === currentUserId,
-    );
-    if (!myMember) return;
-    const ok = await membersVm.remove(myMember.id);
+  const handleConfirmLeave = async () => {
+    const ok = await ownershipVm.leaveTrip();
     if (ok) {
       onTripChanged();
       onBack();
@@ -163,7 +189,12 @@ export function TripDetailView({
   }
 
   const members = trip.members || [];
-  const acceptedMembers = members.filter((m) => m.status === "accepted");
+  const activeMembers = members.filter((m) => !m.left_at);
+  const leftMembers = members.filter((m) => Boolean(m.left_at));
+  const acceptedMembers = activeMembers.filter((m) => m.status === "accepted");
+  const otherAcceptedMembers = acceptedMembers.filter(
+    (m) => m.user_id !== trip.owner_user_id,
+  );
   const spentDisplay = displayVm.convertBase(trip.totals.spent_base);
   const hasBudget =
     typeof trip.budget_amount === "number" && trip.budget_amount > 0;
@@ -180,9 +211,20 @@ export function TripDetailView({
 
   const visibleTabs: { key: TripTab; label: string }[] = [
     { key: "transactions", label: t.navLedger },
+    { key: "budgets", label: t.navBudgets },
+    { key: "settle_up", label: t.settleUpTab },
     { key: "members", label: t.membersTab },
     ...(isOwner ? [{ key: "settings" as const, label: t.settingsTab }] : []),
   ];
+
+  const resolveMemberName = (uid: string) => {
+    const found = members.find((m) => m.user_id === uid);
+    if (found?.display_name || found?.invited_email) {
+      return found.display_name || found.invited_email || uid;
+    }
+    const bal = settleVm.data?.balances.find((b) => b.user_id === uid);
+    return bal?.display_name || uid;
+  };
 
   return (
     <View style={[styles.container, { backgroundColor: theme.ground }]}>
@@ -208,7 +250,8 @@ export function TripDetailView({
                 styles.statusBadge,
                 {
                   backgroundColor:
-                    detailVm.realtimeStatus === "live"
+                    detailVm.realtimeStatus === "live" ||
+                    detailVm.realtimeStatus === "live_other_tab"
                       ? theme.incomeSoft
                       : detailVm.realtimeStatus === "offline"
                         ? theme.warningBg
@@ -222,7 +265,8 @@ export function TripDetailView({
                   styles.statusDot,
                   {
                     backgroundColor:
-                      detailVm.realtimeStatus === "live"
+                      detailVm.realtimeStatus === "live" ||
+                      detailVm.realtimeStatus === "live_other_tab"
                         ? theme.income
                         : detailVm.realtimeStatus === "offline"
                           ? theme.warningText
@@ -235,7 +279,8 @@ export function TripDetailView({
                   styles.statusText,
                   {
                     color:
-                      detailVm.realtimeStatus === "live"
+                      detailVm.realtimeStatus === "live" ||
+                      detailVm.realtimeStatus === "live_other_tab"
                         ? theme.income
                         : detailVm.realtimeStatus === "offline"
                           ? theme.warningText
@@ -245,9 +290,31 @@ export function TripDetailView({
               >
                 {detailVm.realtimeStatus === "live"
                   ? t.realtimeLive
-                  : detailVm.realtimeStatus === "offline"
-                    ? t.realtimeOffline
-                    : t.realtimePolling}
+                  : detailVm.realtimeStatus === "live_other_tab"
+                    ? t.realtimeLiveOtherTab
+                    : detailVm.realtimeStatus === "offline"
+                      ? t.realtimeOffline
+                      : t.realtimePolling}
+              </Text>
+            </View>
+            <View
+              style={[
+                styles.endedPill,
+                {
+                  backgroundColor: detailVm.isEnded
+                    ? theme.expenseSoft
+                    : theme.actionSoft,
+                  borderColor: detailVm.isEnded ? theme.expense : theme.action,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.endedPillText,
+                  { color: detailVm.isEnded ? theme.expense : theme.actionInk },
+                ]}
+              >
+                {detailVm.isEnded ? t.tripEndedBadge : t.tripActiveBadge}
               </Text>
             </View>
           </View>
@@ -484,6 +551,24 @@ export function TripDetailView({
 
         {activeTab === "transactions" && (
           <View style={{ gap: 12 }}>
+            {!detailVm.canAddTransactions && (
+              <View
+                style={[
+                  styles.endedBanner,
+                  {
+                    backgroundColor: theme.warningBg,
+                    borderColor: theme.border,
+                  },
+                ]}
+              >
+                <Feather name="info" size={14} color={theme.warningText} />
+                <Text
+                  style={[styles.endedBannerText, { color: theme.warningText }]}
+                >
+                  {t.tripEndedNoNewTxn}
+                </Text>
+              </View>
+            )}
             <View style={styles.filterBar}>
               <TextInput
                 style={[
@@ -526,6 +611,7 @@ export function TripDetailView({
                   label={t.newTransaction}
                   icon="plus"
                   size="sm"
+                  disabled={!detailVm.canAddTransactions}
                   theme={theme}
                   onPress={() => {
                     setEditingTxn(null);
@@ -549,6 +635,7 @@ export function TripDetailView({
                 </Text>
                 <AppButton
                   label={t.newTransaction}
+                  disabled={!detailVm.canAddTransactions}
                   theme={theme}
                   onPress={() => {
                     setEditingTxn(null);
@@ -583,6 +670,434 @@ export function TripDetailView({
           </View>
         )}
 
+        {activeTab === "budgets" && (
+          <View style={{ gap: 12 }}>
+            <View
+              style={[
+                styles.budgetHeroCard,
+                {
+                  backgroundColor:
+                    theme.mode === "dark" ? "#122427" : "#13373B",
+                  borderColor:
+                    theme.mode === "dark" ? "#214046" : "#1E4C52",
+                },
+              ]}
+            >
+              <View style={styles.budgetHeroTop}>
+                <Text style={styles.budgetHeroLabel}>
+                  {t.spentOfTotalBudgeted}
+                </Text>
+                {isOwner && !detailVm.isEnded && (
+                  <AppButton
+                    label={t.addTripBudget}
+                    icon="plus"
+                    size="sm"
+                    theme={theme}
+                    onPress={() => {
+                      budgetsVm.clearError();
+                      setEditingBudget(null);
+                      setBudgetSheetOpen(true);
+                    }}
+                  />
+                )}
+              </View>
+              <Text
+                style={[
+                  styles.budgetHeroValue,
+                  { fontVariant: ["tabular-nums"] },
+                ]}
+              >
+                {formatCurrency(
+                  displayVm.convertBase(budgetsVm.totalSpent),
+                  displayVm.displayCurrency,
+                  lang,
+                )}{" "}
+                /{" "}
+                {formatCurrency(
+                  displayVm.convertBase(budgetsVm.totalBudgeted),
+                  displayVm.displayCurrency,
+                  lang,
+                )}
+              </Text>
+              {displayVm.displayCurrency !== trip.base_currency && (
+                <Text
+                  style={[
+                    styles.budgetHeroSub,
+                    { fontVariant: ["tabular-nums"] },
+                  ]}
+                >
+                  {formatCurrency(
+                    budgetsVm.totalSpent,
+                    trip.base_currency,
+                    lang,
+                  )}{" "}
+                  /{" "}
+                  {formatCurrency(
+                    budgetsVm.totalBudgeted,
+                    trip.base_currency,
+                    lang,
+                  )}
+                </Text>
+              )}
+            </View>
+
+            {budgetsVm.error && (
+              <Text style={[styles.errorText, { color: theme.expense }]}>
+                {budgetsVm.error}
+              </Text>
+            )}
+
+            {budgetsVm.items.length === 0 ? (
+              <AppCard padded theme={theme}>
+                <Text style={[styles.emptyTitle, { color: theme.text }]}>
+                  {t.emptyBudgetsTitle}
+                </Text>
+                <Text style={[styles.hintText, { color: theme.textMuted }]}>
+                  {t.emptyBudgetsBody}
+                </Text>
+              </AppCard>
+            ) : (
+              <>
+                {budgetsVm.categoryBudgets.length > 0 && (
+                  <AppCard padded theme={theme}>
+                    <Text
+                      style={[
+                        styles.sectionSubTitle,
+                        { color: theme.textSecondary },
+                      ]}
+                    >
+                      {t.perCategoryLabel}
+                    </Text>
+                    <BarChart
+                      items={budgetsVm.categoryBudgets.map((b) => ({
+                        label: b.name || t.perCategoryLabel,
+                        value: displayVm.convertBase(b.spent_base),
+                        sharePct: Math.round(b.percentage),
+                        color: b.color || theme.action,
+                      }))}
+                      currency={displayVm.displayCurrency}
+                      lang={lang}
+                      theme={theme}
+                      emptyText={t.emptyBudgetsBody}
+                    />
+                  </AppCard>
+                )}
+
+                <AppCard padded theme={theme} style={{ gap: 12 }}>
+                  {budgetsVm.items.map((b) => {
+                    const pct = b.percentage;
+                    const isOver = b.remaining < 0 || pct > 100;
+                    const isNear = !isOver && pct >= 70;
+                    const barColor =
+                      isOver || pct > 90
+                        ? theme.expense
+                        : isNear
+                          ? theme.warning
+                          : theme.income;
+                    const pillBg =
+                      isOver || pct > 90
+                        ? theme.expenseSoft
+                        : isNear
+                          ? theme.warningBg
+                          : theme.incomeSoft;
+                    const pillFg = barColor;
+                    const statusLabel = isOver
+                      ? t.statusOverBudget
+                      : isNear
+                        ? t.statusNearLimit
+                        : t.statusOnTrack;
+                    const clampedW = Math.min(100, Math.max(0, pct));
+                    const rowTitle = b.category_id
+                      ? b.name || t.perCategoryLabel
+                      : t.overallLabel;
+                    const rowInner = (
+                      <View style={styles.budgetItem}>
+                        <View style={styles.budgetItemHeader}>
+                          <Text
+                            numberOfLines={1}
+                            style={[
+                              styles.budgetItemTitle,
+                              { color: theme.text },
+                            ]}
+                          >
+                            {rowTitle}
+                          </Text>
+                          <View style={styles.budgetRightCluster}>
+                            <View
+                              style={[
+                                styles.budgetStatusPill,
+                                { backgroundColor: pillBg },
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.budgetStatusText,
+                                  { color: pillFg },
+                                ]}
+                              >
+                                {statusLabel}
+                              </Text>
+                            </View>
+                            <Text
+                              style={[
+                                styles.budgetPctText,
+                                {
+                                  color: barColor,
+                                  fontVariant: ["tabular-nums"],
+                                },
+                              ]}
+                            >
+                              {Math.round(pct)}%
+                            </Text>
+                          </View>
+                        </View>
+                        <View
+                          style={[
+                            styles.progressTrack,
+                            { backgroundColor: theme.surface },
+                          ]}
+                        >
+                          <View
+                            style={[
+                              styles.progressFill,
+                              {
+                                width: `${clampedW}%`,
+                                backgroundColor: barColor,
+                              },
+                            ]}
+                          />
+                        </View>
+                        <View style={styles.budgetItemFooter}>
+                          <Text
+                            style={[
+                              styles.memberMeta,
+                              {
+                                color: theme.textSecondary,
+                                fontVariant: ["tabular-nums"],
+                              },
+                            ]}
+                          >
+                            {t.budgetSpent}:{" "}
+                            {formatCurrency(
+                              displayVm.convertBase(b.spent_base),
+                              displayVm.displayCurrency,
+                              lang,
+                            )}{" "}
+                            /{" "}
+                            {formatCurrency(
+                              displayVm.convertBase(b.budget),
+                              displayVm.displayCurrency,
+                              lang,
+                            )}
+                          </Text>
+                          <Text
+                            style={[
+                              styles.memberMeta,
+                              {
+                                color: isOver
+                                  ? theme.expense
+                                  : theme.textMuted,
+                                fontVariant: ["tabular-nums"],
+                              },
+                            ]}
+                          >
+                            {isOver
+                              ? `${t.budgetOver}: ${formatCurrency(
+                                  displayVm.convertBase(Math.abs(b.remaining)),
+                                  displayVm.displayCurrency,
+                                  lang,
+                                )}`
+                              : `${t.budgetRemaining}: ${formatCurrency(
+                                  displayVm.convertBase(b.remaining),
+                                  displayVm.displayCurrency,
+                                  lang,
+                                )}`}
+                          </Text>
+                        </View>
+                      </View>
+                    );
+                    if (isOwner && !detailVm.isEnded) {
+                      return (
+                        <Pressable
+                          key={b.id}
+                          accessibilityRole="button"
+                          onPress={() => {
+                            budgetsVm.clearError();
+                            setEditingBudget(b);
+                            setBudgetSheetOpen(true);
+                          }}
+                          style={({ pressed }) => [pressFeedback(pressed)]}
+                        >
+                          {rowInner}
+                        </Pressable>
+                      );
+                    }
+                    return <View key={b.id}>{rowInner}</View>;
+                  })}
+                </AppCard>
+              </>
+            )}
+          </View>
+        )}
+
+        {activeTab === "settle_up" && (
+          <View style={{ gap: 12 }}>
+            {settleVm.error && (
+              <Text style={[styles.errorText, { color: theme.expense }]}>
+                {settleVm.error}
+              </Text>
+            )}
+
+            <AppCard padded theme={theme} style={{ gap: 10 }}>
+              <Text
+                style={[styles.sectionSubTitle, { color: theme.textSecondary }]}
+              >
+                {t.balanceLabel}
+              </Text>
+              {(settleVm.data?.balances ?? []).map((bal) => {
+                const isCreditor = bal.balance > 0;
+                const isDebtor = bal.balance < 0;
+                const balColor = isCreditor
+                  ? theme.income
+                  : isDebtor
+                    ? theme.expense
+                    : theme.textMuted;
+                const balTag = isCreditor
+                  ? t.owedToYou
+                  : isDebtor
+                    ? t.youOwe
+                    : t.balanceLabel;
+                return (
+                  <View key={bal.user_id} style={styles.settleRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.memberName, { color: theme.text }]}>
+                        {resolveMemberName(bal.user_id)}
+                        {bal.has_left ? ` (${t.leftSectionLabel})` : ""}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.memberMeta,
+                          {
+                            color: theme.textSecondary,
+                            fontVariant: ["tabular-nums"],
+                          },
+                        ]}
+                      >
+                        {t.paidLabel}:{" "}
+                        {formatCurrency(
+                          bal.paid_by_total,
+                          trip.base_currency,
+                          lang,
+                        )}{" "}
+                        · {t.shareLabel}:{" "}
+                        {formatCurrency(bal.share, trip.base_currency, lang)}
+                      </Text>
+                    </View>
+                    <View style={{ alignItems: "flex-end" }}>
+                      <Text
+                        style={[
+                          styles.settleAmt,
+                          { color: balColor, fontVariant: ["tabular-nums"] },
+                        ]}
+                      >
+                        {balTag}:{" "}
+                        {formatCurrency(
+                          Math.abs(bal.balance),
+                          trip.base_currency,
+                          lang,
+                        )}
+                      </Text>
+                      {displayVm.displayCurrency !== trip.base_currency && (
+                        <Text
+                          style={[
+                            styles.memberMeta,
+                            {
+                              color: theme.textMuted,
+                              fontVariant: ["tabular-nums"],
+                            },
+                          ]}
+                        >
+                          ≈{" "}
+                          {formatCurrency(
+                            displayVm.convertBase(Math.abs(bal.balance)),
+                            displayVm.displayCurrency,
+                            lang,
+                          )}
+                        </Text>
+                      )}
+                    </View>
+                  </View>
+                );
+              })}
+            </AppCard>
+
+            <AppCard padded theme={theme} style={{ gap: 10 }}>
+              <Text
+                style={[styles.sectionSubTitle, { color: theme.textSecondary }]}
+              >
+                {t.transferLabel}
+              </Text>
+              {!settleVm.data || settleVm.data.transfers.length === 0 ? (
+                <Text style={[styles.hintText, { color: theme.textMuted }]}>
+                  {t.nothingToSettle}
+                </Text>
+              ) : (
+                settleVm.data.transfers.map((tr, idx) => (
+                  <View
+                    key={`${tr.from_user_id}-${tr.to_user_id}-${idx}`}
+                    style={styles.settleRow}
+                  >
+                    <Text
+                      style={[
+                        styles.memberName,
+                        { color: theme.text, flex: 1 },
+                      ]}
+                    >
+                      {resolveMemberName(tr.from_user_id)} →{" "}
+                      {resolveMemberName(tr.to_user_id)}
+                    </Text>
+                    <View style={{ alignItems: "flex-end" }}>
+                      <Text
+                        style={[
+                          styles.settleAmt,
+                          {
+                            color: theme.text,
+                            fontVariant: ["tabular-nums"],
+                          },
+                        ]}
+                      >
+                        {formatCurrency(
+                          tr.amount_base,
+                          trip.base_currency,
+                          lang,
+                        )}
+                      </Text>
+                      {displayVm.displayCurrency !== trip.base_currency && (
+                        <Text
+                          style={[
+                            styles.memberMeta,
+                            {
+                              color: theme.textMuted,
+                              fontVariant: ["tabular-nums"],
+                            },
+                          ]}
+                        >
+                          ≈{" "}
+                          {formatCurrency(
+                            displayVm.convertBase(tr.amount_base),
+                            displayVm.displayCurrency,
+                            lang,
+                          )}
+                        </Text>
+                      )}
+                    </View>
+                  </View>
+                ))
+              )}
+            </AppCard>
+          </View>
+        )}
+
         {activeTab === "members" && (
           <View
             style={[
@@ -595,7 +1110,7 @@ export function TripDetailView({
               },
             ]}
           >
-            {members.map((m) => {
+            {activeMembers.map((m) => {
               const label =
                 m.display_name || m.invited_email || m.user_id || m.id;
               return (
@@ -637,14 +1152,92 @@ export function TripDetailView({
               );
             })}
 
-            {!isOwner && (
+            {isOwner && leftMembers.length > 0 && (
+              <View style={[styles.leftSection, { borderColor: theme.border }]}>
+                <Text
+                  style={[styles.leftSectionTitle, { color: theme.textMuted }]}
+                >
+                  {t.leftSectionLabel} ({leftMembers.length})
+                </Text>
+                {leftMembers.map((m) => {
+                  const label =
+                    m.display_name || m.invited_email || m.user_id || m.id;
+                  return (
+                    <View key={m.id} style={styles.memberItemRow}>
+                      <View style={{ flex: 1 }}>
+                        <Text
+                          style={[
+                            styles.memberName,
+                            { color: theme.textMuted },
+                          ]}
+                        >
+                          {label}
+                        </Text>
+                      </View>
+                      <Text
+                        style={[styles.memberMeta, { color: theme.textMuted }]}
+                      >
+                        {t.leftSectionLabel}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
+            )}
+
+            {isOwner && otherAcceptedMembers.length > 0 ? (
+              <View style={{ gap: 6 }}>
+                <AppButton
+                  label={t.leaveTrip}
+                  variant="dangerSoft"
+                  fullWidth
+                  disabled
+                  theme={theme}
+                  onPress={() => {}}
+                />
+                <Text style={[styles.hintText, { color: theme.textMuted }]}>
+                  {t.transferOwnershipFirst}
+                </Text>
+              </View>
+            ) : ownershipVm.confirming?.type === "leave" ? (
+              <View style={styles.confirmRow}>
+                <Text style={[styles.confirmText, { color: theme.expense }]}>
+                  {t.confirmLeave}
+                </Text>
+                <View style={{ flexDirection: "row", gap: 8 }}>
+                  <AppButton
+                    label={t.cancel}
+                    variant="outline"
+                    size="sm"
+                    disabled={ownershipVm.busy}
+                    theme={theme}
+                    onPress={() => ownershipVm.setConfirming(null)}
+                  />
+                  <AppButton
+                    label={t.leaveTrip}
+                    variant="danger"
+                    size="sm"
+                    loading={ownershipVm.busy}
+                    theme={theme}
+                    onPress={() => void handleConfirmLeave()}
+                  />
+                </View>
+              </View>
+            ) : (
               <AppButton
                 label={t.leaveTrip}
                 variant="dangerSoft"
                 fullWidth
+                loading={ownershipVm.busy}
                 theme={theme}
-                onPress={() => void handleLeaveTrip()}
+                onPress={() => ownershipVm.setConfirming({ type: "leave" })}
               />
+            )}
+
+            {ownershipVm.error && (
+              <Text style={[styles.errorText, { color: theme.expense }]}>
+                {ownershipVm.error}
+              </Text>
             )}
           </View>
         )}
@@ -669,6 +1262,61 @@ export function TripDetailView({
               theme={theme}
               onPress={() => setEditTripOpen(true)}
             />
+
+            <AppButton
+              label={t.transferOwnership}
+              icon="repeat"
+              variant="soft"
+              fullWidth
+              disabled={otherAcceptedMembers.length === 0 || ownershipVm.busy}
+              theme={theme}
+              onPress={() => {
+                ownershipVm.clearError();
+                setTransferOpen(true);
+              }}
+            />
+
+            {ownershipVm.confirming?.type === "end" ? (
+              <View style={styles.confirmRow}>
+                <Text style={[styles.confirmText, { color: theme.expense }]}>
+                  {t.confirmEndTrip}
+                </Text>
+                <View style={{ flexDirection: "row", gap: 8 }}>
+                  <AppButton
+                    label={t.cancel}
+                    variant="outline"
+                    size="sm"
+                    disabled={ownershipVm.busy}
+                    theme={theme}
+                    onPress={() => ownershipVm.setConfirming(null)}
+                  />
+                  <AppButton
+                    label={t.endTrip}
+                    variant="danger"
+                    size="sm"
+                    loading={ownershipVm.busy}
+                    theme={theme}
+                    onPress={() => void ownershipVm.endTrip()}
+                  />
+                </View>
+              </View>
+            ) : (
+              <AppButton
+                label={detailVm.isEnded ? t.tripEndedBadge : t.endTrip}
+                icon="flag"
+                variant="dangerSoft"
+                fullWidth
+                disabled={detailVm.isEnded || ownershipVm.busy}
+                theme={theme}
+                onPress={() => ownershipVm.setConfirming({ type: "end" })}
+              />
+            )}
+
+            {ownershipVm.error && (
+              <Text style={[styles.errorText, { color: theme.expense }]}>
+                {ownershipVm.error}
+              </Text>
+            )}
 
             {!confirmDeleteTrip ? (
               <AppButton
@@ -704,20 +1352,456 @@ export function TripDetailView({
             )}
           </View>
         )}
+
+        {activeTab === "budgets" && (
+          <View style={{ gap: 12 }}>
+            <View
+              style={[
+                styles.budgetHeroCard,
+                {
+                  backgroundColor:
+                    theme.mode === "dark" ? "#122427" : "#13373B",
+                  borderColor:
+                    theme.mode === "dark" ? "#214046" : "#1E4C52",
+                },
+              ]}
+            >
+              <View style={styles.budgetHeroTop}>
+                <Text style={styles.budgetHeroLabel}>
+                  {t.spentOfTotalBudgeted}
+                </Text>
+                {isOwner && !detailVm.isEnded && (
+                  <AppButton
+                    label={t.addTripBudget}
+                    icon="plus"
+                    size="sm"
+                    theme={theme}
+                    onPress={() => {
+                      budgetsVm.clearError();
+                      setEditingBudget(null);
+                      setBudgetSheetOpen(true);
+                    }}
+                  />
+                )}
+              </View>
+              <Text
+                style={[
+                  styles.budgetHeroValue,
+                  { fontVariant: ["tabular-nums"] },
+                ]}
+              >
+                {formatCurrency(
+                  displayVm.convertBase(budgetsVm.totalSpent),
+                  displayVm.displayCurrency,
+                  lang,
+                )}{" "}
+                /{" "}
+                {formatCurrency(
+                  displayVm.convertBase(budgetsVm.totalBudgeted),
+                  displayVm.displayCurrency,
+                  lang,
+                )}
+              </Text>
+              {displayVm.displayCurrency !== trip.base_currency && (
+                <Text
+                  style={[
+                    styles.budgetHeroSub,
+                    { fontVariant: ["tabular-nums"] },
+                  ]}
+                >
+                  {formatCurrency(
+                    budgetsVm.totalSpent,
+                    trip.base_currency,
+                    lang,
+                  )}{" "}
+                  /{" "}
+                  {formatCurrency(
+                    budgetsVm.totalBudgeted,
+                    trip.base_currency,
+                    lang,
+                  )}
+                </Text>
+              )}
+            </View>
+
+            {budgetsVm.error && (
+              <Text style={[styles.errorText, { color: theme.expense }]}>
+                {budgetsVm.error}
+              </Text>
+            )}
+
+            {budgetsVm.items.length === 0 ? (
+              <AppCard padded theme={theme}>
+                <Text style={[styles.emptyTitle, { color: theme.text }]}>
+                  {t.emptyBudgetsTitle}
+                </Text>
+                <Text style={[styles.hintText, { color: theme.textMuted }]}>
+                  {t.emptyBudgetsBody}
+                </Text>
+              </AppCard>
+            ) : (
+              <>
+                {budgetsVm.categoryBudgets.length > 0 && (
+                  <AppCard padded theme={theme}>
+                    <Text
+                      style={[
+                        styles.sectionSubTitle,
+                        { color: theme.textSecondary },
+                      ]}
+                    >
+                      {t.perCategoryLabel}
+                    </Text>
+                    <BarChart
+                      items={budgetsVm.categoryBudgets.map((b) => ({
+                        label: b.name || t.perCategoryLabel,
+                        value: displayVm.convertBase(b.spent_base),
+                        sharePct: Math.round(b.percentage),
+                        color: b.color || theme.action,
+                      }))}
+                      currency={displayVm.displayCurrency}
+                      lang={lang}
+                      theme={theme}
+                      emptyText={t.emptyBudgetsBody}
+                    />
+                  </AppCard>
+                )}
+
+                <AppCard padded theme={theme} style={{ gap: 12 }}>
+                  {budgetsVm.items.map((b) => {
+                    const pct = b.percentage;
+                    const isOver = b.remaining < 0 || pct > 100;
+                    const isNear = !isOver && pct >= 70;
+                    const barColor =
+                      isOver || pct > 90
+                        ? theme.expense
+                        : isNear
+                          ? theme.warning
+                          : theme.income;
+                    const pillBg =
+                      isOver || pct > 90
+                        ? theme.expenseSoft
+                        : isNear
+                          ? theme.warningBg
+                          : theme.incomeSoft;
+                    const pillFg = barColor;
+                    const statusLabel = isOver
+                      ? t.statusOverBudget
+                      : isNear
+                        ? t.statusNearLimit
+                        : t.statusOnTrack;
+                    const clampedW = Math.min(100, Math.max(0, pct));
+                    const rowTitle = b.category_id
+                      ? b.name || t.perCategoryLabel
+                      : t.overallLabel;
+                    const rowInner = (
+                      <View style={styles.budgetItem}>
+                        <View style={styles.budgetItemHeader}>
+                          <Text
+                            numberOfLines={1}
+                            style={[
+                              styles.budgetItemTitle,
+                              { color: theme.text },
+                            ]}
+                          >
+                            {rowTitle}
+                          </Text>
+                          <View style={styles.budgetRightCluster}>
+                            <View
+                              style={[
+                                styles.budgetStatusPill,
+                                { backgroundColor: pillBg },
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.budgetStatusText,
+                                  { color: pillFg },
+                                ]}
+                              >
+                                {statusLabel}
+                              </Text>
+                            </View>
+                            <Text
+                              style={[
+                                styles.budgetPctText,
+                                {
+                                  color: barColor,
+                                  fontVariant: ["tabular-nums"],
+                                },
+                              ]}
+                            >
+                              {Math.round(pct)}%
+                            </Text>
+                          </View>
+                        </View>
+                        <View
+                          style={[
+                            styles.progressTrack,
+                            { backgroundColor: theme.surface },
+                          ]}
+                        >
+                          <View
+                            style={[
+                              styles.progressFill,
+                              {
+                                width: `${clampedW}%`,
+                                backgroundColor: barColor,
+                              },
+                            ]}
+                          />
+                        </View>
+                        <View style={styles.budgetItemFooter}>
+                          <Text
+                            style={[
+                              styles.memberMeta,
+                              {
+                                color: theme.textSecondary,
+                                fontVariant: ["tabular-nums"],
+                              },
+                            ]}
+                          >
+                            {t.budgetSpent}:{" "}
+                            {formatCurrency(
+                              displayVm.convertBase(b.spent_base),
+                              displayVm.displayCurrency,
+                              lang,
+                            )}{" "}
+                            /{" "}
+                            {formatCurrency(
+                              displayVm.convertBase(b.budget),
+                              displayVm.displayCurrency,
+                              lang,
+                            )}
+                          </Text>
+                          <Text
+                            style={[
+                              styles.memberMeta,
+                              {
+                                color: isOver
+                                  ? theme.expense
+                                  : theme.textMuted,
+                                fontVariant: ["tabular-nums"],
+                              },
+                            ]}
+                          >
+                            {isOver
+                              ? `${t.budgetOver}: ${formatCurrency(
+                                  displayVm.convertBase(Math.abs(b.remaining)),
+                                  displayVm.displayCurrency,
+                                  lang,
+                                )}`
+                              : `${t.budgetRemaining}: ${formatCurrency(
+                                  displayVm.convertBase(b.remaining),
+                                  displayVm.displayCurrency,
+                                  lang,
+                                )}`}
+                          </Text>
+                        </View>
+                      </View>
+                    );
+                    if (isOwner && !detailVm.isEnded) {
+                      return (
+                        <Pressable
+                          key={b.id}
+                          accessibilityRole="button"
+                          onPress={() => {
+                            budgetsVm.clearError();
+                            setEditingBudget(b);
+                            setBudgetSheetOpen(true);
+                          }}
+                          style={({ pressed }) => [pressFeedback(pressed)]}
+                        >
+                          {rowInner}
+                        </Pressable>
+                      );
+                    }
+                    return <View key={b.id}>{rowInner}</View>;
+                  })}
+                </AppCard>
+              </>
+            )}
+          </View>
+        )}
+
+        {activeTab === "settle_up" && (
+          <View style={{ gap: 12 }}>
+            {settleVm.error && (
+              <Text style={[styles.errorText, { color: theme.expense }]}>
+                {settleVm.error}
+              </Text>
+            )}
+
+            <AppCard padded theme={theme} style={{ gap: 10 }}>
+              <Text
+                style={[styles.sectionSubTitle, { color: theme.textSecondary }]}
+              >
+                {t.balanceLabel}
+              </Text>
+              {(settleVm.data?.balances ?? []).map((bal) => {
+                const isCreditor = bal.balance > 0;
+                const isDebtor = bal.balance < 0;
+                const balColor = isCreditor
+                  ? theme.income
+                  : isDebtor
+                    ? theme.expense
+                    : theme.textMuted;
+                const balTag = isCreditor
+                  ? t.owedToYou
+                  : isDebtor
+                    ? t.youOwe
+                    : t.balanceLabel;
+                return (
+                  <View key={bal.user_id} style={styles.settleRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.memberName, { color: theme.text }]}>
+                        {resolveMemberName(bal.user_id)}
+                        {bal.has_left ? ` (${t.leftSectionLabel})` : ""}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.memberMeta,
+                          {
+                            color: theme.textSecondary,
+                            fontVariant: ["tabular-nums"],
+                          },
+                        ]}
+                      >
+                        {t.paidLabel}:{" "}
+                        {formatCurrency(
+                          bal.paid_by_total,
+                          trip.base_currency,
+                          lang,
+                        )}{" "}
+                        · {t.shareLabel}:{" "}
+                        {formatCurrency(bal.share, trip.base_currency, lang)}
+                      </Text>
+                    </View>
+                    <View style={{ alignItems: "flex-end" }}>
+                      <Text
+                        style={[
+                          styles.settleAmt,
+                          { color: balColor, fontVariant: ["tabular-nums"] },
+                        ]}
+                      >
+                        {balTag}:{" "}
+                        {formatCurrency(
+                          Math.abs(bal.balance),
+                          trip.base_currency,
+                          lang,
+                        )}
+                      </Text>
+                      {displayVm.displayCurrency !== trip.base_currency && (
+                        <Text
+                          style={[
+                            styles.memberMeta,
+                            {
+                              color: theme.textMuted,
+                              fontVariant: ["tabular-nums"],
+                            },
+                          ]}
+                        >
+                          ≈{" "}
+                          {formatCurrency(
+                            displayVm.convertBase(Math.abs(bal.balance)),
+                            displayVm.displayCurrency,
+                            lang,
+                          )}
+                        </Text>
+                      )}
+                    </View>
+                  </View>
+                );
+              })}
+            </AppCard>
+
+            <AppCard padded theme={theme} style={{ gap: 10 }}>
+              <Text
+                style={[styles.sectionSubTitle, { color: theme.textSecondary }]}
+              >
+                {t.transferLabel}
+              </Text>
+              {!settleVm.data || settleVm.data.transfers.length === 0 ? (
+                <Text style={[styles.hintText, { color: theme.textMuted }]}>
+                  {t.nothingToSettle}
+                </Text>
+              ) : (
+                settleVm.data.transfers.map((tr, idx) => (
+                  <View
+                    key={`${tr.from_user_id}-${tr.to_user_id}-${idx}`}
+                    style={styles.settleRow}
+                  >
+                    <Text
+                      style={[
+                        styles.memberName,
+                        { color: theme.text, flex: 1 },
+                      ]}
+                    >
+                      {resolveMemberName(tr.from_user_id)} →{" "}
+                      {resolveMemberName(tr.to_user_id)}
+                    </Text>
+                    <View style={{ alignItems: "flex-end" }}>
+                      <Text
+                        style={[
+                          styles.settleAmt,
+                          {
+                            color: theme.text,
+                            fontVariant: ["tabular-nums"],
+                          },
+                        ]}
+                      >
+                        {formatCurrency(
+                          tr.amount_base,
+                          trip.base_currency,
+                          lang,
+                        )}
+                      </Text>
+                      {displayVm.displayCurrency !== trip.base_currency && (
+                        <Text
+                          style={[
+                            styles.memberMeta,
+                            {
+                              color: theme.textMuted,
+                              fontVariant: ["tabular-nums"],
+                            },
+                          ]}
+                        >
+                          ≈{" "}
+                          {formatCurrency(
+                            displayVm.convertBase(tr.amount_base),
+                            displayVm.displayCurrency,
+                            lang,
+                          )}
+                        </Text>
+                      )}
+                    </View>
+                  </View>
+                ))
+              )}
+            </AppCard>
+          </View>
+        )}
       </ScrollView>
 
       {activeTab === "transactions" && !isDesktop && (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t.newTransaction}
+          accessibilityState={{ disabled: !detailVm.canAddTransactions }}
+          disabled={!detailVm.canAddTransactions}
           onPress={() => {
+            if (!detailVm.canAddTransactions) return;
             setEditingTxn(null);
             setTxnModalOpen(true);
           }}
           style={({ pressed }) => [
             styles.fab,
-            { backgroundColor: theme.action },
-            pressFeedback(pressed),
+            {
+              backgroundColor: detailVm.canAddTransactions
+                ? theme.action
+                : theme.borderStrong,
+              opacity: detailVm.canAddTransactions ? 1 : 0.55,
+            },
+            detailVm.canAddTransactions && pressFeedback(pressed),
           ]}
         >
           <Feather name="plus" size={22} color={theme.actionText} />
@@ -779,9 +1863,10 @@ export function TripDetailView({
           setEditingTxn(null);
         }}
         tripMode
+        tripEnded={!detailVm.canAddTransactions}
         tripName={trip.name}
         tripBaseCurrency={trip.base_currency}
-        tripMembers={members}
+        tripMembers={activeMembers}
         recorderUserId={currentUserId}
         editingTripTxn={editingTxn}
         onSubmitTrip={handleSubmitTxn}
@@ -793,6 +1878,49 @@ export function TripDetailView({
             : undefined
         }
         onLookupTripRate={displayVm.getRate}
+      />
+
+      <TransferOwnershipSheet
+        visible={transferOpen}
+        members={members}
+        currentOwnerUserId={trip.owner_user_id}
+        busy={ownershipVm.busy}
+        error={ownershipVm.error}
+        theme={theme}
+        t={t}
+        onClose={() => {
+          setTransferOpen(false);
+          ownershipVm.clearError();
+        }}
+        onConfirmTransfer={async (newOwnerId) =>
+          Boolean(await ownershipVm.transferOwnership(newOwnerId))
+        }
+      />
+
+      <TripBudgetFormSheet
+        visible={budgetSheetOpen}
+        editing={editingBudget}
+        categories={categories}
+        baseCurrency={trip.base_currency}
+        saving={budgetsVm.saving}
+        error={budgetsVm.error}
+        theme={theme}
+        t={t}
+        onClose={() => {
+          setBudgetSheetOpen(false);
+          setEditingBudget(null);
+          budgetsVm.clearError();
+        }}
+        onSubmit={async (input) =>
+          editingBudget
+            ? budgetsVm.updateBudget(editingBudget.id, input)
+            : budgetsVm.createBudget(input)
+        }
+        onDelete={
+          editingBudget
+            ? (bid) => budgetsVm.deleteBudget(bid)
+            : undefined
+        }
       />
     </View>
   );
@@ -904,14 +2032,21 @@ const styles = StyleSheet.create({
   progressTrack: { height: 7, borderRadius: 4, overflow: "hidden" },
   progressFill: { height: "100%", borderRadius: 4 },
   budgetCaption: { fontSize: 11, textAlign: "right" },
-  segmented: { flexDirection: "row", borderRadius: 12, padding: 4, gap: 4 },
+  segmented: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    borderRadius: 12,
+    padding: 4,
+    gap: 4,
+  },
   segBtn: {
-    flex: 1,
+    flexGrow: 1,
+    paddingHorizontal: 8,
     paddingVertical: 8,
     borderRadius: 9,
     alignItems: "center",
   },
-  segText: { fontSize: 13, fontWeight: "700" },
+  segText: { fontSize: 12, fontWeight: "700" },
   filterBar: { flexDirection: "row", alignItems: "center", gap: 8 },
   dateFilterInput: {
     flex: 1,
@@ -973,6 +2108,85 @@ const styles = StyleSheet.create({
   confirmRow: { gap: 10 },
   confirmText: { fontSize: 13, fontWeight: "700" },
   errorText: { fontSize: 14, fontWeight: "600", marginTop: 12 },
+  endedPill: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  endedPillText: { fontSize: 11, fontWeight: "700" },
+  endedBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  endedBannerText: { fontSize: 12, fontWeight: "600", flex: 1 },
+  leftSection: {
+    borderTopWidth: 1,
+    paddingTop: 10,
+    marginTop: 4,
+    gap: 8,
+  },
+  leftSectionTitle: { fontSize: 12, fontWeight: "700" },
+  hintText: { fontSize: 12, textAlign: "center" },
+  budgetHeroCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 16,
+    gap: 6,
+  },
+  budgetHeroTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  budgetHeroLabel: {
+    color: "#A5D8DC",
+    fontSize: 12,
+    fontWeight: "700",
+    textTransform: "uppercase",
+  },
+  budgetHeroValue: { color: "#F4FAFA", fontSize: 22, fontWeight: "800" },
+  budgetHeroSub: { color: "#86B9BE", fontSize: 12 },
+  sectionSubTitle: {
+    fontSize: 12,
+    fontWeight: "700",
+    textTransform: "uppercase",
+  },
+  budgetItem: { gap: 6 },
+  budgetItemHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  budgetItemTitle: { fontSize: 14, fontWeight: "700", flex: 1 },
+  budgetRightCluster: { flexDirection: "row", alignItems: "center", gap: 6 },
+  budgetStatusPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  budgetStatusText: { fontSize: 11, fontWeight: "700" },
+  budgetPctText: { fontSize: 12, fontWeight: "700" },
+  budgetItemFooter: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  settleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    paddingVertical: 4,
+  },
+  settleAmt: { fontSize: 13, fontWeight: "700" },
   fab: {
     position: "absolute",
     right: 18,

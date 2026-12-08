@@ -479,6 +479,7 @@ function AppShell() {
         categories={catVM.categories}
         baseCurrency={settings.currency}
         submitError={txVM.error}
+        endedTrips={tripsVM.trips}
         theme={theme}
         t={t}
         onClose={() => setModalOpen(false)}

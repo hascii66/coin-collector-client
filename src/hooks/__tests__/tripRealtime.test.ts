@@ -2,6 +2,7 @@ import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { TRIP_POLL_INTERVAL_MS, useTripDetail } from '../useTripDetail';
 import { useTripTransactions } from '../useTripTransactions';
+import { __resetTripRealtimeForTest } from '../../services/tripRealtime';
 import { tripService } from '../../services/tripService';
 import * as apiClient from '../../services/apiClient';
 import * as networkHook from '../useNetworkStatus';
@@ -15,10 +16,38 @@ interface MockChannel {
   statusCb: StatusCallback | null;
   on: jest.Mock;
   subscribe: jest.Mock;
+  unsubscribe: jest.Mock;
 }
 
 const mockChannels: MockChannel[] = [];
 const mockRemoveChannel = jest.fn(async () => 'ok');
+
+class FakeBroadcastChannel {
+  static buses = new Map<string, Set<FakeBroadcastChannel>>();
+  name: string;
+  onmessage: ((ev: MessageEvent) => void) | null = null;
+  constructor(name: string) {
+    this.name = name;
+    let set = FakeBroadcastChannel.buses.get(name);
+    if (!set) {
+      set = new Set();
+      FakeBroadcastChannel.buses.set(name, set);
+    }
+    set.add(this);
+  }
+  postMessage(data: unknown) {
+    const set = FakeBroadcastChannel.buses.get(this.name);
+    if (!set) return;
+    for (const peer of set) {
+      if (peer !== this) {
+        peer.onmessage?.({ data } as MessageEvent);
+      }
+    }
+  }
+  close() {
+    FakeBroadcastChannel.buses.get(this.name)?.delete(this);
+  }
+}
 
 jest.mock('../../services/supabase', () => ({
   isSupabaseConfigured: true,
@@ -30,6 +59,7 @@ jest.mock('../../services/supabase', () => ({
         statusCb: null,
         on: jest.fn(),
         subscribe: jest.fn(),
+        unsubscribe: jest.fn(),
       };
       ch.on.mockImplementation(
         (_type: string, cfg: { table: string; filter: string }, cb: PgHandler) => {
@@ -107,7 +137,15 @@ describe('Trip Realtime & Polling Fallback', () => {
     jest.useFakeTimers();
     jest.clearAllMocks();
     mockChannels.length = 0;
+    FakeBroadcastChannel.buses.clear();
+    (globalThis as unknown as { BroadcastChannel: unknown }).BroadcastChannel =
+      FakeBroadcastChannel;
+    __resetTripRealtimeForTest();
     onlineState = true;
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'visible',
+    });
 
     jest.spyOn(networkHook, 'useNetworkStatus').mockImplementation(() => ({
       isOnline: onlineState,
@@ -134,6 +172,7 @@ describe('Trip Realtime & Polling Fallback', () => {
   });
 
   afterEach(() => {
+    __resetTripRealtimeForTest();
     jest.useRealTimers();
     jest.restoreAllMocks();
   });
@@ -260,6 +299,161 @@ describe('Trip Realtime & Polling Fallback', () => {
     });
     expect(mockedTripSvc.getTrip).toHaveBeenCalledTimes(1);
 
+    hook.unmount();
+  });
+
+  it('isolates two simultaneous tripId channels and reference-counts shared unmounts', async () => {
+    const h1 = mountWithProps(({ id }: { id: string }) => useTripDetail(id, true), {
+      id: 'trip-1',
+    });
+    const h2 = mountWithProps(({ id }: { id: string }) => useTripTransactions(id, true), {
+      id: 'trip-1',
+    });
+    const h3 = mountWithProps(({ id }: { id: string }) => useTripDetail(id, true), {
+      id: 'trip-2',
+    });
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(mockChannels).toHaveLength(2);
+    expect(mockChannels.map((c) => c.name)).toEqual(['trip:trip-1', 'trip:trip-2']);
+
+    mockedTripSvc.getTrip.mockClear();
+    await act(async () => {
+      mockChannels[0].listeners[0].cb();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(mockedTripSvc.getTrip).toHaveBeenCalledTimes(1);
+    expect(mockedTripSvc.getTrip).toHaveBeenCalledWith('trip-1');
+
+    // First unmount for trip-1 leaves shared channel active; second unsubscribes & removes it.
+    h1.unmount();
+    expect(mockChannels[0].unsubscribe).not.toHaveBeenCalled();
+    h2.unmount();
+    expect(mockChannels[0].unsubscribe).toHaveBeenCalledTimes(1);
+    expect(mockRemoveChannel).toHaveBeenCalledWith(mockChannels[0]);
+
+    h3.unmount();
+    expect(mockChannels[1].unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('pauses polling while hidden, refetches and reconnects CLOSED channel on visibilitychange >30s, and unsubscribes on beforeunload', async () => {
+    const hook = mountWithProps(
+      ({ id }: { id: string }) => useTripDetail(id, true),
+      { id: 'trip-1' }
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    const ch1 = mockChannels[0];
+    act(() => {
+      ch1.statusCb?.('CLOSED');
+    });
+    expect(hook.current().realtimeStatus).toBe('polling');
+
+    // Hide tab -> polling timer pauses to save quota
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'hidden',
+    });
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    mockedTripSvc.getTrip.mockClear();
+    await act(async () => {
+      jest.advanceTimersByTime(35_000);
+      await Promise.resolve();
+    });
+    expect(mockedTripSvc.getTrip).not.toHaveBeenCalled();
+
+    // Return visible after >30s -> forces refetch + reconnects CLOSED channel
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'visible',
+    });
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(mockedTripSvc.getTrip).toHaveBeenCalledTimes(1);
+    expect(ch1.unsubscribe).toHaveBeenCalledTimes(1);
+    expect(mockChannels).toHaveLength(2);
+    const chReconnected = mockChannels[1];
+
+    // Status pill transitions: CHANNEL_ERROR -> polling -> SUBSCRIBED -> live
+    act(() => {
+      chReconnected.statusCb?.('CHANNEL_ERROR');
+    });
+    expect(hook.current().realtimeStatus).toBe('polling');
+    act(() => {
+      chReconnected.statusCb?.('SUBSCRIBED');
+    });
+    expect(hook.current().realtimeStatus).toBe('live');
+
+    // beforeunload cleanly unsubscribes & removes active channel
+    act(() => {
+      window.dispatchEvent(new Event('beforeunload'));
+    });
+    expect(chReconnected.unsubscribe).toHaveBeenCalled();
+    expect(mockRemoveChannel).toHaveBeenCalledWith(chReconnected);
+
+    hook.unmount();
+  });
+
+  it('dedupes polling timer via BroadcastChannel when sibling tab is live for same trip', async () => {
+    const hook = mountWithProps(
+      ({ id }: { id: string }) => useTripDetail(id, true),
+      { id: 'trip-1' }
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    const siblingBus = new FakeBroadcastChannel('cc-trip-realtime');
+    const ch = mockChannels[0];
+
+    act(() => {
+      ch.statusCb?.('CHANNEL_ERROR');
+    });
+    expect(hook.current().realtimeStatus).toBe('polling');
+
+    // Sibling tab announces it is live -> status pill updates & local polling timer stops
+    act(() => {
+      siblingBus.postMessage({ type: 'live', tripId: 'trip-1', tabId: 'sibling-tab-1' });
+    });
+    expect(hook.current().realtimeStatus).toBe('live_other_tab');
+
+    mockedTripSvc.getTrip.mockClear();
+    await act(async () => {
+      jest.advanceTimersByTime(TRIP_POLL_INTERVAL_MS * 2);
+      await Promise.resolve();
+    });
+    expect(mockedTripSvc.getTrip).not.toHaveBeenCalled();
+
+    // Sibling tab closes -> falls back to polling
+    act(() => {
+      siblingBus.postMessage({
+        type: 'unsubscribed',
+        tripId: 'trip-1',
+        tabId: 'sibling-tab-1',
+      });
+    });
+    expect(hook.current().realtimeStatus).toBe('polling');
+
+    await act(async () => {
+      jest.advanceTimersByTime(TRIP_POLL_INTERVAL_MS);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(mockedTripSvc.getTrip).toHaveBeenCalledTimes(1);
+
+    siblingBus.close();
     hook.unmount();
   });
 });

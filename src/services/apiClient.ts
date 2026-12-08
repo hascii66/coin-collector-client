@@ -311,6 +311,25 @@ function buildOptimisticResult<T>(
     return { result: member as T, record: member };
   }
 
+  if (op === 'create_trip_budget' || op === 'update_trip_budget') {
+    const tripId = segs[3] ? decodeURIComponent(segs[3]) : '';
+    const amount = Number(obj.amount ?? 0);
+    const budget: Record<string, unknown> = {
+      id,
+      trip_id: tripId,
+      category_id: (obj.category_id as string | null | undefined) ?? null,
+      name: obj.category_id ? '' : 'Overall',
+      color: '',
+      budget: amount,
+      spent_base: 0,
+      remaining: amount,
+      percentage: 0,
+      created_at: now,
+      updated_at: now,
+    };
+    return { result: budget as T, record: budget };
+  }
+
   const record: Record<string, unknown> = {
     ...obj,
     id,

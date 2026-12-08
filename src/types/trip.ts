@@ -12,6 +12,10 @@ export interface Trip {
   base_currency: string;
   budget_amount: number | null;
   is_active: boolean;
+  ended_at?: string | null;
+  transferred_from_user_id?: string | null;
+  is_ended?: boolean;
+  can_add_transactions?: boolean;
   created_at?: string;
   updated_at?: string;
 }
@@ -32,6 +36,7 @@ export interface TripMember {
   invited_email: string | null;
   display_name?: string;
   joined_at: string | null;
+  left_at?: string | null;
   created_at?: string;
 }
 
@@ -104,4 +109,46 @@ export interface TripFXRateResponse {
   rate: number;
   date: string;
   source: string;
+}
+
+export interface TripBudget {
+  id: string;
+  trip_id: string;
+  category_id: string | null;
+  name: string;
+  color: string;
+  budget: number;
+  spent_base: number;
+  remaining: number;
+  percentage: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface UpsertTripBudgetRequest {
+  category_id: string | null;
+  amount: number;
+}
+
+export interface SettleUpMemberBalance {
+  user_id: string;
+  display_name?: string;
+  paid_by_total: number;
+  share: number;
+  balance: number;
+  has_left?: boolean;
+}
+
+export interface SettleUpEntry {
+  from_user_id: string;
+  to_user_id: string;
+  amount_base: number;
+}
+
+export interface SettleUpResponse {
+  trip_id: string;
+  base_currency: string;
+  total_spent: number;
+  balances: SettleUpMemberBalance[];
+  transfers: SettleUpEntry[];
 }

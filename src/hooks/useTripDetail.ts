@@ -1,27 +1,37 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { invalidateOfflineCache } from "../services/apiClient";
-import {
-  isRealtimeErrorStatus,
-  subscribeTripRealtime,
-  type TripChannelStatus,
-  type TripRealtimeStatus,
-} from "../services/tripRealtime";
+import { useCallback, useEffect, useState } from "react";
+import type { TripRealtimeStatus } from "../services/tripRealtime";
 import { tripService } from "../services/tripService";
-import { isTempId } from "../utils/offlineQueueEngine";
-import { useNetworkStatus } from "./useNetworkStatus";
+import { getTodayISO } from "../utils/dateRange";
+import {
+  TRIP_POLL_INTERVAL_MS,
+  useTripRealtimeSync,
+} from "./useTripRealtimeSync";
 import type {
+  Trip,
   TripDetail,
   TripMember,
   TripTotals,
   UpsertTripRequest,
 } from "../types/trip";
 
-export const TRIP_POLL_INTERVAL_MS = 30_000;
+export { TRIP_POLL_INTERVAL_MS };
+
+export function isTripEnded(
+  trip: Pick<Trip, "is_ended" | "ended_at" | "end_date" | "is_active"> | null | undefined,
+): boolean {
+  if (!trip) return false;
+  if (typeof trip.is_ended === "boolean") return trip.is_ended;
+  if (!trip.is_active || Boolean(trip.ended_at)) return true;
+  if (trip.end_date && trip.end_date < getTodayISO()) return true;
+  return false;
+}
 
 export interface TripDetailViewModel {
   detail: TripDetail | null;
   members: TripMember[];
   totals: TripTotals;
+  isEnded: boolean;
+  canAddTransactions: boolean;
   loading: boolean;
   error: string | null;
   realtimeStatus: TripRealtimeStatus;
@@ -41,12 +51,9 @@ export function useTripDetail(
   tripId: string | null,
   enabled = true,
 ): TripDetailViewModel {
-  const { isOnline } = useNetworkStatus();
   const [detail, setDetail] = useState<TripDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [channelStatus, setChannelStatus] =
-    useState<TripChannelStatus>("JOINING");
 
   const refresh = useCallback(async () => {
     if (!enabled || !tripId) {
@@ -65,59 +72,18 @@ export function useTripDetail(
     }
   }, [enabled, tripId]);
 
-  const refreshRef = useRef(refresh);
-  refreshRef.current = refresh;
-
   useEffect(() => {
     void refresh();
   }, [refresh]);
 
-  // Subscribe to trip_members + trip_transactions while TripDetailView is mounted and online.
-  useEffect(() => {
-    if (!enabled || !tripId || !isOnline || isTempId(tripId)) {
-      setChannelStatus("CLOSED");
-      return;
-    }
-    setChannelStatus("JOINING");
-    const cachePrefix = `/api/v1/trips/${encodeURIComponent(tripId)}`;
-    const handleChange = () => {
-      void invalidateOfflineCache(cachePrefix).finally(() => {
-        void refreshRef.current();
-      });
-    };
-    return subscribeTripRealtime(tripId, {
-      onTransactionsChange: handleChange,
-      onMembersChange: handleChange,
-      onStatus: setChannelStatus,
-    });
-  }, [enabled, tripId, isOnline]);
-
-  // 30s polling fallback when channel errors/closes or device is offline.
-  useEffect(() => {
-    if (!enabled || !tripId || isTempId(tripId)) return;
-    const needsPolling = !isOnline || isRealtimeErrorStatus(channelStatus);
-    if (!needsPolling) return;
-
-    const cachePrefix = `/api/v1/trips/${encodeURIComponent(tripId)}`;
-    const timer = setInterval(() => {
-      if (isOnline) {
-        void invalidateOfflineCache(cachePrefix).finally(() => {
-          void refreshRef.current();
-        });
-      } else {
-        void refreshRef.current();
-      }
-    }, TRIP_POLL_INTERVAL_MS);
-
-    return () => clearInterval(timer);
-  }, [enabled, tripId, isOnline, channelStatus]);
-
-  const realtimeStatus: TripRealtimeStatus =
-    !isOnline || isTempId(tripId)
-      ? "offline"
-      : channelStatus === "SUBSCRIBED"
-        ? "live"
-        : "polling";
+  const realtimeStatus = useTripRealtimeSync({
+    tripId,
+    enabled,
+    cachePrefix: tripId ? `/api/v1/trips/${encodeURIComponent(tripId)}` : "",
+    listenTransactions: true,
+    listenMembers: true,
+    onRefresh: refresh,
+  });
 
   const updateTrip = useCallback(
     async (input: UpsertTripRequest): Promise<boolean> => {
@@ -148,10 +114,19 @@ export function useTripDetail(
     }
   }, [tripId]);
 
+  const ended = isTripEnded(detail);
+  const canAddTransactions = detail
+    ? typeof detail.can_add_transactions === "boolean"
+      ? detail.can_add_transactions && !ended
+      : !ended
+    : false;
+
   return {
     detail,
     members: detail?.members ?? [],
     totals: detail?.totals ?? EMPTY_TOTALS,
+    isEnded: ended,
+    canAddTransactions,
     loading,
     error,
     realtimeStatus,

@@ -242,6 +242,33 @@ export interface Translations {
   newTripTransaction: string;
   editTripTransaction: string;
   tripFormContextNote: string;
+  tripEndedBadge: string;
+  endTrip: string;
+  transferOwnership: string;
+  transferOwnershipFirst: string;
+  tripEndedNoNewTxn: string;
+  personalDateInEndedTripNote: string;
+  newOwnerLabel: string;
+  confirmTransfer: string;
+  confirmEndTrip: string;
+  confirmLeave: string;
+  leftSectionLabel: string;
+  settleUpTab: string;
+  spentOfTotalBudgeted: string;
+  paidLabel: string;
+  shareLabel: string;
+  balanceLabel: string;
+  owedToYou: string;
+  youOwe: string;
+  transferLabel: string;
+  nothingToSettle: string;
+  addTripBudget: string;
+  editTripBudget: string;
+  overallLabel: string;
+  perCategoryLabel: string;
+  tripCategoryTradeoffHint: string;
+  realtimeLiveOtherTab: string;
+  tripActiveBadge: string;
 }
 
 const EN: Translations = {
@@ -494,11 +521,39 @@ const EN: Translations = {
   aboutSection: "About",
   tripsLimitationsTitle: "Shared Trips Limitations",
   tripsLimitationsBody:
-    "Trip owners cannot leave a trip (ownership transfer is not supported yet). Email invites, split/settle-up, and recurring trip rules are out of scope.",
+    "Owners must transfer ownership before leaving when other accepted members remain. Email invites, split/settle-up, and recurring trip rules are out of scope.",
   newTripTransaction: "New Trip Transaction",
   editTripTransaction: "Edit Trip Transaction",
   tripFormContextNote:
     "Shared trip entry · Automatically synced to your ledger",
+  tripEndedBadge: "Ended",
+  endTrip: "End trip",
+  transferOwnership: "Transfer ownership",
+  transferOwnershipFirst: "Transfer ownership first",
+  tripEndedNoNewTxn: "This trip has ended — no new transactions",
+  personalDateInEndedTripNote:
+    "Trips ended — this will be a personal transaction",
+  newOwnerLabel: "New owner",
+  confirmTransfer: "Confirm transfer",
+  confirmEndTrip: "Confirm end trip",
+  confirmLeave: "Confirm leave",
+  leftSectionLabel: "Left",
+  settleUpTab: "Settle-up",
+  spentOfTotalBudgeted: "Spent of Total Budgeted",
+  paidLabel: "Paid",
+  shareLabel: "Share",
+  balanceLabel: "Balance",
+  owedToYou: "Owed to you",
+  youOwe: "You owe",
+  transferLabel: "Transfer",
+  nothingToSettle: "Nothing to settle",
+  addTripBudget: "Add trip budget",
+  editTripBudget: "Edit trip budget",
+  overallLabel: "Overall",
+  perCategoryLabel: "Per category",
+  tripCategoryTradeoffHint: "Uses trip owner's categories as canonical in v1",
+  realtimeLiveOtherTab: "Live (other tab)",
+  tripActiveBadge: "Active",
 };
 
 const TH: Translations = {
@@ -748,11 +803,38 @@ const TH: Translations = {
   aboutSection: "เกี่ยวกับ",
   tripsLimitationsTitle: "ข้อจำกัดของทริปร่วมกัน",
   tripsLimitationsBody:
-    "เจ้าของทริปไม่สามารถออกจากทริปได้ (ยังไม่รองรับการโอนสิทธิ์) ยังไม่รองรับการส่งอีเมล การหารบิล/เคลียร์ยอด และรายการเกิดซ้ำในทริป",
+    "เจ้าของทริปต้องโอนสิทธิ์ก่อนออกหากยังมีสมาชิกอื่นอยู่ ยังไม่รองรับการส่งอีเมล การหารบิล/เคลียร์ยอด และรายการเกิดซ้ำในทริป",
   newTripTransaction: "เพิ่มรายการในทริป",
   editTripTransaction: "แก้ไขรายการในทริป",
   tripFormContextNote:
     "บันทึกในทริปร่วมกัน · ซิงก์เข้าบัญชีส่วนตัวของคุณอัตโนมัติ",
+  tripEndedBadge: "สิ้นสุดแล้ว",
+  endTrip: "สิ้นสุดทริป",
+  transferOwnership: "โอนสิทธิ์เจ้าของ",
+  transferOwnershipFirst: "ต้องโอนสิทธิ์เจ้าของทริปก่อน",
+  tripEndedNoNewTxn: "ทริปนี้สิ้นสุดแล้ว — ไม่สามารถเพิ่มรายการใหม่ได้",
+  personalDateInEndedTripNote: "ทริปสิ้นสุดแล้ว — รายการนี้จะเป็นรายการส่วนตัว",
+  newOwnerLabel: "เจ้าของใหม่",
+  confirmTransfer: "ยืนยันการโอนสิทธิ์",
+  confirmEndTrip: "ยืนยันสิ้นสุดทริป",
+  confirmLeave: "ยืนยันออกจากทริป",
+  leftSectionLabel: "ออกแล้ว",
+  settleUpTab: "เคลียร์ยอด",
+  spentOfTotalBudgeted: "ใช้ไปจากงบรวมที่ตั้งไว้",
+  paidLabel: "จ่ายไป",
+  shareLabel: "ส่วนแบ่ง",
+  balanceLabel: "ยอดสุทธิ",
+  owedToYou: "ต้องได้รับคืน",
+  youOwe: "ต้องจ่ายคืน",
+  transferLabel: "โอนเงิน",
+  nothingToSettle: "ไม่มียอดค้างเคลียร์",
+  addTripBudget: "เพิ่มงบทริป",
+  editTripBudget: "แก้ไขงบทริป",
+  overallLabel: "ภาพรวม",
+  perCategoryLabel: "แยกตามหมวดหมู่",
+  tripCategoryTradeoffHint: "ใช้หมวดหมู่ของเจ้าของทริปเป็นหลัก (v1)",
+  realtimeLiveOtherTab: "เรียลไทม์ (แท็บอื่น)",
+  tripActiveBadge: "กำลังใช้งาน",
 };
 
 export function getTranslations(lang: AppLanguage): Translations {

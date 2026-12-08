@@ -1,20 +1,25 @@
 import { apiRequest } from "./apiClient";
 import type {
   PendingTripInviteItem,
+  SettleUpResponse,
   Trip,
+  TripBudget,
   TripDetail,
   TripFXRateResponse,
   TripInvite,
   TripMember,
   TripSummary,
   TripTransaction,
+  UpsertTripBudgetRequest,
   UpsertTripRequest,
   UpsertTripTransactionRequest,
 } from "../types/trip";
 
 export const tripService = {
-  listTrips(): Promise<TripSummary[]> {
-    return apiRequest<TripSummary[]>("/api/v1/trips");
+  listTrips(includeLeft = false): Promise<TripSummary[]> {
+    return apiRequest<TripSummary[]>(
+      includeLeft ? "/api/v1/trips?include_left=true" : "/api/v1/trips",
+    );
   },
 
   listPendingInvites(): Promise<PendingTripInviteItem[]> {
@@ -57,6 +62,30 @@ export const tripService = {
     return apiRequest<void>(`/api/v1/trips/${encodeURIComponent(tripId)}`, {
       method: "DELETE",
     });
+  },
+
+  transferOwnership(tripId: string, newOwnerUserId: string): Promise<Trip> {
+    return apiRequest<Trip>(
+      `/api/v1/trips/${encodeURIComponent(tripId)}/transfer-ownership`,
+      {
+        method: "POST",
+        body: JSON.stringify({ new_owner_user_id: newOwnerUserId }),
+      },
+    );
+  },
+
+  leaveTrip(tripId: string): Promise<void> {
+    return apiRequest<void>(
+      `/api/v1/trips/${encodeURIComponent(tripId)}/leave`,
+      { method: "POST" },
+    );
+  },
+
+  endTrip(tripId: string): Promise<Trip> {
+    return apiRequest<Trip>(
+      `/api/v1/trips/${encodeURIComponent(tripId)}/end`,
+      { method: "POST" },
+    );
   },
 
   inviteMember(tripId: string, email: string): Promise<TripInvite> {
@@ -149,6 +178,52 @@ export const tripService = {
     });
     return apiRequest<TripFXRateResponse>(
       `/api/v1/trips/${encodeURIComponent(tripId)}/fx?${params.toString()}`,
+    );
+  },
+
+  listTripBudgets(tripId: string): Promise<TripBudget[]> {
+    return apiRequest<TripBudget[]>(
+      `/api/v1/trips/${encodeURIComponent(tripId)}/budgets`,
+    );
+  },
+
+  createTripBudget(
+    tripId: string,
+    input: UpsertTripBudgetRequest,
+  ): Promise<TripBudget> {
+    return apiRequest<TripBudget>(
+      `/api/v1/trips/${encodeURIComponent(tripId)}/budgets`,
+      {
+        method: "POST",
+        body: JSON.stringify(input),
+      },
+    );
+  },
+
+  updateTripBudget(
+    tripId: string,
+    budgetId: string,
+    input: UpsertTripBudgetRequest,
+  ): Promise<TripBudget> {
+    return apiRequest<TripBudget>(
+      `/api/v1/trips/${encodeURIComponent(tripId)}/budgets/${encodeURIComponent(budgetId)}`,
+      {
+        method: "PUT",
+        body: JSON.stringify(input),
+      },
+    );
+  },
+
+  deleteTripBudget(tripId: string, budgetId: string): Promise<void> {
+    return apiRequest<void>(
+      `/api/v1/trips/${encodeURIComponent(tripId)}/budgets/${encodeURIComponent(budgetId)}`,
+      { method: "DELETE" },
+    );
+  },
+
+  getSettleUp(tripId: string): Promise<SettleUpResponse> {
+    return apiRequest<SettleUpResponse>(
+      `/api/v1/trips/${encodeURIComponent(tripId)}/settle-up`,
     );
   },
 };

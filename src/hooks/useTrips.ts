@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { tripService } from "../services/tripService";
+import { isTripEnded } from "./useTripDetail";
 import type {
   PendingTripInviteItem,
   Trip,
@@ -45,7 +46,17 @@ export function useTrips(
           .listPendingInvites()
           .catch(() => [] as PendingTripInviteItem[]),
       ]);
-      const safe = Array.isArray(list) ? list : [];
+      const safe = (Array.isArray(list) ? list : []).map((tr) => {
+        const ended = isTripEnded(tr);
+        return {
+          ...tr,
+          is_ended: ended,
+          can_add_transactions:
+            typeof tr.can_add_transactions === "boolean"
+              ? tr.can_add_transactions && !ended
+              : !ended,
+        };
+      });
       setTrips(safe);
       setPendingInvites(Array.isArray(invitesRes) ? invitesRes : []);
     } catch (e) {
