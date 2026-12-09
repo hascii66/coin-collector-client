@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 import { StatusBar } from "expo-status-bar";
+import { LockScreen } from "./src/components/LockScreen";
 import { PendingRecurringSheet } from "./src/components/PendingRecurringSheet";
 import { PendingInvitesSheet } from "./src/components/PendingInvitesSheet";
 import { PendingTripInviteBanner } from "./src/components/PendingTripInviteBanner";
@@ -18,7 +19,13 @@ import { SplashScreen } from "./src/components/SplashScreen";
 import { SyncStatusBar } from "./src/components/SyncStatusBar";
 import { NavigationShell, type AppTab } from "./src/components/TabBar";
 import { TransactionFormModal } from "./src/components/TransactionFormModal";
-import { useAuthViewModel } from "./src/hooks/useAuthViewModel";
+import { LockProvider, useAppLock } from "./src/hooks/useAppLock";
+import { useAccountFilter } from "./src/hooks/useAccountFilter";
+import { useAccounts } from "./src/hooks/useAccounts";
+import {
+  useAuthViewModel,
+  type AuthViewModel,
+} from "./src/hooks/useAuthViewModel";
 import { useBudgets } from "./src/hooks/useBudgets";
 import { useCategoriesViewModel } from "./src/hooks/useCategoriesViewModel";
 import { NetworkProvider } from "./src/hooks/useNetworkStatus";
@@ -35,6 +42,7 @@ import { useSearch } from "./src/hooks/useSearch";
 import { useSettingsViewModel } from "./src/hooks/useSettingsViewModel";
 import { useTransactionsViewModel } from "./src/hooks/useTransactionsViewModel";
 import { useTrips } from "./src/hooks/useTrips";
+import { AccountsView } from "./src/views/AccountsView";
 import { AuthView } from "./src/views/AuthView";
 import { BudgetsView } from "./src/views/BudgetsView";
 import { CategoriesView } from "./src/views/CategoriesView";
@@ -52,37 +60,75 @@ const APP_ICON = require("./assets/icon.png");
 export default function App() {
   return (
     <NetworkProvider>
-      <AppShell />
+      <AuthLockedRoot />
     </NetworkProvider>
   );
 }
 
-function AppShell() {
+function AuthLockedRoot() {
+  const authVM = useAuthViewModel();
+  return (
+    <LockProvider authed={Boolean(authVM.user)}>
+      <AppShell authVM={authVM} />
+    </LockProvider>
+  );
+}
+
+function AppShell({ authVM }: { authVM: AuthViewModel }) {
   const [tab, setTab] = useState<AppTab>("transactions");
   const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
   const [invitesSheetOpen, setInvitesSheetOpen] = useState(false);
   const [showRecurring, setShowRecurring] = useState(false);
+  const [showAccounts, setShowAccounts] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<TransactionDTO | null>(null);
 
   const { width } = useWindowDimensions();
   const isDesktop = width >= 768;
 
-  const authVM = useAuthViewModel();
+  const lockVM = useAppLock();
   const settingsVM = useSettingsViewModel();
   const { theme, t, settings } = settingsVM;
   const authed = Boolean(authVM.user);
 
-  const txVM = useTransactionsViewModel(authed, settings.firstDayOfMonth);
+  const accountsVM = useAccounts(authed);
+  const accountFilterVM = useAccountFilter();
+
+  useEffect(() => {
+    if (
+      accountFilterVM.selectedAccountId !== "all" &&
+      accountsVM.accounts.length > 0 &&
+      !accountsVM.accounts.some(
+        (a) => a.id === accountFilterVM.selectedAccountId,
+      )
+    ) {
+      accountFilterVM.resetFilter();
+    }
+  }, [
+    accountsVM.accounts,
+    accountFilterVM.selectedAccountId,
+    accountFilterVM.resetFilter,
+  ]);
+
+  const txVM = useTransactionsViewModel(
+    authed,
+    settings.firstDayOfMonth,
+    accountFilterVM.activeAccountId,
+  );
   const catVM = useCategoriesViewModel(authed);
-  const searchVM = useSearch(authed && tab === "search");
+  const searchVM = useSearch(
+    authed && tab === "search",
+    accountFilterVM.activeAccountId,
+  );
   const budVM = useBudgets(
     authed && (tab === "budgets" || tab === "reports"),
     settings.firstDayOfMonth,
+    accountFilterVM.activeAccountId,
   );
   const repVM = useReportsViewModel(
     authed && tab === "reports",
     settings.firstDayOfMonth,
+    accountFilterVM.activeAccountId,
   );
   const tripsVM = useTrips(authed, authVM.user?.id, authVM.user?.email);
   const recVM = useRecurring(authed && tab === "settings" && showRecurring);
@@ -97,6 +143,7 @@ function AppShell() {
     clearRecurringPreviewCache();
     void txVM.refresh();
     void catVM.refresh();
+    void accountsVM.refresh();
     if (tab === "transactions") void upcoming7VM.refresh(true);
     if (tab === "search") void searchVM.refresh();
     if (tab === "budgets" || tab === "reports") void budVM.refresh();
@@ -111,6 +158,7 @@ function AppShell() {
     showRecurring,
     txVM.refresh,
     catVM.refresh,
+    accountsVM.refresh,
     upcoming7VM.refresh,
     searchVM.refresh,
     budVM.refresh,
@@ -143,8 +191,11 @@ function AppShell() {
   const handleTempIdReconciled = useCallback(
     (tempId: string, realId: string) => {
       setSelectedTripId((curr) => (curr === tempId ? realId : curr));
+      if (accountFilterVM.selectedAccountId === tempId) {
+        accountFilterVM.setSelectedAccountId(realId);
+      }
     },
-    [],
+    [accountFilterVM.selectedAccountId, accountFilterVM.setSelectedAccountId],
   );
 
   const offlineVM = useOfflineQueue(
@@ -196,6 +247,19 @@ function AppShell() {
     return () => clearTimeout(timer);
   }, [authVM.loading]);
 
+  // Track user interactions on web (throttled 30s inside useAppLock) while unlocked.
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof window === "undefined") return;
+    if (!authed || lockVM.lockState === "locked") return;
+    const onAct = () => lockVM.recordActivity();
+    window.addEventListener("pointerdown", onAct, { passive: true });
+    window.addEventListener("keydown", onAct, { passive: true });
+    return () => {
+      window.removeEventListener("pointerdown", onAct);
+      window.removeEventListener("keydown", onAct);
+    };
+  }, [authed, lockVM.lockState, lockVM.recordActivity]);
+
   const handleSelectTab = (next: AppTab) => {
     setTab(next);
     if (next !== "trips") {
@@ -203,6 +267,7 @@ function AppShell() {
     }
     if (next !== "settings") {
       setShowRecurring(false);
+      setShowAccounts(false);
     }
   };
 
@@ -249,6 +314,9 @@ function AppShell() {
         <TransactionsView
           vm={txVM}
           categories={catVM.categories}
+          accounts={accountsVM.accounts}
+          selectedAccountId={accountFilterVM.selectedAccountId}
+          onSelectAccount={accountFilterVM.setSelectedAccountId}
           upcomingItems={upcoming7VM.items}
           pendingVM={pendingVM}
           currency={settings.currency}
@@ -268,6 +336,9 @@ function AppShell() {
         <SearchView
           vm={searchVM}
           categories={catVM.categories}
+          accounts={accountsVM.accounts}
+          selectedAccountId={accountFilterVM.selectedAccountId}
+          onSelectAccount={accountFilterVM.setSelectedAccountId}
           currency={settings.currency}
           lang={settings.language}
           theme={theme}
@@ -312,10 +383,23 @@ function AppShell() {
             onRefresh={() => void tripsVM.refresh()}
           />
         ))}
+      {tab === "accounts" && (
+        <AccountsView
+          vm={accountsVM}
+          currency={settings.currency}
+          lang={settings.language}
+          theme={theme}
+          t={t}
+          isDesktop={isDesktop}
+        />
+      )}
       {tab === "budgets" && (
         <BudgetsView
           vm={budVM}
           categories={catVM.categories}
+          accounts={accountsVM.accounts}
+          selectedAccountId={accountFilterVM.selectedAccountId}
+          onSelectAccount={accountFilterVM.setSelectedAccountId}
           currency={settings.currency}
           lang={settings.language}
           theme={theme}
@@ -331,6 +415,9 @@ function AppShell() {
           vm={repVM}
           budgets={budVM.items}
           categories={catVM.categories}
+          accounts={accountsVM.accounts}
+          selectedAccountId={accountFilterVM.selectedAccountId}
+          onSelectAccount={accountFilterVM.setSelectedAccountId}
           firstDayOfMonth={settings.firstDayOfMonth}
           currency={settings.currency}
           lang={settings.language}
@@ -340,12 +427,23 @@ function AppShell() {
         />
       )}
       {tab === "settings" &&
-        (showRecurring ? (
+        (showAccounts ? (
+          <AccountsView
+            vm={accountsVM}
+            currency={settings.currency}
+            lang={settings.language}
+            theme={theme}
+            t={t}
+            isDesktop={isDesktop}
+            onBack={() => setShowAccounts(false)}
+          />
+        ) : showRecurring ? (
           <RecurringView
             vm={recVM}
             previewVM={preview30VM}
             pendingVM={pendingVM}
             categories={catVM.categories}
+            accounts={accountsVM.accounts}
             currency={settings.currency}
             firstDayOfMonth={settings.firstDayOfMonth}
             lang={settings.language}
@@ -356,6 +454,7 @@ function AppShell() {
             onChanged={() => {
               void txVM.refresh();
               void catVM.refresh();
+              void accountsVM.refresh();
               void preview30VM.refresh(true);
               void upcoming7VM.refresh(true);
             }}
@@ -363,10 +462,15 @@ function AppShell() {
         ) : (
           <SettingsView
             vm={settingsVM}
+            lockVm={lockVM}
             userEmail={authVM.user.email}
             isDesktop={isDesktop}
-            onSignOut={authVM.signOut}
+            onSignOut={async () => {
+              await lockVM.clearLockOnSignOut();
+              await authVM.signOut();
+            }}
             onOpenRecurring={() => setShowRecurring(true)}
+            onOpenAccounts={() => setShowAccounts(true)}
             onOpenCategories={() => setTab("categories")}
             onOpenBudgets={() => setTab("budgets")}
           />
@@ -374,8 +478,16 @@ function AppShell() {
     </View>
   );
 
+  const isLocked = authed && lockVM.lockState === "locked";
+
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: theme.ground }]}>
+    <SafeAreaView
+      style={[styles.root, { backgroundColor: theme.ground }]}
+      onStartShouldSetResponderCapture={() => {
+        if (!isLocked) lockVM.recordActivity();
+        return false;
+      }}
+    >
       <StatusBar style={theme.mode === "dark" ? "light" : "dark"} />
 
       {isDesktop ? (
@@ -393,6 +505,31 @@ function AppShell() {
           />
           <View style={styles.desktopMain}>
             <SyncStatusBar vm={offlineVM} theme={theme} t={t} />
+            {accountsVM.showDefaultAccountToast && (
+              <View
+                style={[
+                  styles.defaultToastBar,
+                  {
+                    backgroundColor: theme.actionSoft,
+                    borderBottomColor: theme.border,
+                  },
+                ]}
+              >
+                <Feather name="info" size={14} color={theme.actionInk} />
+                <Text
+                  style={[styles.defaultToastText, { color: theme.actionInk }]}
+                >
+                  {t.backfilledDefaultAccountToast}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={accountsVM.dismissDefaultAccountToast}
+                  hitSlop={8}
+                >
+                  <Feather name="x" size={15} color={theme.actionInk} />
+                </Pressable>
+              </View>
+            )}
             <PendingTripInviteBanner
               count={tripsVM.pendingInvites.length}
               theme={theme}
@@ -450,6 +587,31 @@ function AppShell() {
           </View>
 
           <SyncStatusBar vm={offlineVM} theme={theme} t={t} />
+          {accountsVM.showDefaultAccountToast && (
+            <View
+              style={[
+                styles.defaultToastBar,
+                {
+                  backgroundColor: theme.actionSoft,
+                  borderBottomColor: theme.border,
+                },
+              ]}
+            >
+              <Feather name="info" size={14} color={theme.actionInk} />
+              <Text
+                style={[styles.defaultToastText, { color: theme.actionInk }]}
+              >
+                {t.backfilledDefaultAccountToast}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={accountsVM.dismissDefaultAccountToast}
+                hitSlop={8}
+              >
+                <Feather name="x" size={15} color={theme.actionInk} />
+              </Pressable>
+            </View>
+          )}
           <PendingTripInviteBanner
             count={tripsVM.pendingInvites.length}
             theme={theme}
@@ -477,6 +639,8 @@ function AppShell() {
         visible={modalOpen}
         editing={editingTx}
         categories={catVM.categories}
+        accounts={accountsVM.accounts}
+        defaultAccountId={accountsVM.defaultAccount?.id}
         baseCurrency={settings.currency}
         submitError={txVM.error}
         endedTrips={tripsVM.trips}
@@ -489,6 +653,7 @@ function AppShell() {
             : await txVM.addTransaction(input);
           if (ok) {
             clearComparisonCache();
+            void accountsVM.refresh();
             if (tab === "search") void searchVM.refresh();
             if (tab === "reports") void repVM.refresh();
             if (tab === "budgets" || tab === "reports") void budVM.refresh();
@@ -498,6 +663,7 @@ function AppShell() {
         onDelete={async (id) => {
           await txVM.deleteTransaction(id);
           clearComparisonCache();
+          void accountsVM.refresh();
           if (tab === "search") void searchVM.refresh();
           if (tab === "reports") void repVM.refresh();
           if (tab === "budgets" || tab === "reports") void budVM.refresh();
@@ -523,6 +689,20 @@ function AppShell() {
         onAccept={tripsVM.acceptInvite}
         onDecline={tripsVM.declineInvite}
       />
+
+      {isLocked && (
+        <View style={styles.lockLayer}>
+          <SyncStatusBar vm={offlineVM} theme={theme} t={t} />
+          <View style={styles.lockOverlayBody}>
+            <LockScreen
+              vm={lockVM}
+              theme={theme}
+              t={t}
+              onSignOut={authVM.signOut}
+            />
+          </View>
+        </View>
+      )}
     </SafeAreaView>
   );
 }
@@ -565,4 +745,26 @@ const styles = StyleSheet.create({
   mobileBody: { flex: 1, minHeight: 0, overflow: "hidden" },
   workspace: { flex: 1, width: "100%", minHeight: 0 },
   workspaceDesktop: { maxWidth: 1120 },
+  lockLayer: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 100,
+  },
+  lockOverlayBody: {
+    flex: 1,
+    position: "relative",
+  },
+  defaultToastBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    width: "100%",
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+  },
+  defaultToastText: { flex: 1, fontSize: 12, fontWeight: "700" },
 });

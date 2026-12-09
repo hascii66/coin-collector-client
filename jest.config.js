@@ -19,6 +19,10 @@ module.exports = {
     '^react-native$': '<rootDir>/src/test/mocks/reactNativeMock.ts',
     '^@react-native-async-storage/async-storage$': '<rootDir>/src/test/mocks/asyncStorageMock.ts',
     '^@react-native-community/netinfo$': '<rootDir>/src/test/mocks/netInfoMock.ts',
+    '^expo-crypto$': '<rootDir>/src/test/mocks/expoCryptoMock.ts',
+    '^expo-local-authentication$': '<rootDir>/src/test/mocks/expoLocalAuthMock.ts',
+    '^expo-secure-store$': '<rootDir>/src/test/mocks/expoSecureStoreMock.ts',
+    '\\.(png|jpg|jpeg|gif|webp|svg)$': '<rootDir>/src/test/mocks/assetMock.ts',
   },
   setupFilesAfterEnv: ['<rootDir>/src/test/setup.ts'],
   collectCoverageFrom: [

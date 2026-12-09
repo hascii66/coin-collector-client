@@ -30,7 +30,11 @@ export interface ReportsViewModel {
   refresh: () => Promise<void>;
 }
 
-export function useReportsViewModel(enabled: boolean, firstDayOfMonth: number): ReportsViewModel {
+export function useReportsViewModel(
+  enabled: boolean,
+  firstDayOfMonth: number,
+  accountId?: string | null,
+): ReportsViewModel {
   const [mode, setMode] = useState<ReportMode>('monthly');
   const [date, setDateState] = useState<string>(() => getTodayISO());
   const [month, setMonth] = useState<string>(() => getCurrentMonthKey());
@@ -59,13 +63,13 @@ export function useReportsViewModel(enabled: boolean, firstDayOfMonth: number): 
     setError(null);
     try {
       if (mode === 'daily') {
-        const res = await reportService.daily(date);
+        const res = await reportService.daily(date, accountId);
         if (requestGuardRef.current.isLatest(reqId)) setDaily(res);
       } else if (mode === 'monthly') {
-        const res = await reportService.monthly(month, firstDayOfMonth);
+        const res = await reportService.monthly(month, firstDayOfMonth, accountId);
         if (requestGuardRef.current.isLatest(reqId)) setMonthly(res);
       } else {
-        const res = await reportService.yearly(year);
+        const res = await reportService.yearly(year, accountId);
         if (requestGuardRef.current.isLatest(reqId)) setYearly(res);
       }
     } catch (e) {
@@ -77,7 +81,7 @@ export function useReportsViewModel(enabled: boolean, firstDayOfMonth: number): 
         setLoading(false);
       }
     }
-  }, [enabled, mode, date, month, year, firstDayOfMonth]);
+  }, [enabled, mode, date, month, year, firstDayOfMonth, accountId]);
 
   useEffect(() => {
     void refresh();

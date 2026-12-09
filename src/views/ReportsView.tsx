@@ -1,6 +1,7 @@
 import React, { useMemo } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
+import { AccountFilterChips } from "../components/AccountFilterChips";
 import { BarChart, type BarItem } from "../components/BarChart";
 import { BudgetProgressRow } from "../components/BudgetProgressRow";
 import {
@@ -29,6 +30,7 @@ import {
   type Translations,
 } from "../utils/i18n";
 import type { ReportsViewModel } from "../hooks/useReportsViewModel";
+import type { AccountDTO } from "../types/account";
 import type { BudgetStatusDTO } from "../types/budget";
 import type { CategoryDTO } from "../types/category";
 import type { AppLanguage } from "../types/settings";
@@ -38,6 +40,9 @@ interface ReportsViewProps {
   vm: ReportsViewModel;
   budgets?: BudgetStatusDTO[];
   categories?: CategoryDTO[];
+  accounts?: AccountDTO[];
+  selectedAccountId?: string;
+  onSelectAccount?: (accountId: string | "all") => void;
   firstDayOfMonth?: number;
   currency: string;
   lang: AppLanguage;
@@ -65,6 +70,9 @@ export function ReportsView({
   vm,
   budgets = [],
   categories = [],
+  accounts = [],
+  selectedAccountId = "all",
+  onSelectAccount,
   firstDayOfMonth = 1,
   currency,
   lang,
@@ -80,6 +88,8 @@ export function ReportsView({
     compMode,
     compPeriod,
     firstDayOfMonth,
+    "prev",
+    selectedAccountId === "all" ? undefined : selectedAccountId,
   );
 
   const categoryMap = useMemo(() => {
@@ -297,6 +307,16 @@ export function ReportsView({
           </Pressable>
         </View>
       </View>
+
+      {accounts.length > 0 && onSelectAccount && (
+        <AccountFilterChips
+          accounts={accounts}
+          selectedId={selectedAccountId}
+          onSelect={onSelectAccount}
+          theme={theme}
+          t={t}
+        />
+      )}
 
       {vm.mode === "daily" && (
         <View

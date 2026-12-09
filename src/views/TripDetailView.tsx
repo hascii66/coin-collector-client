@@ -4,24 +4,27 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 import { BarChart } from "../components/BarChart";
 import { AppButton, AppCard, AppChip } from "../components/common";
 import { CreateTripSheet } from "../components/CreateTripSheet";
+import { DatePickerField } from "../components/DatePickerField";
 import { InviteMemberSheet } from "../components/InviteMemberSheet";
 import { SkeletonRows } from "../components/SkeletonRows";
 import { TransactionFormModal } from "../components/TransactionFormModal";
 import { TransferOwnershipSheet } from "../components/TransferOwnershipSheet";
 import { TripBudgetFormSheet } from "../components/TripBudgetFormSheet";
+import { TripExportSheet } from "../components/TripExportSheet";
 import { TripTransactionDetailSheet } from "../components/TripTransactionDetailSheet";
 import { TripTransactionRow } from "../components/TripTransactionRow";
 import { useDisplayCurrency } from "../hooks/useDisplayCurrency";
 import { useSettleUp } from "../hooks/useSettleUp";
 import { useTripBudgets } from "../hooks/useTripBudgets";
+import { useDatePicker } from "../hooks/useDatePicker";
 import { useTripDetail } from "../hooks/useTripDetail";
+import { useTripExport } from "../hooks/useTripExport";
 import { useTripMembers } from "../hooks/useTripMembers";
 import { useTripOwnership } from "../hooks/useTripOwnership";
 import { useTripTransactions } from "../hooks/useTripTransactions";
@@ -73,6 +76,7 @@ export function TripDetailView({
   const [inviteOpen, setInviteOpen] = useState(false);
   const [editTripOpen, setEditTripOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const [budgetSheetOpen, setBudgetSheetOpen] = useState(false);
   const [editingBudget, setEditingBudget] = useState<TripBudget | null>(null);
   const [confirmDeleteTrip, setConfirmDeleteTrip] = useState(false);
@@ -93,11 +97,14 @@ export function TripDetailView({
   }, [detailVm.refresh, onTripChanged]);
 
   const txnsVm = useTripTransactions(tripId, true, handleMutated);
+  const filterFromPicker = useDatePicker(txnsVm.from, txnsVm.setFrom);
+  const filterToPicker = useDatePicker(txnsVm.to, txnsVm.setTo);
   const membersVm = useTripMembers(tripId, handleMutated);
   const ownershipVm = useTripOwnership(tripId, handleMutated);
 
   const trip = detailVm.detail;
   const isOwner = Boolean(trip && trip.owner_user_id === currentUserId);
+  const exportVm = useTripExport(tripId, t, trip?.start_date);
   const budgetsVm = useTripBudgets(
     tripId,
     isOwner,
@@ -214,7 +221,7 @@ export function TripDetailView({
     { key: "budgets", label: t.navBudgets },
     { key: "settle_up", label: t.settleUpTab },
     { key: "members", label: t.membersTab },
-    ...(isOwner ? [{ key: "settings" as const, label: t.settingsTab }] : []),
+    { key: "settings", label: t.settingsTab },
   ];
 
   const resolveMemberName = (uid: string) => {
@@ -570,40 +577,47 @@ export function TripDetailView({
               </View>
             )}
             <View style={styles.filterBar}>
-              <TextInput
-                style={[
-                  styles.dateFilterInput,
-                  {
-                    backgroundColor: theme.card,
-                    borderColor: theme.border,
-                    color: theme.text,
-                  },
-                ]}
-                placeholder={t.startDateLabel}
-                placeholderTextColor={theme.textMuted}
-                value={txnsVm.from}
-                onChangeText={txnsVm.setFrom}
-              />
-              <TextInput
-                style={[
-                  styles.dateFilterInput,
-                  {
-                    backgroundColor: theme.card,
-                    borderColor: theme.border,
-                    color: theme.text,
-                  },
-                ]}
-                placeholder={t.endDateLabel}
-                placeholderTextColor={theme.textMuted}
-                value={txnsVm.to}
-                onChangeText={txnsVm.setTo}
-              />
+              <View style={styles.filterPickerCol}>
+                <DatePickerField
+                  label={t.searchFromLabel}
+                  todayLabel={t.today}
+                  yesterdayLabel={t.yesterday}
+                  doneLabel={t.done}
+                  placeholder={t.allDates}
+                  picker={filterFromPicker}
+                  theme={theme}
+                  allowFuture
+                  showQuickChips={false}
+                />
+              </View>
+              <View style={styles.filterPickerCol}>
+                <DatePickerField
+                  label={t.searchToLabel}
+                  todayLabel={t.today}
+                  yesterdayLabel={t.yesterday}
+                  doneLabel={t.done}
+                  placeholder={t.allDates}
+                  picker={filterToPicker}
+                  theme={theme}
+                  allowFuture
+                  showQuickChips={false}
+                />
+              </View>
               {Boolean(txnsVm.from || txnsVm.to) && (
                 <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t.cancel}
                   onPress={txnsVm.clearFilters}
-                  style={[styles.clearFilterBtn, { borderColor: theme.border }]}
+                  style={({ pressed }) => [
+                    styles.clearFilterBtn,
+                    {
+                      backgroundColor: theme.card,
+                      borderColor: theme.border,
+                    },
+                    pressFeedback(pressed),
+                  ]}
                 >
-                  <Feather name="x" size={14} color={theme.textSecondary} />
+                  <Feather name="x" size={16} color={theme.textSecondary} />
                 </Pressable>
               )}
               {isDesktop && (
@@ -1242,7 +1256,7 @@ export function TripDetailView({
           </View>
         )}
 
-        {activeTab === "settings" && isOwner && (
+        {activeTab === "settings" && (
           <View
             style={[
               styles.listCard,
@@ -1255,100 +1269,116 @@ export function TripDetailView({
             ]}
           >
             <AppButton
-              label={t.editTrip}
-              icon="edit-2"
+              label={t.exportTrip}
+              icon="download"
               variant="soft"
               fullWidth
-              theme={theme}
-              onPress={() => setEditTripOpen(true)}
-            />
-
-            <AppButton
-              label={t.transferOwnership}
-              icon="repeat"
-              variant="soft"
-              fullWidth
-              disabled={otherAcceptedMembers.length === 0 || ownershipVm.busy}
               theme={theme}
               onPress={() => {
-                ownershipVm.clearError();
-                setTransferOpen(true);
+                exportVm.clearFeedback();
+                setExportOpen(true);
               }}
             />
 
-            {ownershipVm.confirming?.type === "end" ? (
-              <View style={styles.confirmRow}>
-                <Text style={[styles.confirmText, { color: theme.expense }]}>
-                  {t.confirmEndTrip}
-                </Text>
-                <View style={{ flexDirection: "row", gap: 8 }}>
-                  <AppButton
-                    label={t.cancel}
-                    variant="outline"
-                    size="sm"
-                    disabled={ownershipVm.busy}
-                    theme={theme}
-                    onPress={() => ownershipVm.setConfirming(null)}
-                  />
-                  <AppButton
-                    label={t.endTrip}
-                    variant="danger"
-                    size="sm"
-                    loading={ownershipVm.busy}
-                    theme={theme}
-                    onPress={() => void ownershipVm.endTrip()}
-                  />
-                </View>
-              </View>
-            ) : (
-              <AppButton
-                label={detailVm.isEnded ? t.tripEndedBadge : t.endTrip}
-                icon="flag"
-                variant="dangerSoft"
-                fullWidth
-                disabled={detailVm.isEnded || ownershipVm.busy}
-                theme={theme}
-                onPress={() => ownershipVm.setConfirming({ type: "end" })}
-              />
-            )}
+            {isOwner && (
+              <>
+                <AppButton
+                  label={t.editTrip}
+                  icon="edit-2"
+                  variant="soft"
+                  fullWidth
+                  theme={theme}
+                  onPress={() => setEditTripOpen(true)}
+                />
 
-            {ownershipVm.error && (
-              <Text style={[styles.errorText, { color: theme.expense }]}>
-                {ownershipVm.error}
-              </Text>
-            )}
+                <AppButton
+                  label={t.transferOwnership}
+                  icon="repeat"
+                  variant="soft"
+                  fullWidth
+                  disabled={otherAcceptedMembers.length === 0 || ownershipVm.busy}
+                  theme={theme}
+                  onPress={() => {
+                    ownershipVm.clearError();
+                    setTransferOpen(true);
+                  }}
+                />
 
-            {!confirmDeleteTrip ? (
-              <AppButton
-                label={t.deleteTrip}
-                icon="trash-2"
-                variant="dangerSoft"
-                fullWidth
-                theme={theme}
-                onPress={() => setConfirmDeleteTrip(true)}
-              />
-            ) : (
-              <View style={styles.confirmRow}>
-                <Text style={[styles.confirmText, { color: theme.expense }]}>
-                  {t.confirmDelete}
-                </Text>
-                <View style={{ flexDirection: "row", gap: 8 }}>
+                {ownershipVm.confirming?.type === "end" ? (
+                  <View style={styles.confirmRow}>
+                    <Text style={[styles.confirmText, { color: theme.expense }]}>
+                      {t.confirmEndTrip}
+                    </Text>
+                    <View style={{ flexDirection: "row", gap: 8 }}>
+                      <AppButton
+                        label={t.cancel}
+                        variant="outline"
+                        size="sm"
+                        disabled={ownershipVm.busy}
+                        theme={theme}
+                        onPress={() => ownershipVm.setConfirming(null)}
+                      />
+                      <AppButton
+                        label={t.endTrip}
+                        variant="danger"
+                        size="sm"
+                        loading={ownershipVm.busy}
+                        theme={theme}
+                        onPress={() => void ownershipVm.endTrip()}
+                      />
+                    </View>
+                  </View>
+                ) : (
                   <AppButton
-                    label={t.cancel}
-                    variant="outline"
-                    size="sm"
+                    label={detailVm.isEnded ? t.tripEndedBadge : t.endTrip}
+                    icon="flag"
+                    variant="dangerSoft"
+                    fullWidth
+                    disabled={detailVm.isEnded || ownershipVm.busy}
                     theme={theme}
-                    onPress={() => setConfirmDeleteTrip(false)}
+                    onPress={() => ownershipVm.setConfirming({ type: "end" })}
                   />
+                )}
+
+                {ownershipVm.error && (
+                  <Text style={[styles.errorText, { color: theme.expense }]}>
+                    {ownershipVm.error}
+                  </Text>
+                )}
+
+                {!confirmDeleteTrip ? (
                   <AppButton
-                    label={t.delete}
-                    variant="danger"
-                    size="sm"
+                    label={t.deleteTrip}
+                    icon="trash-2"
+                    variant="dangerSoft"
+                    fullWidth
                     theme={theme}
-                    onPress={() => void handleDeleteTrip()}
+                    onPress={() => setConfirmDeleteTrip(true)}
                   />
-                </View>
-              </View>
+                ) : (
+                  <View style={styles.confirmRow}>
+                    <Text style={[styles.confirmText, { color: theme.expense }]}>
+                      {t.confirmDelete}
+                    </Text>
+                    <View style={{ flexDirection: "row", gap: 8 }}>
+                      <AppButton
+                        label={t.cancel}
+                        variant="outline"
+                        size="sm"
+                        theme={theme}
+                        onPress={() => setConfirmDeleteTrip(false)}
+                      />
+                      <AppButton
+                        label={t.delete}
+                        variant="danger"
+                        size="sm"
+                        theme={theme}
+                        onPress={() => void handleDeleteTrip()}
+                      />
+                    </View>
+                  </View>
+                )}
+              </>
             )}
           </View>
         )}
@@ -1922,6 +1952,18 @@ export function TripDetailView({
             : undefined
         }
       />
+
+      <TripExportSheet
+        visible={exportOpen}
+        tripName={trip.name}
+        vm={exportVm}
+        theme={theme}
+        t={t}
+        onClose={() => {
+          setExportOpen(false);
+          exportVm.clearFeedback();
+        }}
+      />
     </View>
   );
 }
@@ -2047,16 +2089,21 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   segText: { fontSize: 12, fontWeight: "700" },
-  filterBar: { flexDirection: "row", alignItems: "center", gap: 8 },
-  dateFilterInput: {
-    flex: 1,
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    fontSize: 12,
+  filterBar: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "flex-end",
+    gap: 8,
   },
-  clearFilterBtn: { padding: 8, borderRadius: 10, borderWidth: 1 },
+  filterPickerCol: { flex: 1, minWidth: 140 },
+  clearFilterBtn: {
+    minHeight: 46,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   addTxnBtn: {
     flexDirection: "row",
     alignItems: "center",

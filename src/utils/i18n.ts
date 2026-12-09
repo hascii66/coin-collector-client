@@ -269,6 +269,70 @@ export interface Translations {
   tripCategoryTradeoffHint: string;
   realtimeLiveOtherTab: string;
   tripActiveBadge: string;
+  appLocked: string;
+  enterPin: string;
+  useFaceId: string;
+  useFingerprint: string;
+  forgotPin: string;
+  wrongPin: string;
+  tooManyAttemptsTemplate: string;
+  securitySection: string;
+  lockModeLabel: string;
+  lockOff: string;
+  lockPin: string;
+  lockBiometric: string;
+  lockPinOrBiometric: string;
+  lockAfterLabel: string;
+  lockImmediately: string;
+  lockMinutesTemplate: string;
+  changePinLabel: string;
+  lockNowLabel: string;
+  setPinLabel: string;
+  confirmPinLabel: string;
+  currentPinLabel: string;
+  newPinLabel: string;
+  disableLockLabel: string;
+  pinsDoNotMatch: string;
+  enableBiometricUnlock: string;
+  biometricNotAvailable: string;
+  signOutToResetPin: string;
+  signOutResetPinBody: string;
+  exportTrip: string;
+  exportAsCsv: string;
+  exportAsJson: string;
+  dateRange: string;
+  allDates: string;
+  exporting: string;
+  exportReady: string;
+  exportFailed: string;
+  tripNotFound: string;
+  notTripMember: string;
+  accounts: string;
+  addAccount: string;
+  editAccount: string;
+  accountName: string;
+  accountKind: string;
+  accountKindCash: string;
+  accountKindBank: string;
+  accountKindCreditCard: string;
+  accountKindEwallet: string;
+  accountKindOther: string;
+  openingBalance: string;
+  defaultBadge: string;
+  setAsDefault: string;
+  archiveAction: string;
+  archivedBadge: string;
+  allAccounts: string;
+  requiresAnotherDefaultAccount: string;
+  uncategorized: string;
+  accountLabel: string;
+  showArchived: string;
+  confirmArchiveAccount: string;
+  emptyAccountsTitle: string;
+  emptyAccountsBody: string;
+  archivedSection: string;
+  backfilledDefaultAccountToast: string;
+  accountCurrencyMismatch: string;
 }
 
 const EN: Translations = {
@@ -554,6 +618,73 @@ const EN: Translations = {
   tripCategoryTradeoffHint: "Uses trip owner's categories as canonical in v1",
   realtimeLiveOtherTab: "Live (other tab)",
   tripActiveBadge: "Active",
+  appLocked: "App locked",
+  enterPin: "Enter PIN",
+  useFaceId: "Use Face ID",
+  useFingerprint: "Use fingerprint",
+  forgotPin: "Forgot PIN?",
+  wrongPin: "Wrong PIN",
+  tooManyAttemptsTemplate: "Too many attempts. Try again in {seconds}s",
+  securitySection: "Security",
+  lockModeLabel: "Lock mode",
+  lockOff: "Off",
+  lockPin: "PIN",
+  lockBiometric: "Biometric",
+  lockPinOrBiometric: "PIN or biometric",
+  lockAfterLabel: "Lock after",
+  lockImmediately: "Immediately",
+  lockMinutesTemplate: "{n} minutes",
+  changePinLabel: "Change PIN",
+  lockNowLabel: "Lock now",
+  setPinLabel: "Set PIN",
+  confirmPinLabel: "Confirm PIN",
+  currentPinLabel: "Current PIN",
+  newPinLabel: "New PIN",
+  disableLockLabel: "Disable lock",
+  pinsDoNotMatch: "PINs do not match",
+  enableBiometricUnlock: "Enable biometric unlock",
+  biometricNotAvailable: "Biometric not available on this device",
+  signOutToResetPin: "Sign out to reset PIN?",
+  signOutResetPinBody:
+    "Your data is on the server — signing out will clear the local lock only.",
+  exportTrip: "Export trip",
+  exportAsCsv: "Export as CSV",
+  exportAsJson: "Export as JSON",
+  dateRange: "Date range",
+  allDates: "All dates",
+  exporting: "Exporting…",
+  exportReady: "Export ready",
+  exportFailed: "Export failed",
+  tripNotFound: "Trip not found",
+  notTripMember: "You are not a member of this trip",
+  accounts: "Accounts",
+  addAccount: "Add account",
+  editAccount: "Edit account",
+  accountName: "Account name",
+  accountKind: "Kind",
+  accountKindCash: "Cash",
+  accountKindBank: "Bank",
+  accountKindCreditCard: "Credit card",
+  accountKindEwallet: "E-wallet",
+  accountKindOther: "Other",
+  openingBalance: "Opening balance",
+  defaultBadge: "Default",
+  setAsDefault: "Set as default",
+  archiveAction: "Archive",
+  archivedBadge: "Archived",
+  allAccounts: "All accounts",
+  requiresAnotherDefaultAccount: "Requires another default account",
+  uncategorized: "Uncategorized",
+  accountLabel: "Account",
+  showArchived: "Show archived",
+  confirmArchiveAccount: "Archive this account?",
+  emptyAccountsTitle: "No accounts yet",
+  emptyAccountsBody: "Create a wallet to track balances across accounts.",
+  archivedSection: "Archived",
+  backfilledDefaultAccountToast:
+    "We created a default account 'Main' for you. You can rename it in Accounts.",
+  accountCurrencyMismatch:
+    "Target account currency does not match this transaction's base currency.",
 };
 
 const TH: Translations = {
@@ -835,6 +966,74 @@ const TH: Translations = {
   tripCategoryTradeoffHint: "ใช้หมวดหมู่ของเจ้าของทริปเป็นหลัก (v1)",
   realtimeLiveOtherTab: "เรียลไทม์ (แท็บอื่น)",
   tripActiveBadge: "กำลังใช้งาน",
+  appLocked: "แอปถูกล็อก",
+  enterPin: "กรอกรหัส PIN",
+  useFaceId: "ใช้ Face ID",
+  useFingerprint: "ใช้ลายนิ้วมือ",
+  forgotPin: "ลืมรหัส PIN?",
+  wrongPin: "รหัส PIN ไม่ถูกต้อง",
+  tooManyAttemptsTemplate:
+    "ลองผิดหลายครั้งเกินไป กรุณาลองใหม่ในอีก {seconds} วินาที",
+  securitySection: "ความปลอดภัย",
+  lockModeLabel: "โหมดล็อก",
+  lockOff: "ปิด",
+  lockPin: "PIN",
+  lockBiometric: "ไบโอเมตริกซ์",
+  lockPinOrBiometric: "PIN หรือไบโอเมตริกซ์",
+  lockAfterLabel: "ล็อกอัตโนมัติหลังจาก",
+  lockImmediately: "ทันที",
+  lockMinutesTemplate: "{n} นาที",
+  changePinLabel: "เปลี่ยนรหัส PIN",
+  lockNowLabel: "ล็อกทันที",
+  setPinLabel: "ตั้งรหัส PIN",
+  confirmPinLabel: "ยืนยันรหัส PIN",
+  currentPinLabel: "รหัส PIN ปัจจุบัน",
+  newPinLabel: "รหัส PIN ใหม่",
+  disableLockLabel: "ปิดการล็อก",
+  pinsDoNotMatch: "รหัส PIN ไม่ตรงกัน",
+  enableBiometricUnlock: "เปิดใช้การปลดล็อกด้วยไบโอเมตริกซ์",
+  biometricNotAvailable: "อุปกรณ์นี้ไม่รองรับการยืนยันตัวตนด้วยไบโอเมตริกซ์",
+  signOutToResetPin: "ออกจากระบบเพื่อรีเซ็ตรหัส PIN?",
+  signOutResetPinBody:
+    "ข้อมูลของคุณอยู่บนเซิร์ฟเวอร์ — การออกจากระบบจะล้างเฉพาะการล็อกบนเครื่องนี้เท่านั้น",
+  exportTrip: "ส่งออกข้อมูลทริป",
+  exportAsCsv: "ส่งออกเป็น CSV",
+  exportAsJson: "ส่งออกเป็น JSON",
+  dateRange: "ช่วงวันที่",
+  allDates: "ทุกวันที่",
+  exporting: "กำลังส่งออก…",
+  exportReady: "ส่งออกสำเร็จ",
+  exportFailed: "ส่งออกไม่สำเร็จ",
+  tripNotFound: "ไม่พบทริปนี้",
+  notTripMember: "คุณไม่ได้เป็นสมาชิกของทริปนี้",
+  accounts: "บัญชี",
+  addAccount: "เพิ่มบัญชี",
+  editAccount: "แก้ไขบัญชี",
+  accountName: "ชื่อบัญชี",
+  accountKind: "ประเภท",
+  accountKindCash: "เงินสด",
+  accountKindBank: "ธนาคาร",
+  accountKindCreditCard: "บัตรเครดิต",
+  accountKindEwallet: "อีวอลเล็ต",
+  accountKindOther: "อื่นๆ",
+  openingBalance: "ยอดยกมา",
+  defaultBadge: "หลัก",
+  setAsDefault: "ตั้งเป็นบัญชีหลัก",
+  archiveAction: "เก็บถาวร",
+  archivedBadge: "เก็บถาวรแล้ว",
+  allAccounts: "ทุกบัญชี",
+  requiresAnotherDefaultAccount: "ต้องตั้งบัญชีอื่นเป็นบัญชีหลักก่อน",
+  uncategorized: "ไม่มีหมวดหมู่",
+  accountLabel: "บัญชี",
+  showArchived: "แสดงที่เก็บถาวร",
+  confirmArchiveAccount: "เก็บบัญชีนี้เข้าคลัง?",
+  emptyAccountsTitle: "ยังไม่มีบัญชี",
+  emptyAccountsBody: "สร้างกระเป๋าเงินเพื่อติดตามยอดคงเหลือแยกตามบัญชี",
+  archivedSection: "ที่เก็บถาวร",
+  backfilledDefaultAccountToast:
+    "ระบบได้สร้างบัญชีหลัก 'Main' ให้คุณแล้ว คุณสามารถเปลี่ยนชื่อได้ที่หน้าบัญชี",
+  accountCurrencyMismatch:
+    "สกุลเงินของบัญชีปลายทางไม่ตรงกับสกุลเงินหลักของรายการนี้",
 };
 
 export function getTranslations(lang: AppLanguage): Translations {

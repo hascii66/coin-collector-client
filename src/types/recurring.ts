@@ -5,6 +5,7 @@ export type RecurringFrequency = "daily" | "weekly" | "monthly" | "yearly";
 export interface RecurringRuleDTO {
   id: string;
   user_id: string;
+  account_id?: string | null;
   type: TransactionType;
   amount: number;
   category_id: string;
@@ -57,6 +58,7 @@ export interface PendingRecurringResponseDTO {
 }
 
 export interface UpsertRecurringRequestDTO {
+  account_id?: string | null;
   type: TransactionType;
   amount: number;
   category_id: string;

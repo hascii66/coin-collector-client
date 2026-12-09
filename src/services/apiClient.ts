@@ -1,13 +1,14 @@
-import { supabase } from './supabase';
-import { normalizeApiBaseUrl } from '../utils/mappers';
+import { supabase } from "./supabase";
+import { normalizeApiBaseUrl } from "../utils/mappers";
 import {
   createOfflineQueueEngine,
   detectEntityFromPath,
   detectQueueOp,
+  isTempId,
   type OfflineSyncState,
   type QueueExecuteResult,
-} from '../utils/offlineQueueEngine';
-import { platformOfflineStorage } from '../utils/offlineStorage';
+} from "../utils/offlineQueueEngine";
+import { platformOfflineStorage } from "../utils/offlineStorage";
 
 const API_BASE_URL = normalizeApiBaseUrl(process.env.EXPO_PUBLIC_API_BASE_URL);
 
@@ -22,14 +23,28 @@ export function initOfflineQueue(): Promise<void> {
   return offlineEngine.init();
 }
 
-export function subscribeOfflineQueue(listener: (state: OfflineSyncState) => void): () => void {
+export function subscribeOfflineQueue(
+  listener: (state: OfflineSyncState) => void,
+): () => void {
   return offlineEngine.subscribe(listener);
 }
 
 export function subscribeTempIdReconciled(
-  listener: (tempId: string, realId: string) => void
+  listener: (tempId: string, realId: string) => void,
 ): () => void {
   return offlineEngine.subscribeReconciled(listener);
+}
+
+export function subscribeAccountCacheInvalidated(
+  listener: () => void,
+): () => void {
+  return offlineEngine.subscribeAccountInvalidated(listener);
+}
+
+export function subscribeTransactionDetailInvalidated(
+  listener: (txIds: string[]) => void,
+): () => void {
+  return offlineEngine.subscribeTransactionDetailInvalidated(listener);
 }
 
 export function invalidateOfflineCache(prefix: string): Promise<void> {
@@ -47,7 +62,10 @@ export function clearOfflineData(): Promise<void> {
 function isLikelyNetworkError(err: unknown): boolean {
   if (!networkOnline) return true;
   if (err instanceof TypeError) return true;
-  if (err instanceof Error && /network|failed to fetch|offline|load failed/i.test(err.message)) {
+  if (
+    err instanceof Error &&
+    /network|failed to fetch|offline|load failed/i.test(err.message)
+  ) {
     return true;
   }
   return false;
@@ -57,22 +75,22 @@ const EXPIRY_SKEW_SECONDS = 30;
 let refreshInFlight: Promise<string | null> | null = null;
 
 function isPermanentAuthError(err: unknown): boolean {
-  if (!err || typeof err !== 'object') return false;
+  if (!err || typeof err !== "object") return false;
   const status = (err as { status?: unknown }).status;
-  return typeof status === 'number' && status >= 400 && status < 500;
+  return typeof status === "number" && status >= 400 && status < 500;
 }
 
 async function signOutLocally(): Promise<void> {
-  if (typeof supabase.auth.signOut !== 'function') return;
+  if (typeof supabase.auth.signOut !== "function") return;
   try {
-    await supabase.auth.signOut({ scope: 'local' });
+    await supabase.auth.signOut({ scope: "local" });
   } catch {
     // Ignore local sign-out cleanup failures.
   }
 }
 
 async function refreshAccessToken(): Promise<string | null> {
-  if (!networkOnline || typeof supabase.auth.refreshSession !== 'function') {
+  if (!networkOnline || typeof supabase.auth.refreshSession !== "function") {
     return null;
   }
   if (refreshInFlight) return refreshInFlight;
@@ -107,7 +125,7 @@ async function getValidAccessToken(): Promise<string | null> {
   const expiresAt = session.expires_at;
   if (
     networkOnline &&
-    typeof expiresAt === 'number' &&
+    typeof expiresAt === "number" &&
     expiresAt <= Math.floor(Date.now() / 1000) + EXPIRY_SKEW_SECONDS
   ) {
     const refreshed = await refreshAccessToken();
@@ -119,11 +137,11 @@ async function getValidAccessToken(): Promise<string | null> {
 async function fetchWithToken(
   path: string,
   init: RequestInit,
-  token: string
+  token: string,
 ): Promise<Response> {
   const headers: Record<string, string> = {
     Authorization: `Bearer ${token}`,
-    ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+    ...(init.body ? { "Content-Type": "application/json" } : {}),
     ...((init.headers as Record<string, string>) ?? {}),
   };
   return fetch(`${API_BASE_URL}${path}`, {
@@ -132,10 +150,13 @@ async function fetchWithToken(
   });
 }
 
-async function rawExecute(path: string, init: RequestInit = {}): Promise<QueueExecuteResult> {
+async function rawExecute(
+  path: string,
+  init: RequestInit = {},
+): Promise<QueueExecuteResult> {
   const token = await getValidAccessToken();
   if (!token) {
-    return { status: 401, error: 'Not authenticated' };
+    return { status: 401, error: "Not authenticated" };
   }
 
   let res = await fetchWithToken(path, init, token);
@@ -146,7 +167,7 @@ async function rawExecute(path: string, init: RequestInit = {}): Promise<QueueEx
     if (refreshed) {
       res = await fetchWithToken(path, init, refreshed);
     } else {
-      return { status: 401, error: 'Session expired. Please sign in again.' };
+      return { status: 401, error: "Session expired. Please sign in again." };
     }
   }
 
@@ -174,7 +195,7 @@ async function rawExecute(path: string, init: RequestInit = {}): Promise<QueueEx
 
   if (!res.ok) {
     const errMsg =
-      typeof parsed === 'object' && parsed !== null && 'error' in parsed
+      typeof parsed === "object" && parsed !== null && "error" in parsed
         ? String((parsed as { error: unknown }).error)
         : `Request failed (${res.status})`;
     return { status: res.status, error: errMsg };
@@ -183,8 +204,79 @@ async function rawExecute(path: string, init: RequestInit = {}): Promise<QueueEx
   return { status: res.status, data: parsed };
 }
 
+export class ApiHttpError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "ApiHttpError";
+    this.status = status;
+  }
+}
+
+export async function apiRequestRaw(
+  path: string,
+  init: RequestInit = {},
+): Promise<{
+  text: string;
+  contentType: string | null;
+  contentDisposition: string | null;
+}> {
+  if (!networkOnline) {
+    throw new ApiHttpError(0, "Offline — export requires a network connection");
+  }
+  const token = await getValidAccessToken();
+  if (!token) {
+    throw new ApiHttpError(401, "Not authenticated");
+  }
+
+  let res = await fetchWithToken(path, init, token);
+  if (res.status === 401 && networkOnline) {
+    const refreshed = await refreshAccessToken();
+    if (refreshed) {
+      res = await fetchWithToken(path, init, refreshed);
+    } else {
+      throw new ApiHttpError(401, "Session expired. Please sign in again.");
+    }
+  }
+
+  const text = await res.text();
+  const trimmed = text.trim();
+  if (/^<!doctype\s+html|^<html/i.test(trimmed)) {
+    throw new ApiHttpError(
+      res.status || 502,
+      `API error (${res.status}): received HTML instead of expected payload`,
+    );
+  }
+
+  if (!res.ok) {
+    let errMsg = `Request failed (${res.status})`;
+    if (trimmed) {
+      try {
+        const parsed = JSON.parse(trimmed) as { error?: unknown };
+        if (
+          parsed &&
+          typeof parsed === "object" &&
+          "error" in parsed &&
+          parsed.error
+        ) {
+          errMsg = String(parsed.error);
+        }
+      } catch {
+        errMsg = trimmed;
+      }
+    }
+    throw new ApiHttpError(res.status, errMsg);
+  }
+
+  return {
+    text,
+    contentType: res.headers.get("content-type"),
+    contentDisposition: res.headers.get("content-disposition"),
+  };
+}
+
 export async function syncOfflineQueue(
-  manual = false
+  manual = false,
 ): Promise<{ synced: number; dropped: number; remaining: number }> {
   if (!networkOnline) {
     const st = offlineEngine.getState();
@@ -194,44 +286,47 @@ export async function syncOfflineQueue(
     (item) =>
       rawExecute(item.path, {
         method: item.method,
-        ...(item.payload !== undefined && item.method !== 'DELETE'
+        ...(item.payload !== undefined && item.method !== "DELETE"
           ? { body: JSON.stringify(item.payload) }
           : {}),
       }),
-    { manual }
+    { manual },
   );
 }
 
 function normalizeCacheKey(path: string): string {
   // Strip dynamic tz_offset so cached reads match reliably across offline lookups.
-  return path.replace(/([?&])tz_offset=-?\d+&?/g, '$1').replace(/[?&]$/, '');
+  return path.replace(/([?&])tz_offset=-?\d+&?/g, "$1").replace(/[?&]$/, "");
 }
 
 function buildOptimisticResult<T>(
   op: string,
-  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  method: "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
   payload: unknown,
-  tempId?: string
+  tempId?: string,
 ): { result: T; record?: Record<string, unknown> } {
-  if (method === 'DELETE') {
+  if (method === "DELETE") {
     return { result: undefined as T };
   }
-  const obj = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : {};
-  const cleanPath = path.split('?')[0];
-  const segs = cleanPath.split('/').filter(Boolean);
+  const obj =
+    payload && typeof payload === "object"
+      ? (payload as Record<string, unknown>)
+      : {};
+  const cleanPath = path.split("?")[0];
+  const segs = cleanPath.split("/").filter(Boolean);
   const id = tempId ?? segs[segs.length - 1] ?? offlineEngine.nextTempId();
   const now = new Date().toISOString();
 
-  if (path === '/api/v1/recurring/presets/salary') {
+  if (path === "/api/v1/recurring/presets/salary") {
     const rule = {
       id,
-      user_id: 'offline',
-      type: 'income',
+      user_id: "offline",
+      type: "income",
       amount: Number(obj.amount || 0),
-      category_id: 'salary-preset',
-      note: String(obj.note || 'Salary'),
-      frequency: 'monthly',
+      category_id: "salary-preset",
+      note: String(obj.note || "Salary"),
+      frequency: "monthly",
       interval_count: 1,
       day_of_month: Number(obj.day_of_month || 1),
       start_date: String(obj.start_date || now.slice(0, 10)),
@@ -244,14 +339,14 @@ function buildOptimisticResult<T>(
     return { result: { rule, created: true } as T, record: rule };
   }
 
-  if (op === 'create_trip') {
+  if (op === "create_trip") {
     const trip: Record<string, unknown> = {
       id,
-      owner_user_id: 'offline',
-      name: String(obj.name || ''),
+      owner_user_id: "offline",
+      name: String(obj.name || ""),
       start_date: String(obj.start_date || now.slice(0, 10)),
       end_date: (obj.end_date as string | null | undefined) ?? null,
-      base_currency: String(obj.base_currency || 'THB'),
+      base_currency: String(obj.base_currency || "THB"),
       budget_amount: (obj.budget_amount as number | null | undefined) ?? null,
       is_active: true,
       created_at: now,
@@ -260,8 +355,8 @@ function buildOptimisticResult<T>(
     return { result: trip as T, record: trip };
   }
 
-  if (op === 'create_trip_transaction' || op === 'update_trip_transaction') {
-    const tripId = segs[3] ? decodeURIComponent(segs[3]) : '';
+  if (op === "create_trip_transaction" || op === "update_trip_transaction") {
+    const tripId = segs[3] ? decodeURIComponent(segs[3]) : "";
     const origAmt = Number(obj.original_amount ?? 0);
     const rate = Number(obj.exchange_rate ?? 1);
     const baseAmt =
@@ -272,8 +367,8 @@ function buildOptimisticResult<T>(
       ...obj,
       id,
       trip_id: tripId,
-      user_id: 'offline',
-      paid_by_user_id: String(obj.paid_by_user_id || 'offline'),
+      user_id: "offline",
+      paid_by_user_id: String(obj.paid_by_user_id || "offline"),
       amount: baseAmt,
       base_amount: baseAmt,
       created_at: now,
@@ -282,44 +377,44 @@ function buildOptimisticResult<T>(
     return { result: txn as T, record: txn };
   }
 
-  if (op === 'invite_trip_member') {
-    const tripId = segs[3] ? decodeURIComponent(segs[3]) : '';
+  if (op === "invite_trip_member") {
+    const tripId = segs[3] ? decodeURIComponent(segs[3]) : "";
     const member: Record<string, unknown> = {
       id,
       trip_id: tripId,
       user_id: null,
-      role: 'member',
-      status: 'pending',
-      invited_by_user_id: 'offline',
-      invited_email: String(obj.email || ''),
+      role: "member",
+      status: "pending",
+      invited_by_user_id: "offline",
+      invited_email: String(obj.email || ""),
       joined_at: null,
       created_at: now,
     };
     return { result: { member, created: true } as T, record: member };
   }
 
-  if (op === 'accept_trip_invite' || op === 'decline_trip_invite') {
-    const tripId = segs[3] ? decodeURIComponent(segs[3]) : '';
+  if (op === "accept_trip_invite" || op === "decline_trip_invite") {
+    const tripId = segs[3] ? decodeURIComponent(segs[3]) : "";
     const memberId = segs[5] ? decodeURIComponent(segs[5]) : id;
     const member: Record<string, unknown> = {
       id: memberId,
       trip_id: tripId,
-      role: 'member',
-      status: op === 'accept_trip_invite' ? 'accepted' : 'declined',
-      joined_at: op === 'accept_trip_invite' ? now : null,
+      role: "member",
+      status: op === "accept_trip_invite" ? "accepted" : "declined",
+      joined_at: op === "accept_trip_invite" ? now : null,
     };
     return { result: member as T, record: member };
   }
 
-  if (op === 'create_trip_budget' || op === 'update_trip_budget') {
-    const tripId = segs[3] ? decodeURIComponent(segs[3]) : '';
+  if (op === "create_trip_budget" || op === "update_trip_budget") {
+    const tripId = segs[3] ? decodeURIComponent(segs[3]) : "";
     const amount = Number(obj.amount ?? 0);
     const budget: Record<string, unknown> = {
       id,
       trip_id: tripId,
       category_id: (obj.category_id as string | null | undefined) ?? null,
-      name: obj.category_id ? '' : 'Overall',
-      color: '',
+      name: obj.category_id ? "" : "Overall",
+      color: "",
       budget: amount,
       spent_base: 0,
       remaining: amount,
@@ -330,10 +425,49 @@ function buildOptimisticResult<T>(
     return { result: budget as T, record: budget };
   }
 
+  if (op === "create_account") {
+    const opening = Number(obj.opening_balance ?? 0);
+    const account: Record<string, unknown> = {
+      id,
+      user_id: "offline",
+      name: String(obj.name || ""),
+      kind: String(obj.kind || "cash"),
+      currency: String(obj.currency || "THB"),
+      opening_balance: opening,
+      balance: opening,
+      is_default: Boolean(obj.is_default ?? false),
+      is_archived: false,
+      color: String(obj.color || "#1B7A82"),
+      created_at: now,
+      updated_at: now,
+    };
+    return { result: account as T, record: account };
+  }
+
+  if (op === "update_account") {
+    const accountId = segs[3] ? decodeURIComponent(segs[3]) : id;
+    const account: Record<string, unknown> = {
+      ...obj,
+      id: accountId,
+      updated_at: now,
+    };
+    return { result: account as T, record: account };
+  }
+
+  if (op === "set_default_account") {
+    const accountId = segs[3] ? decodeURIComponent(segs[3]) : "";
+    const account: Record<string, unknown> = {
+      id: accountId,
+      is_default: true,
+      updated_at: now,
+    };
+    return { result: account as T, record: account };
+  }
+
   const record: Record<string, unknown> = {
     ...obj,
     id,
-    user_id: 'offline',
+    user_id: "offline",
     created_at: now,
     updated_at: now,
   };
@@ -341,35 +475,86 @@ function buildOptimisticResult<T>(
 }
 
 async function enqueueOfflineWrite<T>(
-  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  method: "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
-  init: RequestInit
+  init: RequestInit,
 ): Promise<T> {
-  const cleanPath = path.split('?')[0];
+  const cleanPath = path.split("?")[0];
   const entity = detectEntityFromPath(path);
 
   // Never enqueue offline edits to trip-mirrored personal ledger transactions.
   if (
-    entity === 'transactions' &&
-    (method === 'PUT' || method === 'PATCH') &&
+    entity === "transactions" &&
+    (method === "PUT" || method === "PATCH") &&
     /^\/api\/v1\/transactions\/[^/]+$/.test(cleanPath)
   ) {
-    const txId = decodeURIComponent(cleanPath.split('/').pop() ?? '');
+    const txId = decodeURIComponent(cleanPath.split("/").pop() ?? "");
     if (txId && (await offlineEngine.isMirroredTransaction(txId))) {
-      throw new Error('Trip-mirrored transactions must be edited inside the trip');
+      throw new Error(
+        "Trip-mirrored transactions must be edited inside the trip",
+      );
     }
   }
 
-  const payload = typeof init.body === 'string' ? JSON.parse(init.body) : undefined;
+  const payload =
+    typeof init.body === "string" ? JSON.parse(init.body) : undefined;
+
+  // Defensively block editing account_id on already-synced transactions if it violates currency restriction.
+  if (
+    entity === "transactions" &&
+    (method === "PUT" || method === "PATCH") &&
+    /^\/api\/v1\/transactions\/[^/]+$/.test(cleanPath) &&
+    payload &&
+    typeof payload === "object" &&
+    typeof (payload as Record<string, unknown>).account_id === "string"
+  ) {
+    const txId = decodeURIComponent(cleanPath.split("/").pop() ?? "");
+    const targetAccountId = String(
+      (payload as Record<string, unknown>).account_id,
+    );
+    if (txId && !isTempId(txId)) {
+      const cachedAccounts =
+        (await offlineEngine.getReadCache<
+          { id?: string; currency?: string; is_default?: boolean }[]
+        >("/api/v1/accounts?include_archived=true")) ??
+        (await offlineEngine.getReadCache<
+          { id?: string; currency?: string; is_default?: boolean }[]
+        >("/api/v1/accounts"));
+      if (Array.isArray(cachedAccounts) && cachedAccounts.length > 0) {
+        const targetAcc = cachedAccounts.find((a) => a.id === targetAccountId);
+        const refCurrency = cachedAccounts.find((a) => a.is_default)?.currency;
+        if (
+          targetAcc?.currency &&
+          refCurrency &&
+          targetAcc.currency.toUpperCase() !== refCurrency.toUpperCase()
+        ) {
+          throw new Error(
+            "Target account currency does not match personal base currency",
+          );
+        }
+      }
+    }
+  }
+
   const op = detectQueueOp(method, path, entity);
   const isActionWithoutTempId =
-    op === 'skip_recurring' ||
-    op === 'snooze_recurring' ||
-    op === 'confirm_recurring' ||
-    op === 'accept_trip_invite' ||
-    op === 'decline_trip_invite';
-  const tempId = method === 'POST' && !isActionWithoutTempId ? offlineEngine.nextTempId() : undefined;
-  const { result, record } = buildOptimisticResult<T>(op, method, path, payload, tempId);
+    op === "skip_recurring" ||
+    op === "snooze_recurring" ||
+    op === "confirm_recurring" ||
+    op === "accept_trip_invite" ||
+    op === "decline_trip_invite" ||
+    op === "set_default_account";
+  const tempId =
+    method === "POST" && !isActionWithoutTempId
+      ? offlineEngine.nextTempId()
+      : undefined;
+  const { result, record } = buildOptimisticResult<T>(
+    op,
+    method,
+    path,
+    payload,
+    tempId,
+  );
   await offlineEngine.enqueueWrite({
     op,
     method,
@@ -382,26 +567,34 @@ async function enqueueOfflineWrite<T>(
   return result;
 }
 
-export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const method = ((init.method ?? 'GET').toUpperCase() as 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE');
+export async function apiRequest<T>(
+  path: string,
+  init: RequestInit = {},
+): Promise<T> {
+  const method = (init.method ?? "GET").toUpperCase() as
+    | "GET"
+    | "POST"
+    | "PUT"
+    | "PATCH"
+    | "DELETE";
   const cacheKey = normalizeCacheKey(path);
 
   // Offline GET: serve directly from per-query local cache (skips server & lazy recurring materialization).
-  if (method === 'GET' && !networkOnline) {
+  if (method === "GET" && !networkOnline) {
     const cached = await offlineEngine.getReadCache<T>(cacheKey);
     if (cached !== null) return cached;
-    throw new Error('Offline — no cached data available yet');
+    throw new Error("Offline — no cached data available yet");
   }
 
   // Offline write: enqueue to cc_offline_queue with optimistic local cache update.
-  if (method !== 'GET' && !networkOnline) {
+  if (method !== "GET" && !networkOnline) {
     return enqueueOfflineWrite<T>(method, path, init);
   }
 
   try {
     const res = await rawExecute(path, init);
     if (res.status >= 200 && res.status < 300) {
-      if (method === 'GET') {
+      if (method === "GET") {
         await offlineEngine.saveReadCache(cacheKey, res.data);
       }
       return res.data as T;
@@ -409,7 +602,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
     throw new Error(res.error ?? `Request failed (${res.status})`);
   } catch (err) {
     if (isLikelyNetworkError(err)) {
-      if (method === 'GET') {
+      if (method === "GET") {
         const cached = await offlineEngine.getReadCache<T>(cacheKey);
         if (cached !== null) return cached;
       } else {

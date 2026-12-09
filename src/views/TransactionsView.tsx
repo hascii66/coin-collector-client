@@ -8,6 +8,7 @@ import {
   View,
 } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
+import { AccountFilterChips } from "../components/AccountFilterChips";
 import { PendingRecurringBanner } from "../components/PendingRecurringBanner";
 import { SkeletonRows, SummaryCardSkeleton } from "../components/SkeletonRows";
 import { SummaryCard } from "../components/SummaryCard";
@@ -19,11 +20,13 @@ import {
   formatShortDate,
   type Translations,
 } from "../utils/i18n";
+import { useTransactionDetail } from "../hooks/useTransactionDetail";
 import type { RecurringPendingViewModel } from "../hooks/useRecurringPending";
 import type {
   TransactionFilterType,
   TransactionsViewModel,
 } from "../hooks/useTransactionsViewModel";
+import type { AccountDTO } from "../types/account";
 import type { CategoryDTO } from "../types/category";
 import type { RecurringPreviewDTO } from "../types/recurring";
 import type { AppLanguage } from "../types/settings";
@@ -34,6 +37,9 @@ import type { ThemePalette } from "../utils/theme";
 interface TransactionsViewProps {
   vm: TransactionsViewModel;
   categories: CategoryDTO[];
+  accounts?: AccountDTO[];
+  selectedAccountId?: string;
+  onSelectAccount?: (accountId: string | "all") => void;
   upcomingItems?: RecurringPreviewDTO[];
   pendingVM?: RecurringPendingViewModel;
   currency: string;
@@ -49,6 +55,9 @@ interface TransactionsViewProps {
 export function TransactionsView({
   vm,
   categories,
+  accounts = [],
+  selectedAccountId = "all",
+  onSelectAccount,
   upcomingItems = [],
   pendingVM,
   currency,
@@ -69,11 +78,13 @@ export function TransactionsView({
     return map;
   }, [categories]);
 
-  const selectedTx = useMemo(
+  const selectedListTx = useMemo(
     () =>
       selectedId ? (vm.items.find((tx) => tx.id === selectedId) ?? null) : null,
     [vm.items, selectedId],
   );
+  const selectedDetail = useTransactionDetail(selectedId, selectedListTx);
+  const selectedTx = selectedDetail.transaction ?? selectedListTx;
 
   const categoryMap = useMemo(() => {
     const map = new Map<string, CategoryDTO>();
@@ -180,6 +191,16 @@ export function TransactionsView({
           </Pressable>
         </View>
       </View>
+
+      {accounts.length > 0 && onSelectAccount && (
+        <AccountFilterChips
+          accounts={accounts}
+          selectedId={selectedAccountId}
+          onSelect={onSelectAccount}
+          theme={theme}
+          t={t}
+        />
+      )}
 
       {pendingVM && pendingVM.pendingCount > 0 && (
         <PendingRecurringBanner

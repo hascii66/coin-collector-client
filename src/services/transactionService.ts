@@ -13,12 +13,16 @@ export const transactionService = {
   listByMonth(
     month: string,
     firstDay: number,
+    accountId?: string | null,
   ): Promise<TransactionListResponseDTO> {
     const params = new URLSearchParams({
       month,
       first_day: String(firstDay),
       tz_offset: String(getLocalTzOffsetMinutes()),
     });
+    if (accountId && accountId !== "all") {
+      params.set("account_id", accountId);
+    }
     return apiRequest<TransactionListResponseDTO>(
       `/api/v1/transactions?${params.toString()}`,
     );
@@ -37,6 +41,9 @@ export const transactionService = {
     }
     if (filter.max_amount !== undefined && Number.isFinite(filter.max_amount)) {
       params.set("max_amount", String(filter.max_amount));
+    }
+    if (filter.account_id?.trim() && filter.account_id !== "all") {
+      params.set("account_id", filter.account_id.trim());
     }
     if (filter.category_id?.trim())
       params.set("category_id", filter.category_id.trim());

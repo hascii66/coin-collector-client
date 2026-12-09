@@ -9,6 +9,7 @@ function round2(v: number): number {
 }
 
 export function mapTransactionToUpsertDTO(input: {
+  account_id?: string | null;
   type: TransactionType;
   amount: number;
   currency?: string;
@@ -23,8 +24,10 @@ export function mapTransactionToUpsertDTO(input: {
   const rate = Number(input.exchange_rate ?? 1) || 1;
   const computedBase = round2(original * rate);
   const currency = (input.currency ?? "").trim().toUpperCase();
+  const accountId = (input.account_id ?? "").trim();
 
   return {
+    ...(accountId ? { account_id: accountId } : {}),
     type: input.type,
     amount: computedBase,
     ...(currency ? { currency } : {}),

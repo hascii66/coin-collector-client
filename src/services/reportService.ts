@@ -9,22 +9,29 @@ import type {
 } from "../types/report";
 
 export const reportService = {
-  daily(date: string): Promise<DailySummaryDTO> {
+  daily(date: string, accountId?: string | null): Promise<DailySummaryDTO> {
     const params = new URLSearchParams({ date });
+    if (accountId && accountId !== "all") params.set("account_id", accountId);
     return apiRequest<DailySummaryDTO>(
       `/api/v1/reports/daily?${params.toString()}`,
     );
   },
 
-  monthly(month: string, firstDay: number): Promise<MonthlySummaryDTO> {
+  monthly(
+    month: string,
+    firstDay: number,
+    accountId?: string | null,
+  ): Promise<MonthlySummaryDTO> {
     const params = new URLSearchParams({ month, first_day: String(firstDay) });
+    if (accountId && accountId !== "all") params.set("account_id", accountId);
     return apiRequest<MonthlySummaryDTO>(
       `/api/v1/reports/monthly?${params.toString()}`,
     );
   },
 
-  yearly(year: number): Promise<YearlySummaryDTO> {
+  yearly(year: number, accountId?: string | null): Promise<YearlySummaryDTO> {
     const params = new URLSearchParams({ year: String(year) });
+    if (accountId && accountId !== "all") params.set("account_id", accountId);
     return apiRequest<YearlySummaryDTO>(
       `/api/v1/reports/yearly?${params.toString()}`,
     );
@@ -35,6 +42,7 @@ export const reportService = {
     period: string,
     firstDay: number,
     compare: ComparisonKind,
+    accountId?: string | null,
   ): Promise<ComparisonReportDTO> {
     const params = new URLSearchParams({
       mode,
@@ -42,6 +50,7 @@ export const reportService = {
       first_day: String(firstDay),
       compare,
     });
+    if (accountId && accountId !== "all") params.set("account_id", accountId);
     return apiRequest<ComparisonReportDTO>(
       `/api/v1/reports/comparison?${params.toString()}`,
     );

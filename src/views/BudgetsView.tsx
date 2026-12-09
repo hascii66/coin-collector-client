@@ -8,12 +8,15 @@ import {
   View,
 } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
+import { AccountFilterChips } from "../components/AccountFilterChips";
+import { AppChip } from "../components/common";
 import { BottomSheet } from "../components/BottomSheet";
 import { BudgetProgressRow } from "../components/BudgetProgressRow";
 import { BudgetsSkeleton } from "../components/SkeletonRows";
 import { formatCurrency } from "../utils/format";
 import { formatMonthDisplay, type Translations } from "../utils/i18n";
 import type { BudgetsViewModel } from "../hooks/useBudgets";
+import type { AccountDTO } from "../types/account";
 import type { BudgetPeriod, BudgetStatusDTO } from "../types/budget";
 import type { CategoryDTO } from "../types/category";
 import type { AppLanguage } from "../types/settings";
@@ -22,6 +25,9 @@ import type { ThemePalette } from "../utils/theme";
 interface BudgetsViewProps {
   vm: BudgetsViewModel;
   categories: CategoryDTO[];
+  accounts?: AccountDTO[];
+  selectedAccountId?: string;
+  onSelectAccount?: (accountId: string | "all") => void;
   currency: string;
   lang: AppLanguage;
   theme: ThemePalette;
@@ -32,6 +38,9 @@ interface BudgetsViewProps {
 export function BudgetsView({
   vm,
   categories,
+  accounts = [],
+  selectedAccountId = "all",
+  onSelectAccount,
   currency,
   lang,
   theme,
@@ -40,16 +49,19 @@ export function BudgetsView({
 }: BudgetsViewProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState<BudgetStatusDTO | null>(null);
+  const [accountId, setAccountId] = useState<string | null>(null);
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
   const [period, setPeriod] = useState<BudgetPeriod>("monthly");
   const [localError, setLocalError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  const activeAccounts = accounts.filter((a) => !a.is_archived);
   const expenseCategories = categories.filter((c) => c.type === "expense");
 
   const openCreate = () => {
     setEditing(null);
+    setAccountId(selectedAccountId !== "all" ? selectedAccountId : null);
     setCategoryId(null);
     setAmount("");
     setPeriod("monthly");
@@ -59,6 +71,7 @@ export function BudgetsView({
 
   const openEdit = (item: BudgetStatusDTO) => {
     setEditing(item);
+    setAccountId(item.budget.account_id ?? null);
     setCategoryId(item.budget.category_id);
     setAmount(String(item.budget.amount));
     setPeriod(item.budget.period);
@@ -76,11 +89,17 @@ export function BudgetsView({
     setLocalError(null);
     const ok = editing
       ? await vm.editBudget(editing.budget.id, {
+          account_id: accountId,
           category_id: categoryId,
           amount: parsed,
           period,
         })
-      : await vm.addBudget({ category_id: categoryId, amount: parsed, period });
+      : await vm.addBudget({
+          account_id: accountId,
+          category_id: categoryId,
+          amount: parsed,
+          period,
+        });
     setSaving(false);
     if (ok) setSheetOpen(false);
   };
@@ -171,6 +190,16 @@ export function BudgetsView({
           </Pressable>
         </View>
       </View>
+
+      {accounts.length > 0 && onSelectAccount && (
+        <AccountFilterChips
+          accounts={accounts}
+          selectedId={selectedAccountId}
+          onSelect={onSelectAccount}
+          theme={theme}
+          t={t}
+        />
+      )}
 
       {vm.error && (
         <View
@@ -446,6 +475,31 @@ export function BudgetsView({
             })}
           </View>
         </View>
+
+        {activeAccounts.length > 0 && (
+          <View style={styles.fieldGroup}>
+            <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
+              {t.accountLabel}
+            </Text>
+            <View style={styles.chips}>
+              <AppChip
+                label={t.allAccounts}
+                active={accountId === null}
+                theme={theme}
+                onPress={() => setAccountId(null)}
+              />
+              {activeAccounts.map((acc) => (
+                <AppChip
+                  key={acc.id}
+                  label={acc.name}
+                  active={accountId === acc.id}
+                  theme={theme}
+                  onPress={() => setAccountId(acc.id)}
+                />
+              ))}
+            </View>
+          </View>
+        )}
 
         {(localError || vm.error) && (
           <View

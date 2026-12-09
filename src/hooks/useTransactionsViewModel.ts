@@ -1,16 +1,20 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { transactionService } from '../services/transactionService';
-import { settingsService } from '../services/settingsService';
-import { getCurrentMonthKey, shiftMonthKey } from '../utils/dateRange';
-import { transactionsToCSV, transactionsToJSON } from '../utils/exportData';
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { transactionService } from "../services/transactionService";
+import { settingsService } from "../services/settingsService";
+import { getCurrentMonthKey, shiftMonthKey } from "../utils/dateRange";
+import {
+  resolveExportMimeType,
+  transactionsToCSV,
+  transactionsToJSON,
+} from "../utils/exportData";
 import type {
   TransactionDTO,
   TransactionTotalsDTO,
   TransactionType,
   UpsertTransactionRequestDTO,
-} from '../types/transaction';
+} from "../types/transaction";
 
-export type TransactionFilterType = 'all' | TransactionType;
+export type TransactionFilterType = "all" | TransactionType;
 
 export interface TransactionsViewModel {
   month: string;
@@ -34,26 +38,34 @@ export interface TransactionsViewModel {
   nextMonth: () => void;
   refresh: () => Promise<void>;
   addTransaction: (input: UpsertTransactionRequestDTO) => Promise<boolean>;
-  editTransaction: (id: string, input: UpsertTransactionRequestDTO) => Promise<boolean>;
+  editTransaction: (
+    id: string,
+    input: UpsertTransactionRequestDTO,
+  ) => Promise<boolean>;
   deleteTransaction: (id: string) => Promise<void>;
   exportCSV: () => Promise<void>;
   exportJSON: () => Promise<void>;
 }
 
-const EMPTY_TOTALS: TransactionTotalsDTO = { income: 0, expense: 0, balance: 0 };
+const EMPTY_TOTALS: TransactionTotalsDTO = {
+  income: 0,
+  expense: 0,
+  balance: 0,
+};
 
 export function useTransactionsViewModel(
   enabled: boolean,
-  firstDayOfMonth: number
+  firstDayOfMonth: number,
+  accountId?: string | null,
 ): TransactionsViewModel {
   const [month, setMonth] = useState<string>(() => getCurrentMonthKey());
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
   const [items, setItems] = useState<TransactionDTO[]>([]);
   const [totals, setTotals] = useState<TransactionTotalsDTO>(EMPTY_TOTALS);
   const [pendingRecurringCount, setPendingRecurringCount] = useState(0);
-  const [typeFilter, setTypeFilter] = useState<TransactionFilterType>('all');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [typeFilter, setTypeFilter] = useState<TransactionFilterType>("all");
+  const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -67,18 +79,22 @@ export function useTransactionsViewModel(
     setLoading(true);
     setError(null);
     try {
-      const res = await transactionService.listByMonth(month, firstDayOfMonth);
+      const res = await transactionService.listByMonth(
+        month,
+        firstDayOfMonth,
+        accountId,
+      );
       setStartDate(res.start_date);
       setEndDate(res.end_date);
       setItems(res.items);
       setTotals(res.totals);
       setPendingRecurringCount(Number(res.pending_recurring_count ?? 0));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load transactions');
+      setError(e instanceof Error ? e.message : "Failed to load transactions");
     } finally {
       setLoading(false);
     }
-  }, [enabled, month, firstDayOfMonth]);
+  }, [enabled, month, firstDayOfMonth, accountId]);
 
   useEffect(() => {
     void refresh();
@@ -90,10 +106,14 @@ export function useTransactionsViewModel(
     const q = searchQuery.trim().toLowerCase();
     const filtered: TransactionDTO[] = [];
     for (const tx of items) {
-      if (tx.type === 'income') inc++;
+      if (tx.type === "income") inc++;
       else exp++;
-      if (typeFilter !== 'all' && tx.type !== typeFilter) continue;
-      if (q && !tx.category.toLowerCase().includes(q) && !tx.note.toLowerCase().includes(q)) {
+      if (typeFilter !== "all" && tx.type !== typeFilter) continue;
+      if (
+        q &&
+        !tx.category.toLowerCase().includes(q) &&
+        !tx.note.toLowerCase().includes(q)
+      ) {
         continue;
       }
       filtered.push(tx);
@@ -101,11 +121,14 @@ export function useTransactionsViewModel(
     return { filteredItems: filtered, incomeCount: inc, expenseCount: exp };
   }, [items, typeFilter, searchQuery]);
 
-  const prevMonth = useCallback(() => setMonth((m) => shiftMonthKey(m, -1)), []);
+  const prevMonth = useCallback(
+    () => setMonth((m) => shiftMonthKey(m, -1)),
+    [],
+  );
   const nextMonth = useCallback(() => setMonth((m) => shiftMonthKey(m, 1)), []);
   const clearFilters = useCallback(() => {
-    setTypeFilter('all');
-    setSearchQuery('');
+    setTypeFilter("all");
+    setSearchQuery("");
   }, []);
   const clearError = useCallback(() => setError(null), []);
 
@@ -117,26 +140,33 @@ export function useTransactionsViewModel(
         await refresh();
         return true;
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'Failed to create transaction');
+        setError(
+          e instanceof Error ? e.message : "Failed to create transaction",
+        );
         return false;
       }
     },
-    [refresh]
+    [refresh],
   );
 
   const editTransaction = useCallback(
-    async (id: string, input: UpsertTransactionRequestDTO): Promise<boolean> => {
+    async (
+      id: string,
+      input: UpsertTransactionRequestDTO,
+    ): Promise<boolean> => {
       setError(null);
       try {
         await transactionService.update(id, input);
         await refresh();
         return true;
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'Failed to update transaction');
+        setError(
+          e instanceof Error ? e.message : "Failed to update transaction",
+        );
         return false;
       }
     },
-    [refresh]
+    [refresh],
   );
 
   const deleteTransaction = useCallback(
@@ -146,10 +176,12 @@ export function useTransactionsViewModel(
         await transactionService.remove(id);
         await refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'Failed to delete transaction');
+        setError(
+          e instanceof Error ? e.message : "Failed to delete transaction",
+        );
       }
     },
-    [refresh]
+    [refresh],
   );
 
   const exportCSV = useCallback(async () => {
@@ -157,11 +189,11 @@ export function useTransactionsViewModel(
       const csv = transactionsToCSV(filteredItems);
       await settingsService.exportTextFile(
         `coin-collector-${month}.csv`,
-        'text/csv;charset=utf-8',
-        csv
+        resolveExportMimeType("csv"),
+        csv,
       );
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Export failed');
+      setError(e instanceof Error ? e.message : "Export failed");
     }
   }, [filteredItems, month]);
 
@@ -170,11 +202,11 @@ export function useTransactionsViewModel(
       const json = transactionsToJSON(filteredItems);
       await settingsService.exportTextFile(
         `coin-collector-${month}.json`,
-        'application/json;charset=utf-8',
-        json
+        resolveExportMimeType("json"),
+        json,
       );
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Export failed');
+      setError(e instanceof Error ? e.message : "Export failed");
     }
   }, [filteredItems, month]);
 

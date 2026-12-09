@@ -18,6 +18,7 @@ export type AppTab =
   | "transactions"
   | "search"
   | "trips"
+  | "accounts"
   | "budgets"
   | "categories"
   | "reports"
@@ -54,6 +55,7 @@ export function NavigationShell({
     { key: "transactions", label: t.navLedger, icon: "list" },
     { key: "search", label: t.navSearch, icon: "search" },
     { key: "trips", label: t.navTrips, icon: "map" },
+    { key: "accounts", label: t.accounts, icon: "credit-card" },
     { key: "budgets", label: t.navBudgets, icon: "pie-chart" },
     { key: "reports", label: t.navReports, icon: "bar-chart-2" },
     { key: "categories", label: t.navCategories, icon: "tag" },
@@ -143,9 +145,10 @@ export function NavigationShell({
     );
   }
 
-  // Mobile bottom bar keeps 4 destinations flanking center + FAB (Search is in top bar; Budgets & Categories under Settings).
-  const leftTabs = [navItems[0], navItems[2]];
-  const rightTabs = [navItems[4], navItems[6]];
+  // Mobile bottom bar keeps 4 destinations flanking center + FAB (Search is in top bar; Accounts, Budgets & Categories under Settings).
+  const byKey = (k: AppTab) => navItems.find((item) => item.key === k)!;
+  const leftTabs = [byKey("transactions"), byKey("trips")];
+  const rightTabs = [byKey("reports"), byKey("settings")];
 
   return (
     <View

@@ -3,6 +3,7 @@ export type TransactionType = "income" | "expense";
 export interface TransactionDTO {
   id: string;
   user_id: string;
+  account_id?: string | null;
   type: TransactionType;
   amount: number;
   currency?: string;
@@ -18,6 +19,7 @@ export interface TransactionDTO {
 }
 
 export interface UpsertTransactionRequestDTO {
+  account_id?: string | null;
   type: TransactionType;
   amount: number;
   currency?: string;
@@ -44,6 +46,7 @@ export interface TransactionListResponseDTO {
 }
 
 export interface TransactionSearchParamsDTO {
+  account_id?: string;
   q?: string;
   from?: string;
   to?: string;

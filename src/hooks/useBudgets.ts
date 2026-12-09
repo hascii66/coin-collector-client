@@ -18,7 +18,11 @@ export interface BudgetsViewModel {
   deleteBudget: (id: string) => Promise<void>;
 }
 
-export function useBudgets(enabled: boolean, firstDayOfMonth: number): BudgetsViewModel {
+export function useBudgets(
+  enabled: boolean,
+  firstDayOfMonth: number,
+  accountId?: string | null,
+): BudgetsViewModel {
   const [month, setMonth] = useState<string>(() => getCurrentMonthKey());
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -34,7 +38,7 @@ export function useBudgets(enabled: boolean, firstDayOfMonth: number): BudgetsVi
     setLoading(true);
     setError(null);
     try {
-      const res = await budgetService.list(month, firstDayOfMonth);
+      const res = await budgetService.list(month, firstDayOfMonth, accountId);
       setStartDate(res.start_date);
       setEndDate(res.end_date);
       setItems(res.items);
@@ -43,7 +47,7 @@ export function useBudgets(enabled: boolean, firstDayOfMonth: number): BudgetsVi
     } finally {
       setLoading(false);
     }
-  }, [enabled, month, firstDayOfMonth]);
+  }, [enabled, month, firstDayOfMonth, accountId]);
 
   useEffect(() => {
     void refresh();

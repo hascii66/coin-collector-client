@@ -2,21 +2,28 @@ import React, { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 import { BottomSheet } from "../components/BottomSheet";
+import { BiometricSetupSheet } from "../components/BiometricSetupSheet";
+import { PinSetupSheet, type PinSetupMode } from "../components/PinSetupSheet";
 import { SettingsSkeleton } from "../components/SkeletonRows";
 import {
   SUPPORTED_CURRENCIES,
   type AppLanguage,
   type ThemePreference,
 } from "../types/settings";
-import { AppButton } from "../components/common";
+import { AppButton, AppCard, AppChip } from "../components/common";
+import type { AppLockViewModel } from "../hooks/useAppLock";
 import type { SettingsViewModel } from "../hooks/useSettingsViewModel";
+import type { LockMode } from "../types/lock";
+import { LOCK_AFTER_OPTIONS } from "../utils/lockConstants";
 
 interface SettingsViewProps {
   vm: SettingsViewModel;
+  lockVm?: AppLockViewModel;
   userEmail: string;
   isDesktop: boolean;
   onSignOut: () => Promise<void>;
   onOpenRecurring: () => void;
+  onOpenAccounts?: () => void;
   onOpenCategories?: () => void;
   onOpenBudgets?: () => void;
 }
@@ -30,15 +37,75 @@ const DAY_ROWS = [
 
 export function SettingsView({
   vm,
+  lockVm,
   userEmail,
   isDesktop,
   onSignOut,
   onOpenRecurring,
+  onOpenAccounts,
   onOpenCategories,
   onOpenBudgets,
 }: SettingsViewProps) {
   const { theme, t, settings } = vm;
   const [daySheetOpen, setDaySheetOpen] = useState(false);
+  const [lockAfterSheetOpen, setLockAfterSheetOpen] = useState(false);
+  const [pinSheetOpen, setPinSheetOpen] = useState(false);
+  const [pinSheetMode, setPinSheetMode] = useState<PinSetupMode>("set");
+  const [pendingBioTarget, setPendingBioTarget] = useState<LockMode | null>(
+    null,
+  );
+  const [bioSheetOpen, setBioSheetOpen] = useState(false);
+  const [bioNotice, setBioNotice] = useState<string | null>(null);
+
+  const formatLockAfter = (mins: number) =>
+    mins === 0
+      ? t.lockImmediately
+      : t.lockMinutesTemplate.replace("{n}", String(mins));
+
+  const lockModeOptions: { key: LockMode; label: string }[] = [
+    { key: "off", label: t.lockOff },
+    { key: "pin", label: t.lockPin },
+    { key: "biometric", label: t.lockBiometric },
+    { key: "pin_or_biometric", label: t.lockPinOrBiometric },
+  ];
+
+  const handleSelectLockMode = (nextMode: LockMode) => {
+    if (!lockVm) return;
+    setBioNotice(null);
+    lockVm.clearError();
+    if (nextMode === lockVm.lockSettings.mode) return;
+
+    if (nextMode === "off") {
+      setPinSheetMode("verify_disable");
+      setPinSheetOpen(true);
+      return;
+    }
+
+    if (nextMode === "biometric" || nextMode === "pin_or_biometric") {
+      if (!lockVm.biometricAvailable) {
+        setBioNotice(t.biometricNotAvailable);
+        return;
+      }
+      if (!lockVm.lockSettings.pinHash) {
+        setPendingBioTarget(nextMode);
+        setPinSheetMode("set");
+        setPinSheetOpen(true);
+        return;
+      }
+      setPendingBioTarget(nextMode);
+      setBioSheetOpen(true);
+      return;
+    }
+
+    // nextMode === "pin"
+    if (!lockVm.lockSettings.pinHash) {
+      setPendingBioTarget(null);
+      setPinSheetMode("set");
+      setPinSheetOpen(true);
+      return;
+    }
+    void lockVm.enableLock("pin");
+  };
 
   const themeOptions: {
     key: ThemePreference;
@@ -297,6 +364,46 @@ export function SettingsView({
               <Feather name="chevron-right" size={18} color={theme.textMuted} />
             </Pressable>
 
+            {!isDesktop && onOpenAccounts ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={onOpenAccounts}
+                style={({ pressed }) => [
+                  styles.pickerRow,
+                  {
+                    backgroundColor: pressed
+                      ? theme.surfaceMuted
+                      : theme.surface,
+                    borderColor: theme.border,
+                    marginTop: 8,
+                  },
+                ]}
+              >
+                <View style={styles.pickerLeft}>
+                  <View
+                    style={[
+                      styles.pickerIcon,
+                      { backgroundColor: theme.actionSoft },
+                    ]}
+                  >
+                    <Feather
+                      name="credit-card"
+                      size={16}
+                      color={theme.actionInk}
+                    />
+                  </View>
+                  <Text style={[styles.pickerValue, { color: theme.text }]}>
+                    {t.accounts}
+                  </Text>
+                </View>
+                <Feather
+                  name="chevron-right"
+                  size={18}
+                  color={theme.textMuted}
+                />
+              </Pressable>
+            ) : null}
+
             {!isDesktop && onOpenBudgets ? (
               <Pressable
                 accessibilityRole="button"
@@ -372,6 +479,70 @@ export function SettingsView({
               </Pressable>
             ) : null}
           </View>
+
+          {lockVm && (
+            <AppCard padded theme={theme} style={{ gap: 12 }}>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>
+                {t.securitySection}
+              </Text>
+              <Text style={[styles.hint, { color: theme.textSecondary }]}>
+                {t.lockModeLabel}
+              </Text>
+              <View style={styles.chips}>
+                {lockModeOptions.map((opt) => (
+                  <AppChip
+                    key={opt.key}
+                    label={opt.label}
+                    active={lockVm.lockSettings.mode === opt.key}
+                    theme={theme}
+                    onPress={() => handleSelectLockMode(opt.key)}
+                  />
+                ))}
+              </View>
+
+              {bioNotice && (
+                <Text style={[styles.hint, { color: theme.expense }]}>
+                  {bioNotice}
+                </Text>
+              )}
+
+              {lockVm.lockSettings.mode !== "off" && (
+                <View style={{ gap: 10 }}>
+                  <AppButton
+                    label={`${t.lockAfterLabel}: ${formatLockAfter(lockVm.lockSettings.lockAfterMinutes)}`}
+                    icon="clock"
+                    variant="outline"
+                    fullWidth
+                    theme={theme}
+                    onPress={() => setLockAfterSheetOpen(true)}
+                  />
+                  <View style={styles.securityActionsRow}>
+                    <AppButton
+                      label={t.changePinLabel}
+                      icon="key"
+                      variant="soft"
+                      theme={theme}
+                      onPress={() => {
+                        lockVm.clearError();
+                        setPendingBioTarget(null);
+                        setPinSheetMode("change");
+                        setPinSheetOpen(true);
+                      }}
+                      style={{ flex: 1 }}
+                    />
+                    <AppButton
+                      label={t.lockNowLabel}
+                      icon="lock"
+                      variant="outline"
+                      theme={theme}
+                      onPress={lockVm.lockNow}
+                      style={{ flex: 1 }}
+                    />
+                  </View>
+                </View>
+              )}
+            </AppCard>
+          )}
 
           <View
             style={[
@@ -472,6 +643,84 @@ export function SettingsView({
           ))}
         </View>
       </BottomSheet>
+
+      {lockVm && (
+        <>
+          <BottomSheet
+            visible={lockAfterSheetOpen}
+            title={t.lockAfterLabel}
+            closeLabel={t.cancel}
+            theme={theme}
+            onClose={() => setLockAfterSheetOpen(false)}
+          >
+            <View style={{ gap: 8 }}>
+              {LOCK_AFTER_OPTIONS.map((mins) => (
+                <AppButton
+                  key={mins}
+                  label={formatLockAfter(mins)}
+                  variant={
+                    lockVm.lockSettings.lockAfterMinutes === mins
+                      ? "primary"
+                      : "outline"
+                  }
+                  fullWidth
+                  theme={theme}
+                  onPress={() => {
+                    void lockVm.setLockAfterMinutes(mins);
+                    setLockAfterSheetOpen(false);
+                  }}
+                />
+              ))}
+            </View>
+          </BottomSheet>
+
+          <PinSetupSheet
+            visible={pinSheetOpen}
+            mode={pinSheetMode}
+            error={lockVm.error}
+            theme={theme}
+            t={t}
+            onClose={() => {
+              setPinSheetOpen(false);
+              setPendingBioTarget(null);
+              lockVm.clearError();
+            }}
+            onSubmitSet={async (pin) => {
+              const ok = await lockVm.enableLock("pin", pin);
+              if (ok && pendingBioTarget) {
+                setBioSheetOpen(true);
+              }
+              return ok;
+            }}
+            onSubmitChange={(oldPin, newPin) =>
+              lockVm.changePin(oldPin, newPin)
+            }
+            onSubmitDisable={(curPin) => lockVm.disableLock(curPin)}
+          />
+
+          <BiometricSetupSheet
+            visible={bioSheetOpen}
+            biometricAvailable={lockVm.biometricAvailable}
+            biometricKind={lockVm.biometricKind}
+            theme={theme}
+            t={t}
+            onClose={() => {
+              setBioSheetOpen(false);
+              setPendingBioTarget(null);
+            }}
+            onAuthenticateAndEnable={async () => {
+              const prompt =
+                lockVm.biometricKind === "face"
+                  ? t.useFaceId
+                  : t.useFingerprint;
+              const verified = await lockVm.verifyBiometricPrompt(prompt);
+              if (!verified) return false;
+              const target = pendingBioTarget ?? "pin_or_biometric";
+              return lockVm.enableLock(target);
+            }}
+          />
+        </>
+      )}
     </ScrollView>
   );
 }
@@ -568,4 +817,5 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   signOutText: { fontSize: 14, fontWeight: "700" },
+  securityActionsRow: { flexDirection: "row", gap: 8 },
 });

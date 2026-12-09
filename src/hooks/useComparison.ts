@@ -14,8 +14,10 @@ export function buildComparisonCacheKey(
   period: string,
   firstDay: number,
   compare: ComparisonKind,
+  accountId?: string | null,
 ): string {
-  return `${mode}:${period}:${firstDay}:${compare}`;
+  const base = `${mode}:${period}:${firstDay}:${compare}`;
+  return accountId && accountId !== "all" ? `${base}:${accountId}` : base;
 }
 
 export function clearComparisonCache(): void {
@@ -37,6 +39,7 @@ export function useComparison(
   period: string,
   firstDay: number,
   initialCompare: ComparisonKind = "prev",
+  accountId?: string | null,
 ): ComparisonViewModel {
   const [compare, setCompare] = useState<ComparisonKind>(initialCompare);
   const effectiveCompare: ComparisonKind = mode === "year" ? "yoy" : compare;
@@ -45,6 +48,7 @@ export function useComparison(
     period,
     firstDay,
     effectiveCompare,
+    accountId,
   );
 
   const [data, setData] = useState<ComparisonReportDTO | null>(
@@ -70,12 +74,21 @@ export function useComparison(
       setLoading(true);
       setError(null);
       try {
-        const res = await reportService.comparison(
-          mode,
-          period,
-          firstDay,
-          effectiveCompare,
-        );
+        const res =
+          accountId && accountId !== "all"
+            ? await reportService.comparison(
+                mode,
+                period,
+                firstDay,
+                effectiveCompare,
+                accountId,
+              )
+            : await reportService.comparison(
+                mode,
+                period,
+                firstDay,
+                effectiveCompare,
+              );
         if (!guardRef.current.isLatest(token)) return;
         comparisonCache.set(cacheKey, res);
         setData(res);
@@ -90,7 +103,7 @@ export function useComparison(
         }
       }
     },
-    [enabled, mode, period, firstDay, effectiveCompare, cacheKey],
+    [enabled, mode, period, firstDay, effectiveCompare, cacheKey, accountId],
   );
 
   useEffect(() => {

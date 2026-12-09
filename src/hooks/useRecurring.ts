@@ -22,7 +22,10 @@ export interface RecurringViewModel {
   ) => Promise<SalaryPresetResponseDTO | null>;
 }
 
-export function useRecurring(enabled: boolean): RecurringViewModel {
+export function useRecurring(
+  enabled: boolean,
+  accountId?: string | null,
+): RecurringViewModel {
   const [rules, setRules] = useState<RecurringRuleDTO[]>([]);
   const [pendingRecurringCount, setPendingRecurringCount] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -37,7 +40,7 @@ export function useRecurring(enabled: boolean): RecurringViewModel {
     setLoading(true);
     setError(null);
     try {
-      const res = await recurringService.list();
+      const res = await recurringService.list(undefined, accountId);
       setRules(res.items);
       setPendingRecurringCount(res.pending_recurring_count);
     } catch (e) {
@@ -47,7 +50,7 @@ export function useRecurring(enabled: boolean): RecurringViewModel {
     } finally {
       setLoading(false);
     }
-  }, [enabled]);
+  }, [enabled, accountId]);
 
   useEffect(() => {
     void refresh();

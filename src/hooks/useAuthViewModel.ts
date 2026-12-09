@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AppState, Platform } from "react-native";
 import { clearOfflineData } from "../services/apiClient";
+import { lockService } from "../services/lockService";
 import { isSupabaseConfigured, supabase } from "../services/supabase";
 import { clearComparisonCache } from "./useComparison";
 import { clearRecurringPreviewCache } from "./useRecurringPreview";
@@ -41,6 +42,7 @@ export function useAuthViewModel(): AuthViewModel {
         clearComparisonCache();
         clearRecurringPreviewCache();
         void clearOfflineData();
+        void lockService.clearPin();
       }
       setUser(u ? { id: u.id, email: u.email ?? "" } : null);
       setLoading(false);
@@ -134,6 +136,7 @@ export function useAuthViewModel(): AuthViewModel {
     setNotice(null);
     clearComparisonCache();
     clearRecurringPreviewCache();
+    await lockService.clearPin();
     await clearOfflineData();
     await supabase.auth.signOut();
   }, []);

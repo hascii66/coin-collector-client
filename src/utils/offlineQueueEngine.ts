@@ -9,6 +9,7 @@ export const OFFLINE_CACHE_KEY = "cc_offline_cache";
 export const MAX_OFFLINE_RETRIES = 3;
 
 export type QueueEntity =
+  | "accounts"
   | "transactions"
   | "categories"
   | "budgets"
@@ -16,6 +17,17 @@ export type QueueEntity =
   | "trips";
 
 export type OfflineQueueOp =
+  | "create_account"
+  | "update_account"
+  | "archive_account"
+  | "set_default_account"
+  | "create_transaction"
+  | "update_transaction"
+  | "delete_transaction"
+  | "create_budget"
+  | "update_budget"
+  | "create_recurring"
+  | "update_recurring"
   | "skip_recurring"
   | "snooze_recurring"
   | "confirm_recurring"
@@ -61,6 +73,65 @@ export function detectQueueOp(
   ) {
     return "confirm_recurring";
   }
+  if (entity === "accounts") {
+    if (method === "POST" && /^\/api\/v1\/accounts$/.test(cleanPath)) {
+      return "create_account";
+    }
+    if (
+      (method === "PUT" || method === "PATCH") &&
+      /^\/api\/v1\/accounts\/[^/]+$/.test(cleanPath)
+    ) {
+      return "update_account";
+    }
+    if (method === "DELETE" && /^\/api\/v1\/accounts\/[^/]+$/.test(cleanPath)) {
+      return "archive_account";
+    }
+    if (
+      method === "POST" &&
+      /^\/api\/v1\/accounts\/[^/]+\/set-default$/.test(cleanPath)
+    ) {
+      return "set_default_account";
+    }
+  }
+  if (entity === "transactions") {
+    if (method === "POST" && /^\/api\/v1\/transactions$/.test(cleanPath)) {
+      return "create_transaction";
+    }
+    if (
+      (method === "PUT" || method === "PATCH") &&
+      /^\/api\/v1\/transactions\/[^/]+$/.test(cleanPath)
+    ) {
+      return "update_transaction";
+    }
+    if (
+      method === "DELETE" &&
+      /^\/api\/v1\/transactions\/[^/]+$/.test(cleanPath)
+    ) {
+      return "delete_transaction";
+    }
+  }
+  if (entity === "budgets") {
+    if (method === "POST" && /^\/api\/v1\/budgets$/.test(cleanPath)) {
+      return "create_budget";
+    }
+    if (
+      (method === "PUT" || method === "PATCH") &&
+      /^\/api\/v1\/budgets\/[^/]+$/.test(cleanPath)
+    ) {
+      return "update_budget";
+    }
+  }
+  if (entity === "recurring") {
+    if (method === "POST" && /^\/api\/v1\/recurring$/.test(cleanPath)) {
+      return "create_recurring";
+    }
+    if (
+      (method === "PUT" || method === "PATCH") &&
+      /^\/api\/v1\/recurring\/[^/]+$/.test(cleanPath)
+    ) {
+      return "update_recurring";
+    }
+  }
   if (entity === "trips") {
     if (method === "POST" && /^\/api\/v1\/trips$/.test(cleanPath)) {
       return "create_trip";
@@ -86,10 +157,7 @@ export function detectQueueOp(
     ) {
       return "leave_trip";
     }
-    if (
-      method === "POST" &&
-      /^\/api\/v1\/trips\/[^/]+\/end$/.test(cleanPath)
-    ) {
+    if (method === "POST" && /^\/api\/v1\/trips\/[^/]+\/end$/.test(cleanPath)) {
       return "end_trip";
     }
     if (
@@ -239,11 +307,71 @@ function replaceTempIdInPath(
 }
 
 export function detectEntityFromPath(path: string): QueueEntity {
+  if (path.startsWith("/api/v1/accounts")) return "accounts";
   if (path.startsWith("/api/v1/trips")) return "trips";
   if (path.startsWith("/api/v1/categories")) return "categories";
   if (path.startsWith("/api/v1/budgets")) return "budgets";
   if (path.startsWith("/api/v1/recurring")) return "recurring";
   return "transactions";
+}
+
+function itemReferencesTempId(item: OfflineQueueItem, tempId: string): boolean {
+  const cleanPath = item.path.split("?")[0];
+  const encodedTemp = encodeURIComponent(tempId);
+  if (
+    cleanPath.split("/").some((seg) => seg === tempId || seg === encodedTemp)
+  ) {
+    return true;
+  }
+  return (
+    Boolean(item.payload) &&
+    typeof item.payload === "object" &&
+    (item.payload as Record<string, unknown>).account_id === tempId
+  );
+}
+
+/** Reorder queued ops so `create_account` always runs before any op referencing its temp ID. */
+export function orderQueueForSync(items: OfflineQueueItem[]): OfflineQueueItem[] {
+  const next = [...items];
+  const creators = next.filter(
+    (it) => it.op === "create_account" && isTempId(it.temp_id),
+  );
+  for (const creator of creators) {
+    const tempId = creator.temp_id!;
+    const cIdx = next.findIndex((it) => it.id === creator.id);
+    const depIdx = next.findIndex(
+      (it, idx) =>
+        idx < cIdx &&
+        it.id !== creator.id &&
+        itemReferencesTempId(it, tempId),
+    );
+    if (depIdx !== -1 && depIdx < cIdx) {
+      next.splice(cIdx, 1);
+      next.splice(depIdx, 0, creator);
+    }
+  }
+  return next;
+}
+
+function doesOpMutateAccount(item: OfflineQueueItem): boolean {
+  if (item.entity === "accounts" || item.entity === "transactions") {
+    return true;
+  }
+  if (
+    item.op === "confirm_recurring" ||
+    item.op === "create_account" ||
+    item.op === "update_account" ||
+    item.op === "archive_account" ||
+    item.op === "delete_account" ||
+    item.op === "set_default_account"
+  ) {
+    return true;
+  }
+  return (
+    Boolean(item.payload) &&
+    typeof item.payload === "object" &&
+    "account_id" in (item.payload as Record<string, unknown>)
+  );
 }
 
 export function createMemoryStore(
@@ -270,6 +398,10 @@ export interface OfflineQueueEngine {
   subscribe: (listener: (state: OfflineSyncState) => void) => () => void;
   subscribeReconciled: (
     listener: (tempId: string, realId: string) => void,
+  ) => () => void;
+  subscribeAccountInvalidated: (listener: () => void) => () => void;
+  subscribeTransactionDetailInvalidated: (
+    listener: (txIds: string[]) => void,
   ) => () => void;
   dismissToast: () => void;
   nextTempId: () => string;
@@ -317,6 +449,8 @@ export function createOfflineQueueEngine(
   const reconciledListeners = new Set<
     (tempId: string, realId: string) => void
   >();
+  const accountInvalidatedListeners = new Set<() => void>();
+  const txDetailInvalidatedListeners = new Set<(txIds: string[]) => void>();
 
   const buildState = (): OfflineSyncState => ({
     pendingCount: queue.length,
@@ -693,6 +827,74 @@ export function createOfflineQueueEngine(
       return;
     }
 
+    if (entity === "accounts") {
+      const cleanPath = path.split("?")[0];
+      const segs = cleanPath.split("/").filter(Boolean);
+      const accountIdFromPath = segs[3] ? decodeURIComponent(segs[3]) : targetId;
+      for (const [key, val] of Object.entries(cache)) {
+        if (!key.startsWith("/api/v1/accounts")) continue;
+        if (Array.isArray(val)) {
+          let arr = [...(val as Record<string, unknown>[])];
+          if (op === "create_account" && record) {
+            if (record.is_default === true) {
+              arr = arr.map((it) => ({ ...it, is_default: false }));
+              arr = [record, ...arr];
+            } else {
+              arr = [...arr, record];
+            }
+          } else if (op === "update_account" && record) {
+            const makesDefault = record.is_default === true;
+            arr = arr.map((it) => {
+              if (String(it.id) === accountIdFromPath) return { ...it, ...record };
+              return makesDefault ? { ...it, is_default: false } : it;
+            });
+          } else if (op === "set_default_account") {
+            arr = arr.map((it) => ({
+              ...it,
+              is_default: String(it.id) === accountIdFromPath,
+            }));
+          } else if (op === "archive_account" || op === "delete_account") {
+            if (key.includes("include_archived=true")) {
+              arr = arr.map((it) =>
+                String(it.id) === accountIdFromPath
+                  ? { ...it, is_archived: true, is_default: false }
+                  : it,
+              );
+            } else {
+              arr = arr.filter((it) => String(it.id) !== accountIdFromPath);
+            }
+          }
+          cache[key] = arr;
+        } else if (
+          val &&
+          typeof val === "object" &&
+          key === `/api/v1/accounts/${encodeURIComponent(accountIdFromPath)}`
+        ) {
+          const objVal = val as Record<string, unknown>;
+          if (op === "update_account" && record) {
+            cache[key] = { ...objVal, ...record };
+          } else if (op === "set_default_account") {
+            cache[key] = { ...objVal, is_default: true };
+          } else if (op === "archive_account" || op === "delete_account") {
+            cache[key] = { ...objVal, is_archived: true, is_default: false };
+          }
+        }
+      }
+      return;
+    }
+
+    if (entity === "transactions") {
+      const detailKey = `/api/v1/transactions/${encodeURIComponent(targetId)}`;
+      if ((method === "PUT" || method === "PATCH") && record && cache[detailKey] && typeof cache[detailKey] === "object") {
+        cache[detailKey] = {
+          ...(cache[detailKey] as Record<string, unknown>),
+          ...record,
+        };
+      } else if (method === "DELETE") {
+        delete cache[detailKey];
+      }
+    }
+
     for (const [key, val] of Object.entries(cache)) {
       if (
         entity === "transactions" &&
@@ -836,7 +1038,68 @@ export function createOfflineQueueEngine(
     }
   };
 
+  const deleteCachePrefix = (prefix: string): boolean => {
+    let changed = false;
+    for (const key of Object.keys(cache)) {
+      if (
+        key === prefix ||
+        key.startsWith(`${prefix}?`) ||
+        key.startsWith(`${prefix}/`)
+      ) {
+        delete cache[key];
+        changed = true;
+      }
+    }
+    return changed;
+  };
+
+  const collectAffectedTransactionIds = (tempId: string): string[] => {
+    const affected = new Set<string>();
+    for (const item of queue) {
+      if (
+        item.entity === "transactions" &&
+        item.payload &&
+        typeof item.payload === "object" &&
+        (item.payload as Record<string, unknown>).account_id === tempId
+      ) {
+        if (item.temp_id) {
+          affected.add(item.temp_id);
+        } else {
+          const clean = item.path.split("?")[0];
+          const seg = clean.split("/").pop();
+          if (seg && seg !== "transactions") affected.add(decodeURIComponent(seg));
+        }
+      }
+    }
+    for (const [k, v] of Object.entries(cache)) {
+      if (
+        k.startsWith("/api/v1/transactions/") &&
+        !k.startsWith("/api/v1/transactions/search") &&
+        v &&
+        typeof v === "object" &&
+        (v as Record<string, unknown>).account_id === tempId
+      ) {
+        const rawId = decodeURIComponent(k.slice("/api/v1/transactions/".length));
+        if (rawId) affected.add(rawId);
+      } else if (
+        k.startsWith("/api/v1/transactions?") &&
+        v &&
+        typeof v === "object" &&
+        "items" in v &&
+        Array.isArray((v as { items: unknown[] }).items)
+      ) {
+        for (const row of (v as { items: Record<string, unknown>[] }).items) {
+          if (row && typeof row === "object" && row.account_id === tempId && row.id) {
+            affected.add(String(row.id));
+          }
+        }
+      }
+    }
+    return [...affected];
+  };
+
   const reconcileTempId = async (tempId: string, realId: string) => {
+    const rawAffectedTxIds = collectAffectedTransactionIds(tempId);
     queue = queue.map((item) => ({
       ...item,
       path: replaceTempIdInPath(item.path, tempId, realId),
@@ -848,9 +1111,19 @@ export function createOfflineQueueEngine(
       nextCache[nextKey] = replaceTempIdDeep(v, tempId, realId);
     }
     cache = nextCache;
+    const finalAffectedTxIds = rawAffectedTxIds.map((id) =>
+      id === tempId ? realId : id,
+    );
+    for (const txId of finalAffectedTxIds) {
+      delete cache[`/api/v1/transactions/${encodeURIComponent(txId)}`];
+    }
     await persistQueue();
     await persistCache();
     for (const fn of reconciledListeners) fn(tempId, realId);
+    if (finalAffectedTxIds.length > 0) {
+      const uniqueIds = Array.from(new Set(finalAffectedTxIds));
+      for (const fn of txDetailInvalidatedListeners) fn(uniqueIds);
+    }
   };
 
   const enqueueWrite: OfflineQueueEngine["enqueueWrite"] = async (input) => {
@@ -867,7 +1140,7 @@ export function createOfflineQueueEngine(
       created_at: new Date().toISOString(),
       retry_count: 0,
     };
-    queue = [...queue, item];
+    queue = orderQueueForSync([...queue, item]);
     applyOptimisticToCache(
       input.op,
       entity,
@@ -894,18 +1167,7 @@ export function createOfflineQueueEngine(
 
   const invalidateReadCache = async (prefix: string): Promise<void> => {
     await init();
-    let changed = false;
-    for (const key of Object.keys(cache)) {
-      if (
-        key === prefix ||
-        key.startsWith(`${prefix}?`) ||
-        key.startsWith(`${prefix}/`)
-      ) {
-        delete cache[key];
-        changed = true;
-      }
-    }
-    if (changed) {
+    if (deleteCachePrefix(prefix)) {
       await persistCache();
     }
   };
@@ -953,6 +1215,11 @@ export function createOfflineQueueEngine(
     if (syncing) {
       return { synced: 0, dropped: 0, remaining: queue.length };
     }
+    const ordered = orderQueueForSync(queue);
+    if (ordered.some((it, i) => it.id !== queue[i]?.id)) {
+      queue = ordered;
+      await persistQueue();
+    }
     if (syncOpts?.manual) {
       queue = queue.map((it) => ({ ...it, retry_count: 0 }));
       await persistQueue();
@@ -967,6 +1234,7 @@ export function createOfflineQueueEngine(
 
     let synced = 0;
     let dropped = 0;
+    let accountCacheInvalidated = false;
 
     try {
       while (queue.length > 0) {
@@ -1005,10 +1273,50 @@ export function createOfflineQueueEngine(
                   ? String((serverRecord.member as Record<string, unknown>).id)
                   : null;
 
+          const payloadAcc =
+            current.payload && typeof current.payload === "object"
+              ? (current.payload as Record<string, unknown>).account_id
+              : undefined;
+          const serverAcc =
+            serverRecord && typeof serverRecord.account_id === "string"
+              ? serverRecord.account_id
+              : undefined;
+          const txAccChanged =
+            current.entity === "transactions" &&
+            Boolean(serverAcc) &&
+            serverAcc !== payloadAcc;
+
+          let cacheMutated = false;
+          if (doesOpMutateAccount(current)) {
+            if (deleteCachePrefix("/api/v1/accounts")) {
+              cacheMutated = true;
+            }
+            accountCacheInvalidated = true;
+          }
+
           if (current.temp_id && serverId) {
             await reconcileTempId(current.temp_id, serverId);
           } else {
             await persistQueue();
+            if (cacheMutated) {
+              await persistCache();
+            }
+          }
+          if (txAccChanged) {
+            const rawTxId =
+              serverId ??
+              current.temp_id ??
+              decodeURIComponent(current.path.split("?")[0].split("/").pop() ?? "");
+            if (rawTxId) {
+              if (deleteCachePrefix(`/api/v1/transactions/${encodeURIComponent(rawTxId)}`)) {
+                await persistCache();
+              }
+              for (const fn of txDetailInvalidatedListeners) fn([rawTxId]);
+            }
+          }
+          if (accountCacheInvalidated) {
+            accountCacheInvalidated = false;
+            for (const fn of accountInvalidatedListeners) fn();
           }
           emit();
           continue;
@@ -1083,6 +1391,18 @@ export function createOfflineQueueEngine(
       reconciledListeners.add(listener);
       return () => {
         reconciledListeners.delete(listener);
+      };
+    },
+    subscribeAccountInvalidated: (listener) => {
+      accountInvalidatedListeners.add(listener);
+      return () => {
+        accountInvalidatedListeners.delete(listener);
+      };
+    },
+    subscribeTransactionDetailInvalidated: (listener) => {
+      txDetailInvalidatedListeners.add(listener);
+      return () => {
+        txDetailInvalidatedListeners.delete(listener);
       };
     },
     dismissToast: () => {

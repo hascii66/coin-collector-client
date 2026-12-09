@@ -7,6 +7,7 @@ import { CategoryIcon } from "./CategoryIcon";
 import { DatePickerField } from "./DatePickerField";
 import { useDatePicker } from "../hooks/useDatePicker";
 import { useFxRate } from "../hooks/useFxRate";
+import { useTransactionForm } from "../hooks/useTransactionForm";
 import {
   categoryTintPair,
   resolveCategoryColor,
@@ -14,6 +15,7 @@ import {
 import { getTodayISO, isValidISODate } from "../utils/dateRange";
 import { formatCurrency } from "../utils/format";
 import { SUPPORTED_CURRENCIES } from "../types/settings";
+import type { AccountDTO } from "../types/account";
 import type { CategoryDTO } from "../types/category";
 import type {
   TransactionDTO,
@@ -34,6 +36,7 @@ export type RecurringFrequency = "daily" | "weekly" | "monthly" | "yearly";
 
 export interface RecurringFormInitial {
   id?: string;
+  account_id?: string | null;
   type: TransactionType;
   amount: number;
   category_id: string;
@@ -46,6 +49,7 @@ export interface RecurringFormInitial {
 }
 
 export interface RecurringFormPayload {
+  account_id?: string | null;
   type: TransactionType;
   amount: number;
   category_id: string;
@@ -61,6 +65,8 @@ interface TransactionFormModalProps {
   visible: boolean;
   editing: TransactionDTO | null;
   categories: CategoryDTO[];
+  accounts?: AccountDTO[];
+  defaultAccountId?: string | null;
   baseCurrency?: string;
   submitError?: string | null;
   theme: ThemePalette;
@@ -87,6 +93,8 @@ export function TransactionFormModal({
   visible,
   editing,
   categories,
+  accounts = [],
+  defaultAccountId = null,
   baseCurrency = "USD",
   submitError,
   theme,
@@ -128,10 +136,19 @@ export function TransactionFormModal({
   const [frequency, setFrequency] = useState<RecurringFrequency>("monthly");
   const [intervalCount, setIntervalCount] = useState("1");
   const [dayOfMonth, setDayOfMonth] = useState("1");
+  const [recurringAccountId, setRecurringAccountId] = useState<string | null>(
+    null,
+  );
   const [focusedField, setFocusedField] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  const txAccountForm = useTransactionForm(
+    accounts,
+    defaultAccountId,
+    editing,
+    txBase,
+  );
   const datePicker = useDatePicker(date, setDate);
   const endDatePicker = useDatePicker(endDate, setEndDate);
   const fx = useFxRate();
@@ -156,6 +173,7 @@ export function TransactionFormModal({
         setFrequency(editingRecurring.frequency);
         setIntervalCount(String(editingRecurring.interval_count || 1));
         setDayOfMonth(String(editingRecurring.day_of_month ?? 1));
+        setRecurringAccountId(editingRecurring.account_id ?? null);
       } else {
         setType("expense");
         setAmount("");
@@ -167,6 +185,7 @@ export function TransactionFormModal({
         setFrequency("monthly");
         setIntervalCount("1");
         setDayOfMonth(String(new Date().getDate()));
+        setRecurringAccountId(null);
       }
       return;
     }
@@ -239,6 +258,9 @@ export function TransactionFormModal({
       setShowCustomCategory(false);
       setDate(editing.date);
       setNote(editing.note);
+      if (editing.account_id) {
+        txAccountForm.setAccountId(editing.account_id);
+      }
       fx.clearError();
     } else {
       setType("expense");
@@ -250,6 +272,9 @@ export function TransactionFormModal({
       setCategory("");
       setDate(getTodayISO());
       setNote("");
+      txAccountForm.setAccountId(
+        defaultAccountId ?? txAccountForm.activeAccounts[0]?.id ?? null,
+      );
       fx.clearError();
     }
   }, [
@@ -319,6 +344,7 @@ export function TransactionFormModal({
       setLocalError(null);
       const ok = onSubmitRecurring
         ? await onSubmitRecurring({
+            account_id: recurringAccountId,
             type,
             amount: parsedAmount,
             category_id: chosenCat.id,
@@ -402,10 +428,18 @@ export function TransactionFormModal({
     }
     const computedBase = Math.round(parsedAmount * parsedRate * 100) / 100;
 
+    if (txAccountForm.hasCurrencyMismatch(txAccountForm.accountId)) {
+      setLocalError(t.accountCurrencyMismatch);
+      return;
+    }
+
     setSaving(true);
     setLocalError(null);
     const ok = onSubmit
       ? await onSubmit({
+          ...(txAccountForm.accountId
+            ? { account_id: txAccountForm.accountId }
+            : {}),
           type,
           amount: computedBase,
           currency: txCurrency,
@@ -523,7 +557,12 @@ export function TransactionFormModal({
                 {tripName ? `${t.navTrips}: ${tripName}` : t.navTrips}
               </Text>
             </View>
-            <View style={[styles.tripBasePill, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            <View
+              style={[
+                styles.tripBasePill,
+                { backgroundColor: theme.card, borderColor: theme.border },
+              ]}
+            >
               <Text style={[styles.tripBaseText, { color: theme.actionInk }]}>
                 {txBase}
               </Text>
@@ -840,8 +879,57 @@ export function TransactionFormModal({
         ) : null}
       </View>
 
+      {!tripMode &&
+        !recurringMode &&
+        txAccountForm.activeAccounts.length > 0 && (
+          <View style={styles.fieldGroup}>
+            <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
+              {t.accountLabel}
+            </Text>
+            <View style={styles.chips}>
+              {txAccountForm.activeAccounts.map((acc) => {
+                const disallowed = !txAccountForm.isAccountAllowed(acc);
+                return (
+                  <AppChip
+                    key={acc.id}
+                    label={acc.name}
+                    active={txAccountForm.accountId === acc.id}
+                    disabled={txAccountForm.isSingleAccount || disallowed}
+                    theme={theme}
+                    onPress={() => txAccountForm.setAccountId(acc.id)}
+                  />
+                );
+              })}
+            </View>
+          </View>
+        )}
+
       {recurringMode && (
         <>
+          {txAccountForm.activeAccounts.length > 0 && (
+            <View style={styles.fieldGroup}>
+              <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
+                {t.accountLabel}
+              </Text>
+              <View style={styles.chips}>
+                <AppChip
+                  label={t.allAccounts}
+                  active={recurringAccountId === null}
+                  theme={theme}
+                  onPress={() => setRecurringAccountId(null)}
+                />
+                {txAccountForm.activeAccounts.map((acc) => (
+                  <AppChip
+                    key={acc.id}
+                    label={acc.name}
+                    active={recurringAccountId === acc.id}
+                    theme={theme}
+                    onPress={() => setRecurringAccountId(acc.id)}
+                  />
+                ))}
+              </View>
+            </View>
+          )}
           <View style={styles.fieldGroup}>
             <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
               {t.frequencyLabel}

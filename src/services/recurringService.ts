@@ -13,8 +13,12 @@ import type {
 export const recurringService = {
   async list(
     tzOffset = getLocalTzOffsetMinutes(),
+    accountId?: string | null,
   ): Promise<RecurringListResponseDTO> {
     const params = new URLSearchParams({ tz_offset: String(tzOffset) });
+    if (accountId && accountId !== "all") {
+      params.set("account_id", accountId);
+    }
     const raw = await apiRequest<RecurringListResponseDTO | RecurringRuleDTO[]>(
       `/api/v1/recurring?${params.toString()}`,
     );
@@ -90,6 +94,9 @@ export const recurringService = {
     return apiRequest<RecurringRuleDTO>("/api/v1/recurring", {
       method: "POST",
       body: JSON.stringify({
+        ...(input.account_id !== undefined
+          ? { account_id: input.account_id }
+          : {}),
         type: input.type,
         amount: Number(input.amount),
         category_id: input.category_id,
@@ -112,6 +119,9 @@ export const recurringService = {
       {
         method: "PUT",
         body: JSON.stringify({
+          ...(input.account_id !== undefined
+            ? { account_id: input.account_id }
+            : {}),
           type: input.type,
           amount: Number(input.amount),
           category_id: input.category_id,

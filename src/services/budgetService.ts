@@ -6,8 +6,15 @@ import type {
 } from "../types/budget";
 
 export const budgetService = {
-  list(month: string, firstDay: number): Promise<BudgetListResponseDTO> {
+  list(
+    month: string,
+    firstDay: number,
+    accountId?: string | null,
+  ): Promise<BudgetListResponseDTO> {
     const params = new URLSearchParams({ month, first_day: String(firstDay) });
+    if (accountId && accountId !== "all") {
+      params.set("account_id", accountId);
+    }
     return apiRequest<BudgetListResponseDTO>(
       `/api/v1/budgets?${params.toString()}`,
     );
@@ -17,6 +24,7 @@ export const budgetService = {
     return apiRequest<BudgetDTO>("/api/v1/budgets", {
       method: "POST",
       body: JSON.stringify({
+        ...(input.account_id !== undefined ? { account_id: input.account_id } : {}),
         category_id: input.category_id,
         amount: Number(input.amount),
         period: input.period,
@@ -29,6 +37,7 @@ export const budgetService = {
     return apiRequest<BudgetDTO>(`/api/v1/budgets/${encodeURIComponent(id)}`, {
       method: "PUT",
       body: JSON.stringify({
+        ...(input.account_id !== undefined ? { account_id: input.account_id } : {}),
         category_id: input.category_id,
         amount: Number(input.amount),
         period: input.period,

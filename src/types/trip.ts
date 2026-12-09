@@ -152,3 +152,11 @@ export interface SettleUpResponse {
   balances: SettleUpMemberBalance[];
   transfers: SettleUpEntry[];
 }
+
+export type TripExportFormat = "csv" | "json";
+
+export interface TripExportOptions {
+  format: TripExportFormat;
+  from?: string;
+  to?: string;
+}

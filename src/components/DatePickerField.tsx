@@ -1,8 +1,8 @@
-import React from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
-import type { DatePickerViewModel } from '../hooks/useDatePicker';
-import type { ThemePalette } from '../utils/theme';
+import React from "react";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import Feather from "@expo/vector-icons/Feather";
+import type { DatePickerViewModel } from "../hooks/useDatePicker";
+import type { ThemePalette } from "../utils/theme";
 
 interface DatePickerFieldProps {
   label: string;
@@ -13,42 +13,55 @@ interface DatePickerFieldProps {
   theme: ThemePalette;
   allowFuture?: boolean;
   showQuickChips?: boolean;
+  placeholder?: string;
 }
 
 export function DatePickerField({
   label,
   todayLabel,
   yesterdayLabel,
-  doneLabel = 'Done',
+  doneLabel = "Done",
   picker,
   theme,
   allowFuture = false,
   showQuickChips = true,
+  placeholder,
 }: DatePickerFieldProps) {
   const maxDate = allowFuture ? undefined : picker.todayISO;
 
   // Lazy-require native module only on iOS/Android so Expo Web never bundles native picker code.
   const NativePicker =
-    Platform.OS !== 'web'
-      ? (require('@react-native-community/datetimepicker').default as React.ComponentType<{
+    Platform.OS !== "web"
+      ? (require("@react-native-community/datetimepicker")
+          .default as React.ComponentType<{
           value: Date;
-          mode: 'date';
-          display?: 'default' | 'spinner' | 'inline' | 'calendar';
+          mode: "date";
+          display?: "default" | "spinner" | "inline" | "calendar";
           maximumDate?: Date;
           onChange: (event: { type: string }, selected?: Date) => void;
-          themeVariant?: 'light' | 'dark';
+          themeVariant?: "light" | "dark";
         }>)
       : null;
 
   return (
     <View style={styles.group}>
       <View style={styles.header}>
-        <Text style={[styles.label, { color: theme.textSecondary }]}>{label}</Text>
+        <Text style={[styles.label, { color: theme.textSecondary }]}>
+          {label}
+        </Text>
         {showQuickChips && (
           <View style={styles.quickRow}>
             {[
-              { text: todayLabel, iso: picker.todayISO, onPress: picker.selectToday },
-              { text: yesterdayLabel, iso: picker.yesterdayISO, onPress: picker.selectYesterday },
+              {
+                text: todayLabel,
+                iso: picker.todayISO,
+                onPress: picker.selectToday,
+              },
+              {
+                text: yesterdayLabel,
+                iso: picker.yesterdayISO,
+                onPress: picker.selectYesterday,
+              },
             ].map((chip) => {
               const active = picker.value === chip.iso;
               return (
@@ -58,7 +71,9 @@ export function DatePickerField({
                   style={[
                     styles.quickChip,
                     {
-                      backgroundColor: active ? theme.actionSoft : theme.surface,
+                      backgroundColor: active
+                        ? theme.actionSoft
+                        : theme.surface,
                       borderColor: active ? theme.actionInk : theme.border,
                     },
                   ]}
@@ -78,30 +93,30 @@ export function DatePickerField({
         )}
       </View>
 
-      {Platform.OS === 'web' ? (
+      {Platform.OS === "web" ? (
         <View
           style={[
             styles.webWrap,
             { backgroundColor: theme.ground, borderColor: theme.border },
           ]}
         >
-          <Feather name="calendar" size={16} color={theme.textSecondary} />
-          {React.createElement('input', {
-            type: 'date',
+          {React.createElement("input", {
+            type: "date",
             value: picker.value,
             max: maxDate,
-            onChange: (e: { target: { value: string } }) => picker.setFromISO(e.target.value),
+            onChange: (e: { target: { value: string } }) =>
+              picker.setFromISO(e.target.value),
             style: {
               flex: 1,
-              border: 'none',
-              outline: 'none',
-              backgroundColor: 'transparent',
+              border: "none",
+              outline: "none",
+              backgroundColor: "transparent",
               color: theme.text,
               fontSize: 15,
-              fontFamily: 'inherit',
+              fontFamily: "inherit",
               colorScheme: theme.mode,
-              padding: '10px 4px',
-              width: '100%',
+              padding: "10px 4px",
+              width: "100%",
             },
           })}
         </View>
@@ -117,31 +132,46 @@ export function DatePickerField({
           >
             <View style={styles.nativeLeft}>
               <Feather name="calendar" size={16} color={theme.actionInk} />
-              <Text style={[styles.nativeValue, { color: theme.text, fontVariant: ['tabular-nums'] }]}>
-                {picker.value}
+              <Text
+                style={[
+                  styles.nativeValue,
+                  {
+                    color: picker.value ? theme.text : theme.textMuted,
+                    fontVariant: ["tabular-nums"],
+                  },
+                ]}
+              >
+                {picker.value || placeholder || "YYYY-MM-DD"}
               </Text>
             </View>
             <Feather name="chevron-down" size={16} color={theme.textMuted} />
           </Pressable>
 
           {picker.open && NativePicker && (
-            <View style={[styles.nativePickerBox, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <View
+              style={[
+                styles.nativePickerBox,
+                { backgroundColor: theme.surface, borderColor: theme.border },
+              ]}
+            >
               <NativePicker
                 value={picker.dateObject}
                 mode="date"
-                display={Platform.OS === 'ios' ? 'inline' : 'default'}
+                display={Platform.OS === "ios" ? "inline" : "default"}
                 maximumDate={allowFuture ? undefined : new Date()}
                 themeVariant={theme.mode}
                 onChange={(event, selected) => {
-                  if (Platform.OS === 'android') picker.closePicker();
-                  if (event.type !== 'dismissed' && selected) {
+                  if (Platform.OS === "android") picker.closePicker();
+                  if (event.type !== "dismissed" && selected) {
                     picker.setFromDate(selected);
                   }
                 }}
               />
-              {Platform.OS === 'ios' && (
+              {Platform.OS === "ios" && (
                 <Pressable style={styles.doneBtn} onPress={picker.closePicker}>
-                  <Text style={[styles.doneText, { color: theme.actionInk }]}>{doneLabel}</Text>
+                  <Text style={[styles.doneText, { color: theme.actionInk }]}>
+                    {doneLabel}
+                  </Text>
                 </Pressable>
               )}
             </View>
@@ -154,19 +184,23 @@ export function DatePickerField({
 
 const styles = StyleSheet.create({
   group: { gap: 6 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  label: { fontSize: 13, fontWeight: '600' },
-  quickRow: { flexDirection: 'row', gap: 6 },
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  label: { fontSize: 13, fontWeight: "600" },
+  quickRow: { flexDirection: "row", gap: 6 },
   quickChip: {
     borderWidth: 1,
     borderRadius: 99,
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
-  quickText: { fontSize: 12, fontWeight: '600' },
+  quickText: { fontSize: 12, fontWeight: "600" },
   webWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 8,
     borderWidth: 1.5,
     borderRadius: 12,
@@ -174,22 +208,22 @@ const styles = StyleSheet.create({
     minHeight: 46,
   },
   nativeTrigger: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     borderWidth: 1.5,
     borderRadius: 12,
     paddingHorizontal: 14,
     minHeight: 46,
   },
-  nativeLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  nativeValue: { fontSize: 15, fontWeight: '600' },
+  nativeLeft: { flexDirection: "row", alignItems: "center", gap: 10 },
+  nativeValue: { fontSize: 15, fontWeight: "600" },
   nativePickerBox: {
     borderRadius: 12,
     borderWidth: 1,
     padding: 8,
     marginTop: 4,
   },
-  doneBtn: { alignSelf: 'flex-end', paddingHorizontal: 12, paddingVertical: 6 },
-  doneText: { fontSize: 14, fontWeight: '700' },
+  doneBtn: { alignSelf: "flex-end", paddingHorizontal: 12, paddingVertical: 6 },
+  doneText: { fontSize: 14, fontWeight: "700" },
 });

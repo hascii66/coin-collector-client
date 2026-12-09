@@ -3,6 +3,7 @@ export type BudgetPeriod = "monthly" | "yearly";
 export interface BudgetDTO {
   id: string;
   user_id: string;
+  account_id?: string | null;
   category_id: string | null;
   amount: number;
   period: BudgetPeriod;
@@ -29,6 +30,7 @@ export interface BudgetListResponseDTO {
 }
 
 export interface UpsertBudgetRequestDTO {
+  account_id?: string | null;
   category_id: string | null;
   amount: number;
   period: BudgetPeriod;

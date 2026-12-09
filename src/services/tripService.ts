@@ -1,10 +1,17 @@
-import { apiRequest } from "./apiClient";
+import { apiRequest, apiRequestRaw } from "./apiClient";
+import { settingsService } from "./settingsService";
+import {
+  buildTripExportFilename,
+  parseDownloadFilename,
+  resolveExportMimeType,
+} from "../utils/exportData";
 import type {
   PendingTripInviteItem,
   SettleUpResponse,
   Trip,
   TripBudget,
   TripDetail,
+  TripExportOptions,
   TripFXRateResponse,
   TripInvite,
   TripMember,
@@ -82,10 +89,9 @@ export const tripService = {
   },
 
   endTrip(tripId: string): Promise<Trip> {
-    return apiRequest<Trip>(
-      `/api/v1/trips/${encodeURIComponent(tripId)}/end`,
-      { method: "POST" },
-    );
+    return apiRequest<Trip>(`/api/v1/trips/${encodeURIComponent(tripId)}/end`, {
+      method: "POST",
+    });
   },
 
   inviteMember(tripId: string, email: string): Promise<TripInvite> {
@@ -225,5 +231,27 @@ export const tripService = {
     return apiRequest<SettleUpResponse>(
       `/api/v1/trips/${encodeURIComponent(tripId)}/settle-up`,
     );
+  },
+
+  async exportTrip(
+    tripId: string,
+    options: TripExportOptions,
+  ): Promise<string> {
+    const format = options.format ?? "csv";
+    const params = new URLSearchParams({ format });
+    if (options.from) params.set("from", options.from);
+    if (options.to) params.set("to", options.to);
+    const res = await apiRequestRaw(
+      `/api/v1/trips/${encodeURIComponent(tripId)}/export?${params.toString()}`,
+    );
+    const filename =
+      parseDownloadFilename(res.contentDisposition) ??
+      buildTripExportFilename(tripId, format);
+    await settingsService.exportTextFile(
+      filename,
+      resolveExportMimeType(format),
+      res.text,
+    );
+    return filename;
   },
 };

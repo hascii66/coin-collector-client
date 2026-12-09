@@ -22,6 +22,7 @@ import { formatShortDate, type Translations } from "../utils/i18n";
 import type { RecurringViewModel } from "../hooks/useRecurring";
 import type { RecurringPendingViewModel } from "../hooks/useRecurringPending";
 import type { RecurringPreviewViewModel } from "../hooks/useRecurringPreview";
+import type { AccountDTO } from "../types/account";
 import type { CategoryDTO } from "../types/category";
 import type { RecurringFrequency, RecurringRuleDTO } from "../types/recurring";
 import type { AppLanguage } from "../types/settings";
@@ -32,6 +33,7 @@ interface RecurringViewProps {
   previewVM?: RecurringPreviewViewModel;
   pendingVM?: RecurringPendingViewModel;
   categories: CategoryDTO[];
+  accounts?: AccountDTO[];
   currency: string;
   firstDayOfMonth: number;
   lang: AppLanguage;
@@ -47,6 +49,7 @@ export function RecurringView({
   previewVM,
   pendingVM,
   categories,
+  accounts = [],
   currency,
   firstDayOfMonth,
   lang,
@@ -437,6 +440,7 @@ export function RecurringView({
         visible={sheetOpen}
         editing={null}
         categories={categories}
+        accounts={accounts}
         submitError={vm.error}
         theme={theme}
         t={t}

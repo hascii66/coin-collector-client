@@ -8,6 +8,7 @@ import {
   View,
 } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
+import { AccountFilterChips } from "../components/AccountFilterChips";
 import { DatePickerField } from "../components/DatePickerField";
 import { ShimmerBlock } from "../components/Shimmer";
 import { SkeletonRows } from "../components/SkeletonRows";
@@ -16,6 +17,7 @@ import { TransactionRow } from "../components/TransactionRow";
 import { useDatePicker } from "../hooks/useDatePicker";
 import { formatShortDate, type Translations } from "../utils/i18n";
 import type { SearchTypeFilter, SearchViewModel } from "../hooks/useSearch";
+import type { AccountDTO } from "../types/account";
 import type { CategoryDTO } from "../types/category";
 import type { AppLanguage } from "../types/settings";
 import type { TransactionDTO } from "../types/transaction";
@@ -24,6 +26,9 @@ import type { ThemePalette } from "../utils/theme";
 interface SearchViewProps {
   vm: SearchViewModel;
   categories: CategoryDTO[];
+  accounts?: AccountDTO[];
+  selectedAccountId?: string;
+  onSelectAccount?: (accountId: string | "all") => void;
   currency: string;
   lang: AppLanguage;
   theme: ThemePalette;
@@ -37,6 +42,9 @@ interface SearchViewProps {
 export function SearchView({
   vm,
   categories,
+  accounts = [],
+  selectedAccountId = "all",
+  onSelectAccount,
   currency,
   lang,
   theme,
@@ -118,6 +126,16 @@ export function SearchView({
           </Pressable>
         )}
       </View>
+
+      {accounts.length > 0 && onSelectAccount && (
+        <AccountFilterChips
+          accounts={accounts}
+          selectedId={selectedAccountId}
+          onSelect={onSelectAccount}
+          theme={theme}
+          t={t}
+        />
+      )}
 
       <View
         style={[

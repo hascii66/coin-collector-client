@@ -35,7 +35,10 @@ export interface SearchViewModel {
 
 const PAGE_SIZE = 50;
 
-export function useSearch(enabled: boolean): SearchViewModel {
+export function useSearch(
+  enabled: boolean,
+  accountId?: string | null,
+): SearchViewModel {
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [from, setFrom] = useState('');
@@ -62,6 +65,8 @@ export function useSearch(enabled: boolean): SearchViewModel {
       const parsedMin = minAmount.trim() !== '' ? Number(minAmount) : undefined;
       const parsedMax = maxAmount.trim() !== '' ? Number(maxAmount) : undefined;
       return {
+        account_id:
+          accountId && accountId !== 'all' ? accountId : undefined,
         q: debouncedQuery,
         from: from.trim() && isValidISODate(from.trim()) ? from.trim() : undefined,
         to: to.trim() && isValidISODate(to.trim()) ? to.trim() : undefined,
@@ -73,7 +78,7 @@ export function useSearch(enabled: boolean): SearchViewModel {
         offset,
       };
     },
-    [debouncedQuery, from, to, type, categoryId, minAmount, maxAmount]
+    [accountId, debouncedQuery, from, to, type, categoryId, minAmount, maxAmount]
   );
 
   const refresh = useCallback(async () => {

@@ -85,3 +85,8 @@ export const Modal = ({ visible, children }: any) =>
   visible
     ? React.createElement("div", { "data-testid": "modal" }, children)
     : null;
+export const Image = ({ source, ...rest }: any) =>
+  React.createElement("img", {
+    ...domProps(rest),
+    src: typeof source === "string" ? source : "mock-image",
+  });
