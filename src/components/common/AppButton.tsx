@@ -11,6 +11,7 @@ import { pressFeedback, type ThemePalette } from "../../utils/theme";
 
 export type AppButtonVariant =
   | "primary"
+  | "lucky"
   | "soft"
   | "danger"
   | "dangerSoft"
@@ -61,17 +62,35 @@ export function AppButton({
   const palette = (() => {
     switch (variant) {
       case "primary":
-        return { bg: theme.action, fg: theme.actionText, border: "transparent" };
+        return {
+          bg: theme.action,
+          fg: theme.actionText,
+          border: "transparent",
+        };
+      case "lucky":
+        return { bg: theme.lucky, fg: theme.luckyText, border: "transparent" };
       case "soft":
-        return { bg: theme.actionSoft, fg: theme.actionInk, border: "transparent" };
+        return {
+          bg: theme.actionSoft,
+          fg: theme.actionInk,
+          border: "transparent",
+        };
       case "danger":
         return { bg: theme.expense, fg: "#FFFFFF", border: "transparent" };
       case "dangerSoft":
-        return { bg: theme.expenseSoft, fg: theme.expense, border: "transparent" };
+        return {
+          bg: theme.expenseSoft,
+          fg: theme.expense,
+          border: "transparent",
+        };
       case "outline":
         return { bg: theme.card, fg: theme.text, border: theme.border };
       case "ghost":
-        return { bg: "transparent", fg: theme.textSecondary, border: "transparent" };
+        return {
+          bg: "transparent",
+          fg: theme.textSecondary,
+          border: "transparent",
+        };
     }
   })();
 
@@ -97,7 +116,9 @@ export function AppButton({
         style,
       ]}
     >
-      {icon ? <Feather name={icon} size={dims.icon} color={palette.fg} /> : null}
+      {icon ? (
+        <Feather name={icon} size={dims.icon} color={palette.fg} />
+      ) : null}
       <Text style={[styles.label, { color: palette.fg, fontSize: dims.font }]}>
         {label}
       </Text>

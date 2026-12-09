@@ -15,6 +15,10 @@ export interface ThemePalette {
   actionText: string;
   actionInk: string;
   actionSoft: string;
+  lucky: string;
+  luckyText: string;
+  luckyInk: string;
+  luckySoft: string;
   income: string;
   incomeSoft: string;
   expense: string;
@@ -41,6 +45,10 @@ export const LIGHT_THEME: ThemePalette = {
   actionText: "#0D2426",
   actionInk: "#1B7A82",
   actionSoft: "#E6F5F6",
+  lucky: "#9E1B32",
+  luckyText: "#FFFFFF",
+  luckyInk: "#9E1B32",
+  luckySoft: "#F9E8EC",
   income: "#157347",
   incomeSoft: "#E8F5EE",
   expense: "#C02E2E",
@@ -67,6 +75,10 @@ export const DARK_THEME: ThemePalette = {
   actionText: "#0B1A1C",
   actionInk: "#85CCD1",
   actionSoft: "#162B2E",
+  lucky: "#D9465F",
+  luckyText: "#FFFFFF",
+  luckyInk: "#F06A80",
+  luckySoft: "#33171F",
   income: "#3FD088",
   incomeSoft: "#192920",
   expense: "#F87171",

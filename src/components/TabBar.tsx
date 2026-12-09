@@ -86,6 +86,7 @@ export function NavigationShell({
           <AppButton
             label={t.addTransaction}
             icon="plus"
+            variant="lucky"
             size="lg"
             fullWidth
             theme={theme}
@@ -197,13 +198,13 @@ export function NavigationShell({
           style={({ pressed }) => [
             styles.fab,
             {
-              backgroundColor: theme.action,
+              backgroundColor: theme.lucky,
               shadowColor: "#000000",
               transform: [{ scale: pressed ? 0.95 : 1 }],
             },
           ]}
         >
-          <Feather name="plus" size={24} color={theme.actionText} />
+          <Feather name="plus" size={24} color={theme.luckyText} />
         </Pressable>
       </View>
 

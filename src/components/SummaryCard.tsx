@@ -1,10 +1,10 @@
-import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
-import { formatCurrency } from '../utils/format';
-import type { AppLanguage } from '../types/settings';
-import type { Translations } from '../utils/i18n';
-import type { ThemePalette } from '../utils/theme';
+import React from "react";
+import { StyleSheet, Text, View } from "react-native";
+import Feather from "@expo/vector-icons/Feather";
+import { formatCurrency } from "../utils/format";
+import type { AppLanguage } from "../types/settings";
+import type { Translations } from "../utils/i18n";
+import type { ThemePalette } from "../utils/theme";
 
 interface SummaryCardProps {
   income: number;
@@ -33,18 +33,21 @@ export function SummaryCard({
   expenseCount,
   isDesktop = false,
 }: SummaryCardProps) {
-  const countLabel = (n: number) => `${n} ${n === 1 ? t.entrySingle : t.entryPlural}`;
+  const countLabel = (n: number) =>
+    `${n} ${n === 1 ? t.entrySingle : t.entryPlural}`;
 
-  const isDark = theme.mode === 'dark';
+  const isDark = theme.mode === "dark";
   // Calm deep ocean-teal hero anchored to Pantone Aqua Splash (#85CCD1); high contrast in both modes.
-  const heroBg = isDark ? '#122427' : '#13373B';
-  const heroBorder = isDark ? '#214046' : '#1E4C52';
-  const tileBg = isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(255, 255, 255, 0.09)';
-  const labelInk = '#A5D8DC';
-  const subInk = '#86B9BE';
-  const primaryInk = '#F4FAFA';
-  const incomeInk = '#5CE09B';
-  const expenseInk = '#FF9393';
+  const heroBg = isDark ? "#122427" : "#13373B";
+  const heroBorder = isDark ? "#214046" : "#1E4C52";
+  const tileBg = isDark
+    ? "rgba(255, 255, 255, 0.06)"
+    : "rgba(255, 255, 255, 0.09)";
+  const labelInk = "#A5D8DC";
+  const subInk = "#86B9BE";
+  const primaryInk = "#F4FAFA";
+  const incomeInk = "#5CE09B";
+  const expenseInk = "#FF9393";
 
   let insightText = t.insightSpentSummary;
   let savePct: number | null = null;
@@ -64,15 +67,31 @@ export function SummaryCard({
         { backgroundColor: heroBg, borderColor: heroBorder },
       ]}
     >
-      <View style={[styles.balanceBlock, isDesktop && styles.balanceBlockDesktop]}>
+      <View
+        style={[styles.balanceBlock, isDesktop && styles.balanceBlockDesktop]}
+      >
         <View style={styles.balanceHeader}>
-          <Text style={[styles.heroLabel, { color: labelInk }]}>{t.netBalance}</Text>
-          {subtitle ? <Text style={[styles.periodPill, { color: subInk }]}>{subtitle}</Text> : null}
+          <View style={styles.heroLabelRow}>
+            <View
+              style={[
+                styles.luckyAccentDot,
+                { backgroundColor: balance >= 0 ? theme.lucky : expenseInk },
+              ]}
+            />
+            <Text style={[styles.heroLabel, { color: labelInk }]}>
+              {t.netBalance}
+            </Text>
+          </View>
+          {subtitle ? (
+            <Text style={[styles.periodPill, { color: subInk }]}>
+              {subtitle}
+            </Text>
+          ) : null}
         </View>
         <Text
           style={[
             styles.primaryValue,
-            { color: primaryInk, fontVariant: ['tabular-nums'] },
+            { color: primaryInk, fontVariant: ["tabular-nums"] },
           ]}
         >
           {formatCurrency(balance, currency, lang)}
@@ -80,18 +99,31 @@ export function SummaryCard({
 
         <View style={styles.insightRow}>
           <Feather
-            name={balance >= 0 ? 'trending-up' : 'trending-down'}
+            name={balance >= 0 ? "trending-up" : "trending-down"}
             size={14}
-            color={balance >= 0 ? '#85CCD1' : expenseInk}
+            color={balance >= 0 ? "#85CCD1" : expenseInk}
           />
-          <Text style={[styles.insightText, { color: balance >= 0 ? '#CBECEF' : expenseInk }]}>
+          <Text
+            style={[
+              styles.insightText,
+              { color: balance >= 0 ? "#CBECEF" : expenseInk },
+            ]}
+          >
             {insightText}
           </Text>
         </View>
 
         {savePct !== null && (
           <View style={styles.saveTrack}>
-            <View style={[styles.saveFill, { width: `${savePct}%` }]} />
+            <View
+              style={[
+                styles.saveFill,
+                {
+                  width: `${savePct}%`,
+                  backgroundColor: savePct >= 20 ? theme.lucky : "#85CCD1",
+                },
+              ]}
+            />
           </View>
         )}
       </View>
@@ -99,37 +131,61 @@ export function SummaryCard({
       <View style={[styles.metricsRow, isDesktop && styles.metricsRowDesktop]}>
         <View style={[styles.metricTile, { backgroundColor: tileBg }]}>
           <View style={styles.metricTop}>
-            <View style={[styles.dotBadge, { backgroundColor: 'rgba(92, 224, 155, 0.18)' }]}>
+            <View
+              style={[
+                styles.dotBadge,
+                { backgroundColor: "rgba(92, 224, 155, 0.18)" },
+              ]}
+            >
               <Feather name="arrow-down-left" size={13} color={incomeInk} />
             </View>
-            <Text style={[styles.metricLabel, { color: labelInk }]}>{t.moneyIn}</Text>
+            <Text style={[styles.metricLabel, { color: labelInk }]}>
+              {t.moneyIn}
+            </Text>
           </View>
           <Text
             numberOfLines={1}
-            style={[styles.metricValue, { color: incomeInk, fontVariant: ['tabular-nums'] }]}
+            style={[
+              styles.metricValue,
+              { color: incomeInk, fontVariant: ["tabular-nums"] },
+            ]}
           >
             +{formatCurrency(income, currency, lang)}
           </Text>
           {incomeCount !== undefined ? (
-            <Text style={[styles.metricSub, { color: subInk }]}>{countLabel(incomeCount)}</Text>
+            <Text style={[styles.metricSub, { color: subInk }]}>
+              {countLabel(incomeCount)}
+            </Text>
           ) : null}
         </View>
 
         <View style={[styles.metricTile, { backgroundColor: tileBg }]}>
           <View style={styles.metricTop}>
-            <View style={[styles.dotBadge, { backgroundColor: 'rgba(255, 147, 147, 0.18)' }]}>
+            <View
+              style={[
+                styles.dotBadge,
+                { backgroundColor: "rgba(255, 147, 147, 0.18)" },
+              ]}
+            >
               <Feather name="arrow-up-right" size={13} color={expenseInk} />
             </View>
-            <Text style={[styles.metricLabel, { color: labelInk }]}>{t.moneyOut}</Text>
+            <Text style={[styles.metricLabel, { color: labelInk }]}>
+              {t.moneyOut}
+            </Text>
           </View>
           <Text
             numberOfLines={1}
-            style={[styles.metricValue, { color: expenseInk, fontVariant: ['tabular-nums'] }]}
+            style={[
+              styles.metricValue,
+              { color: expenseInk, fontVariant: ["tabular-nums"] },
+            ]}
           >
             -{formatCurrency(expense, currency, lang)}
           </Text>
           {expenseCount !== undefined ? (
-            <Text style={[styles.metricSub, { color: subInk }]}>{countLabel(expenseCount)}</Text>
+            <Text style={[styles.metricSub, { color: subInk }]}>
+              {countLabel(expenseCount)}
+            </Text>
           ) : null}
         </View>
       </View>
@@ -146,9 +202,9 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   heroCardDesktop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     paddingHorizontal: 22,
     paddingVertical: 20,
     gap: 20,
@@ -156,29 +212,41 @@ const styles = StyleSheet.create({
   balanceBlock: { gap: 4 },
   balanceBlockDesktop: { flex: 1.2 },
   balanceHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     gap: 8,
   },
-  heroLabel: { fontSize: 13, fontWeight: '700' },
-  periodPill: { fontSize: 11, fontWeight: '600' },
-  primaryValue: { fontSize: 30, fontWeight: '800', letterSpacing: -0.7, marginTop: 2 },
-  insightRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
-  insightText: { fontSize: 12, fontWeight: '600' },
+  heroLabelRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  luckyAccentDot: { width: 7, height: 7, borderRadius: 4 },
+  heroLabel: { fontSize: 13, fontWeight: "700" },
+  periodPill: { fontSize: 11, fontWeight: "600" },
+  primaryValue: {
+    fontSize: 30,
+    fontWeight: "800",
+    letterSpacing: -0.7,
+    marginTop: 2,
+  },
+  insightRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 4,
+  },
+  insightText: { fontSize: 12, fontWeight: "600" },
   saveTrack: {
     height: 4,
     borderRadius: 99,
-    backgroundColor: 'rgba(255, 255, 255, 0.14)',
-    overflow: 'hidden',
+    backgroundColor: "rgba(255, 255, 255, 0.14)",
+    overflow: "hidden",
     marginTop: 6,
   },
   saveFill: {
     height: 4,
     borderRadius: 99,
-    backgroundColor: '#85CCD1',
+    backgroundColor: "#85CCD1",
   },
-  metricsRow: { flexDirection: 'row', gap: 10 },
+  metricsRow: { flexDirection: "row", gap: 10 },
   metricsRowDesktop: { flex: 1.3 },
   metricTile: {
     flex: 1,
@@ -187,15 +255,15 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
     gap: 5,
   },
-  metricTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  metricTop: { flexDirection: "row", alignItems: "center", gap: 6 },
   dotBadge: {
     width: 22,
     height: 22,
     borderRadius: 7,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
-  metricLabel: { fontSize: 12, fontWeight: '600' },
-  metricValue: { fontSize: 17, fontWeight: '800', letterSpacing: -0.3 },
-  metricSub: { fontSize: 11, fontWeight: '600' },
+  metricLabel: { fontSize: 12, fontWeight: "600" },
+  metricValue: { fontSize: 17, fontWeight: "800", letterSpacing: -0.3 },
+  metricSub: { fontSize: 11, fontWeight: "600" },
 });

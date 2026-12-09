@@ -375,7 +375,6 @@ export function SettingsView({
                       ? theme.surfaceMuted
                       : theme.surface,
                     borderColor: theme.border,
-                    marginTop: 8,
                   },
                 ]}
               >
@@ -415,7 +414,6 @@ export function SettingsView({
                       ? theme.surfaceMuted
                       : theme.surface,
                     borderColor: theme.border,
-                    marginTop: 8,
                   },
                 ]}
               >
@@ -547,6 +545,7 @@ export function SettingsView({
           <View
             style={[
               styles.card,
+              styles.accountCard,
               { backgroundColor: theme.card, borderColor: theme.border },
             ]}
           >
@@ -567,7 +566,7 @@ export function SettingsView({
               label={t.signOut}
               icon="log-out"
               variant="dangerSoft"
-              size="lg"
+              size="md"
               fullWidth
               theme={theme}
               onPress={() => void onSignOut()}
@@ -797,7 +796,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   dayCellText: { fontSize: 15, fontWeight: "700" },
-  accountRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  accountCard: { gap: 8 },
+  accountRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   avatarWell: {
     width: 40,
     height: 40,
