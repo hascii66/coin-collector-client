@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -9,9 +9,14 @@ import {
 } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 import { CategoryIcon } from "../components/CategoryIcon";
+import {
+  EditRecurringScopeSheet,
+  type EditScopeSheetStep,
+} from "../components/EditRecurringScopeSheet";
 import { PendingRecurringBanner } from "../components/PendingRecurringBanner";
 import { SkeletonRows } from "../components/SkeletonRows";
 import { TransactionFormModal } from "../components/TransactionFormModal";
+import { useRecurringEditScope } from "../hooks/useRecurringEditScope";
 import {
   categoryTintPair,
   resolveCategoryColor,
@@ -24,7 +29,12 @@ import type { RecurringPendingViewModel } from "../hooks/useRecurringPending";
 import type { RecurringPreviewViewModel } from "../hooks/useRecurringPreview";
 import type { AccountDTO } from "../types/account";
 import type { CategoryDTO } from "../types/category";
-import type { RecurringFrequency, RecurringRuleDTO } from "../types/recurring";
+import type {
+  RecurringEditScope,
+  RecurringFrequency,
+  RecurringRuleChanges,
+  RecurringRuleDTO,
+} from "../types/recurring";
 import type { AppLanguage } from "../types/settings";
 import type { ThemePalette } from "../utils/theme";
 
@@ -61,10 +71,50 @@ export function RecurringView({
 }: RecurringViewProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState<RecurringRuleDTO | null>(null);
+  const [scopeSheetOpen, setScopeSheetOpen] = useState(false);
+  const [scopeStep, setScopeStep] = useState<EditScopeSheetStep>("scope");
+  const [selectedScope, setSelectedScope] =
+    useState<RecurringEditScope>("this_and_future");
+  const [occurrenceDate, setOccurrenceDate] = useState("");
+  const [occurrenceTouched, setOccurrenceTouched] = useState(false);
+  const [pendingChanges, setPendingChanges] =
+    useState<RecurringRuleChanges | null>(null);
   const [salaryAmount, setSalaryAmount] = useState("");
   const [salaryDay, setSalaryDay] = useState(String(firstDayOfMonth || 1));
   const [presetBusy, setPresetBusy] = useState(false);
   const [presetNotice, setPresetNotice] = useState<string | null>(null);
+
+  const scopeVm = useRecurringEditScope(editing?.id ?? null, {
+    fallbackDate: editing?.next_run_date,
+    onApplied: async () => {
+      await vm.refresh();
+      await previewVM?.refresh();
+      await pendingVM?.refresh();
+      if (onChanged) onChanged();
+    },
+  });
+
+  useEffect(() => {
+    if (scopeSheetOpen && scopeStep === "scope" && editing?.id) {
+      void scopeVm.previewScope();
+    }
+  }, [scopeSheetOpen, scopeStep, editing?.id]);
+
+  useEffect(() => {
+    if (
+      scopeSheetOpen &&
+      scopeStep === "scope" &&
+      !occurrenceTouched &&
+      scopeVm.defaultOccurrenceDate
+    ) {
+      setOccurrenceDate(scopeVm.defaultOccurrenceDate);
+    }
+  }, [
+    scopeSheetOpen,
+    scopeStep,
+    occurrenceTouched,
+    scopeVm.defaultOccurrenceDate,
+  ]);
 
   const catById = useMemo(() => {
     const m = new Map<string, CategoryDTO>();
@@ -330,7 +380,13 @@ export function RecurringView({
                 <Pressable
                   onPress={() => {
                     setEditing(rule);
-                    setSheetOpen(true);
+                    setSelectedScope("this_and_future");
+                    setOccurrenceDate(rule.next_run_date || getTodayISO());
+                    setOccurrenceTouched(false);
+                    setPendingChanges(null);
+                    setScopeStep("scope");
+                    setScopeSheetOpen(true);
+                    scopeVm.clearError();
                   }}
                   style={({ pressed }) => [
                     styles.row,
@@ -436,6 +492,66 @@ export function RecurringView({
         </View>
       )}
 
+      <EditRecurringScopeSheet
+        visible={scopeSheetOpen}
+        step={scopeStep}
+        rule={editing}
+        categories={categories}
+        currency={currency}
+        lang={lang}
+        scope={selectedScope}
+        occurrenceDate={occurrenceDate || scopeVm.defaultOccurrenceDate}
+        occurrences={scopeVm.occurrences}
+        occurrencesLoading={scopeVm.occurrencesLoading}
+        defaultOccurrenceDate={scopeVm.defaultOccurrenceDate}
+        hasProjectedOccurrences={scopeVm.hasProjectedOccurrences}
+        pendingChanges={pendingChanges}
+        busy={scopeVm.applying}
+        error={scopeVm.error}
+        theme={theme}
+        t={t}
+        onChangeScope={setSelectedScope}
+        onChangeOccurrenceDate={(iso) => {
+          setOccurrenceTouched(true);
+          setOccurrenceDate(iso);
+        }}
+        onContinueToForm={() => {
+          if (!occurrenceDate) setOccurrenceDate(scopeVm.defaultOccurrenceDate);
+          setScopeSheetOpen(false);
+          setSheetOpen(true);
+        }}
+        onBackToForm={() => {
+          setScopeSheetOpen(false);
+          setSheetOpen(true);
+        }}
+        onConfirmApply={async () => {
+          if (!editing || !pendingChanges) return;
+          const resolvedDate =
+            selectedScope === "rule"
+              ? undefined
+              : occurrenceDate || scopeVm.defaultOccurrenceDate;
+          const res = await scopeVm.applyEdit({
+            scope: selectedScope,
+            ...(resolvedDate ? { occurrence_date: resolvedDate } : {}),
+            changes: pendingChanges,
+          });
+          if (res) {
+            setScopeSheetOpen(false);
+            setEditing(null);
+            setPendingChanges(null);
+            setPresetNotice(
+              res.scope === "this_and_future"
+                ? t.splitRuleCreated
+                : t.appliedSuccess,
+            );
+          }
+        }}
+        onClose={() => {
+          setScopeSheetOpen(false);
+          setPendingChanges(null);
+        }}
+      />
+
       <TransactionFormModal
         visible={sheetOpen}
         editing={null}
@@ -448,9 +564,14 @@ export function RecurringView({
         editingRecurring={editing}
         onClose={() => setSheetOpen(false)}
         onSubmitRecurring={async (input) => {
-          const ok = editing
-            ? await vm.editRule(editing.id, input)
-            : await vm.addRule(input);
+          if (editing) {
+            setPendingChanges(input);
+            setSheetOpen(false);
+            setScopeStep("confirm");
+            setScopeSheetOpen(true);
+            return true;
+          }
+          const ok = await vm.addRule(input);
           if (ok && onChanged) onChanged();
           return ok;
         }}

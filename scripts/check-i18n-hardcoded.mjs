@@ -62,6 +62,7 @@ function isAllowlistedText(raw) {
   if (CURRENCY_CODES.has(s)) return true;
   if (TECHNICAL_IDENT.test(s)) return true;
   if (/^https?:\/\//i.test(s)) return true;
+  if (/^\{[A-Za-z0-9_]+\}$/.test(s)) return true; // i18n template placeholder keys like {date}
   if (/^\.[a-z0-9]{1,6}$/i.test(s)) return true; // .csv, .json
   if (/^[0-9.,:%+\-/*→←×÷•·—–\-_()[\]\s≈$€£¥฿]+$/.test(s)) return true;
   if (/^[YMDHms/\-:.\s]+$/.test(s)) return true;

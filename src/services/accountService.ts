@@ -1,6 +1,11 @@
 import { apiRequest } from "./apiClient";
-import type { AccountDTO, UpsertAccountRequestDTO } from "../types/account";
-import type { TransactionSearchResponseDTO } from "../types/transaction";
+import type {
+  AccountBalanceDTO,
+  AccountDisplayMode,
+  AccountDTO,
+  AccountTransactionsResponseDTO,
+  UpsertAccountRequestDTO,
+} from "../types/account";
 
 export const accountService = {
   list(includeArchived = false): Promise<AccountDTO[]> {
@@ -76,15 +81,29 @@ export const accountService = {
       limit?: number;
       offset?: number;
     } = {},
-  ): Promise<TransactionSearchResponseDTO> {
+  ): Promise<AccountTransactionsResponseDTO> {
     const qs = new URLSearchParams();
     if (params.from?.trim()) qs.set("from", params.from.trim());
     if (params.to?.trim()) qs.set("to", params.to.trim());
     if (params.limit !== undefined) qs.set("limit", String(params.limit));
     if (params.offset !== undefined) qs.set("offset", String(params.offset));
     const q = qs.toString();
-    return apiRequest<TransactionSearchResponseDTO>(
+    return apiRequest<AccountTransactionsResponseDTO>(
       `/api/v1/accounts/${encodeURIComponent(id)}/transactions${q ? `?${q}` : ""}`,
+    );
+  },
+
+  getBalance(
+    id: string,
+    display?: AccountDisplayMode,
+    date?: string,
+  ): Promise<AccountBalanceDTO> {
+    const qs = new URLSearchParams();
+    if (display) qs.set("display", display);
+    if (date?.trim()) qs.set("date", date.trim());
+    const q = qs.toString();
+    return apiRequest<AccountBalanceDTO>(
+      `/api/v1/accounts/${encodeURIComponent(id)}/balance${q ? `?${q}` : ""}`,
     );
   },
 };

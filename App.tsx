@@ -386,6 +386,7 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
       {tab === "accounts" && (
         <AccountsView
           vm={accountsVM}
+          categories={catVM.categories}
           currency={settings.currency}
           lang={settings.language}
           theme={theme}
@@ -430,6 +431,7 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
         (showAccounts ? (
           <AccountsView
             vm={accountsVM}
+            categories={catVM.categories}
             currency={settings.currency}
             lang={settings.language}
             theme={theme}
@@ -463,6 +465,8 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
           <SettingsView
             vm={settingsVM}
             lockVm={lockVM}
+            accounts={accountsVM.accounts}
+            defaultAccountId={accountsVM.defaultAccount?.id ?? null}
             userEmail={authVM.user.email}
             isDesktop={isDesktop}
             onSignOut={async () => {
@@ -473,6 +477,16 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
             onOpenAccounts={() => setShowAccounts(true)}
             onOpenCategories={() => setTab("categories")}
             onOpenBudgets={() => setTab("budgets")}
+            onImported={() => {
+              void txVM.refresh();
+              void catVM.refresh();
+              void accountsVM.refresh();
+              void budVM.refresh();
+              void repVM.refresh();
+              void recVM.refresh();
+              void preview30VM.refresh(true);
+              void upcoming7VM.refresh(true);
+            }}
           />
         ))}
     </View>

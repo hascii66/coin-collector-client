@@ -4,6 +4,7 @@ import {
   StyleSheet,
   Text,
   type StyleProp,
+  type TextStyle,
   type ViewStyle,
 } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
@@ -32,6 +33,7 @@ export interface AppButtonProps {
   fullWidth?: boolean;
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
+  labelStyle?: StyleProp<TextStyle>;
 }
 
 const SIZE_STYLES: Record<
@@ -55,6 +57,7 @@ export function AppButton({
   fullWidth = false,
   accessibilityLabel,
   style,
+  labelStyle,
 }: AppButtonProps) {
   const isDisabled = disabled || loading;
   const dims = SIZE_STYLES[size];
@@ -103,8 +106,18 @@ export function AppButton({
       style={({ pressed }) => [
         styles.base,
         {
-          backgroundColor: palette.bg,
-          borderColor: palette.border,
+          backgroundColor:
+            pressed && !isDisabled
+              ? variant === "outline"
+                ? theme.actionSoft
+                : variant === "ghost"
+                  ? theme.surfaceMuted
+                  : palette.bg
+              : palette.bg,
+          borderColor:
+            pressed && !isDisabled && variant === "outline"
+              ? theme.actionInk
+              : palette.border,
           borderWidth: variant === "outline" ? 1 : 0,
           paddingVertical: dims.pv,
           paddingHorizontal: dims.ph,
@@ -119,7 +132,13 @@ export function AppButton({
       {icon ? (
         <Feather name={icon} size={dims.icon} color={palette.fg} />
       ) : null}
-      <Text style={[styles.label, { color: palette.fg, fontSize: dims.font }]}>
+      <Text
+        style={[
+          styles.label,
+          { color: palette.fg, fontSize: dims.font },
+          labelStyle,
+        ]}
+      >
         {label}
       </Text>
     </Pressable>

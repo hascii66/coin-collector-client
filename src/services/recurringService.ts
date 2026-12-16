@@ -1,8 +1,11 @@
 import { apiRequest } from "./apiClient";
 import { getLocalTzOffsetMinutes } from "../utils/dateRange";
 import type {
+  EditRecurringScopeRequestDTO,
+  EditRecurringScopeResponseDTO,
   PendingRecurringResponseDTO,
   RecurringListResponseDTO,
+  RecurringOccurrencesResponseDTO,
   RecurringPreviewDTO,
   RecurringRuleDTO,
   SalaryPresetRequestDTO,
@@ -87,6 +90,33 @@ export const recurringService = {
         method: "POST",
         body: JSON.stringify({ occurrence_date: occurrenceDate }),
       },
+    );
+  },
+
+  editScope(
+    id: string,
+    input: EditRecurringScopeRequestDTO,
+  ): Promise<EditRecurringScopeResponseDTO> {
+    return apiRequest<EditRecurringScopeResponseDTO>(
+      `/api/v1/recurring/${encodeURIComponent(id)}/edit-scope`,
+      {
+        method: "POST",
+        body: JSON.stringify(input),
+      },
+    );
+  },
+
+  getOccurrences(
+    id: string,
+    from?: string,
+    to?: string,
+    tzOffset = getLocalTzOffsetMinutes(),
+  ): Promise<RecurringOccurrencesResponseDTO> {
+    const params = new URLSearchParams({ tz_offset: String(tzOffset) });
+    if (from) params.set("from", from);
+    if (to) params.set("to", to);
+    return apiRequest<RecurringOccurrencesResponseDTO>(
+      `/api/v1/recurring/${encodeURIComponent(id)}/occurrences?${params.toString()}`,
     );
   },
 

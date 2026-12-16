@@ -11,6 +11,7 @@ import { BarChart } from "../components/BarChart";
 import { AppButton, AppCard, AppChip } from "../components/common";
 import { CreateTripSheet } from "../components/CreateTripSheet";
 import { DatePickerField } from "../components/DatePickerField";
+import { ImportSheet } from "../components/ImportSheet";
 import { InviteMemberSheet } from "../components/InviteMemberSheet";
 import { SkeletonRows } from "../components/SkeletonRows";
 import { TransactionFormModal } from "../components/TransactionFormModal";
@@ -24,6 +25,7 @@ import { useSettleUp } from "../hooks/useSettleUp";
 import { useTripBudgets } from "../hooks/useTripBudgets";
 import { useDatePicker } from "../hooks/useDatePicker";
 import { useTripDetail } from "../hooks/useTripDetail";
+import { useImport } from "../hooks/useImport";
 import { useTripExport } from "../hooks/useTripExport";
 import { useTripMembers } from "../hooks/useTripMembers";
 import { useTripOwnership } from "../hooks/useTripOwnership";
@@ -77,6 +79,7 @@ export function TripDetailView({
   const [editTripOpen, setEditTripOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [budgetSheetOpen, setBudgetSheetOpen] = useState(false);
   const [editingBudget, setEditingBudget] = useState<TripBudget | null>(null);
   const [confirmDeleteTrip, setConfirmDeleteTrip] = useState(false);
@@ -105,6 +108,9 @@ export function TripDetailView({
   const trip = detailVm.detail;
   const isOwner = Boolean(trip && trip.owner_user_id === currentUserId);
   const exportVm = useTripExport(tripId, t, trip?.start_date);
+  const importVm = useImport({ tripId }, t, {
+    onSuccess: handleMutated,
+  });
   const budgetsVm = useTripBudgets(
     tripId,
     isOwner,
@@ -1299,6 +1305,20 @@ export function TripDetailView({
               }}
             />
 
+            {!detailVm.isEnded && (
+              <AppButton
+                label={t.importTripTransactions}
+                icon="upload"
+                variant="soft"
+                fullWidth
+                theme={theme}
+                onPress={() => {
+                  importVm.reset();
+                  setImportOpen(true);
+                }}
+              />
+            )}
+
             {isOwner && (
               <>
                 <AppButton
@@ -1976,6 +1996,19 @@ export function TripDetailView({
         onClose={() => {
           setExportOpen(false);
           exportVm.clearFeedback();
+        }}
+      />
+
+      <ImportSheet
+        visible={importOpen && !detailVm.isEnded}
+        mode="trip"
+        tripName={trip.name}
+        vm={importVm}
+        lang={lang}
+        theme={theme}
+        t={t}
+        onClose={() => {
+          setImportOpen(false);
         }}
       />
     </View>

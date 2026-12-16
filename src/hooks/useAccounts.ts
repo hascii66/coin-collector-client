@@ -235,6 +235,8 @@ export function useAccounts(enabled: boolean): AccountsViewModel {
 export interface AccountBalanceState {
   account: AccountDTO | null;
   balance: number;
+  balanceNative: number;
+  balanceBase: number;
   currency: string;
   loading: boolean;
   error: string | null;
@@ -289,9 +291,13 @@ export function useAccountBalance(
   }, [accountId, cached, invalidationTick]);
 
   const account = cached ?? fetched;
+  const baseVal = account?.balance_base ?? account?.balance ?? 0;
+  const nativeVal = account?.balance_native ?? account?.balance ?? 0;
   return {
     account,
-    balance: account?.balance ?? 0,
+    balance: baseVal,
+    balanceNative: nativeVal,
+    balanceBase: baseVal,
     currency: account?.currency ?? "THB",
     loading,
     error,

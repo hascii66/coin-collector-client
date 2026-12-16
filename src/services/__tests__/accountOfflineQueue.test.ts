@@ -543,4 +543,62 @@ describe("Phase 3c Accounts Offline Queue, Ordering & Cache Invalidation", () =>
     expect(getSpy).toHaveBeenCalledTimes(2);
     act(() => root.unmount());
   });
+
+  it("blocks offline transaction enqueue with toast when currency mismatches cached account currency", async () => {
+    global.fetch = jest.fn(async (input) => {
+      const url = String(input);
+      if (url.includes("/api/v1/accounts")) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify([
+              {
+                id: "acc-jpy",
+                user_id: "u1",
+                name: "JPY Wallet",
+                kind: "bank",
+                currency: "JPY",
+                opening_balance: 0,
+                balance: 0,
+                is_default: false,
+                is_archived: false,
+                color: "#157347",
+              },
+            ]),
+        } as unknown as Response;
+      }
+      return {
+        ok: false,
+        status: 404,
+        text: async () => "{}",
+      } as unknown as Response;
+    }) as typeof fetch;
+
+    // Prime accounts read cache while online via apiClient
+    await accountService.list();
+
+    let toastMsg: string | null = null;
+    const unsub = subscribeOfflineQueue((snap) => {
+      if (snap.toastMessage) toastMsg = snap.toastMessage;
+    });
+
+    setApiNetworkOnline(false);
+    await expect(
+      transactionService.create({
+        account_id: "acc-jpy",
+        type: "expense",
+        amount: 100,
+        currency: "THB",
+        original_amount: 100,
+        exchange_rate: 1,
+        category: "Food",
+        date: "2026-12-16",
+        note: "mismatch test",
+      }),
+    ).rejects.toThrow("currency must match account currency");
+
+    expect(toastMsg).toBe("currency must match account currency");
+    unsub();
+  });
 });

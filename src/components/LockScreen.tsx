@@ -165,7 +165,7 @@ export function LockScreen({ vm, theme, t, onSignOut }: LockScreenProps) {
                         label=""
                         icon="shield"
                         accessibilityLabel={biometricLabel}
-                        variant="ghost"
+                        variant="outline"
                         size="lg"
                         disabled={isLockedOut}
                         theme={theme}
@@ -184,7 +184,7 @@ export function LockScreen({ vm, theme, t, onSignOut }: LockScreenProps) {
                         label=""
                         icon="delete"
                         accessibilityLabel={t.delete}
-                        variant="ghost"
+                        variant="outline"
                         size="lg"
                         disabled={isLockedOut || pin.length === 0}
                         theme={theme}
@@ -198,12 +198,13 @@ export function LockScreen({ vm, theme, t, onSignOut }: LockScreenProps) {
                   <View key={cell} style={styles.keyCell}>
                     <AppButton
                       label={cell}
-                      variant="ghost"
+                      variant="outline"
                       size="lg"
                       disabled={isLockedOut}
                       theme={theme}
                       onPress={() => void handleDigit(cell)}
                       style={styles.keyBtn}
+                      labelStyle={styles.keyDigit}
                     />
                   </View>
                 );
@@ -299,5 +300,14 @@ const styles = StyleSheet.create({
   keypad: { width: "100%", gap: 10, marginTop: 4 },
   keyRow: { flexDirection: "row", justifyContent: "space-between", gap: 10 },
   keyCell: { flex: 1, alignItems: "center" },
-  keyBtn: { width: "100%", minHeight: 62 },
+  keyBtn: {
+    width: "100%",
+    minHeight: 62,
+    borderRadius: 16,
+  },
+  keyDigit: {
+    fontSize: 22,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+  },
 });

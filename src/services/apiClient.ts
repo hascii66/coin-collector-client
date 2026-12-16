@@ -146,9 +146,11 @@ async function fetchWithToken(
   init: RequestInit,
   token: string,
 ): Promise<Response> {
+  const isFormData =
+    typeof FormData !== "undefined" && init.body instanceof FormData;
   const headers: Record<string, string> = {
     Authorization: `Bearer ${token}`,
-    ...(init.body ? { "Content-Type": "application/json" } : {}),
+    ...(init.body && !isFormData ? { "Content-Type": "application/json" } : {}),
     ...((init.headers as Record<string, string>) ?? {}),
   };
   return fetch(`${API_BASE_URL}${path}`, {
@@ -280,6 +282,21 @@ export async function apiRequestRaw(
     contentType: res.headers.get("content-type"),
     contentDisposition: res.headers.get("content-disposition"),
   };
+}
+
+// Import requires live server validation & idempotency; never queue offline.
+export async function apiRequestMultipart<T>(
+  path: string,
+  formData: FormData,
+): Promise<T> {
+  if (!networkOnline) {
+    throw new ApiHttpError(0, "Import requires a connection");
+  }
+  const res = await apiRequestRaw(path, {
+    method: "POST",
+    body: formData,
+  });
+  return (res.text.trim() ? JSON.parse(res.text) : {}) as T;
 }
 
 export async function syncOfflineQueue(
@@ -432,6 +449,70 @@ function buildOptimisticResult<T>(
     return { result: budget as T, record: budget };
   }
 
+  if (op === "recurring_split_rule") {
+    const parentRuleId = segs[3] ? decodeURIComponent(segs[3]) : "";
+    const occDate =
+      typeof obj.occurrence_date === "string"
+        ? obj.occurrence_date
+        : now.slice(0, 10);
+    const changes =
+      obj.changes && typeof obj.changes === "object"
+        ? (obj.changes as Record<string, unknown>)
+        : {};
+    const childRule: Record<string, unknown> = {
+      ...changes,
+      id,
+      user_id: "offline",
+      parent_rule_id: parentRuleId,
+      split_from_date: occDate,
+      start_date: occDate,
+      next_run_date: occDate,
+      is_active: true,
+      created_at: now,
+    };
+    return {
+      result: {
+        id,
+        scope: "this_and_future",
+        parent_rule_id: parentRuleId,
+        child_rule_id: id,
+        occurrence_date: occDate,
+        child_rule: childRule,
+      } as T,
+      record: childRule,
+    };
+  }
+
+  if (op === "recurring_edit_this_occurrence") {
+    const parentRuleId = segs[3] ? decodeURIComponent(segs[3]) : "";
+    const occDate =
+      typeof obj.occurrence_date === "string"
+        ? obj.occurrence_date
+        : now.slice(0, 10);
+    const changes =
+      obj.changes && typeof obj.changes === "object"
+        ? (obj.changes as Record<string, unknown>)
+        : {};
+    const txRecord: Record<string, unknown> = {
+      ...changes,
+      id,
+      user_id: "offline",
+      date: occDate,
+      recurring_occurrence_key: `${parentRuleId}:${occDate}`,
+      created_at: now,
+      updated_at: now,
+    };
+    return {
+      result: {
+        scope: "this",
+        parent_rule_id: parentRuleId,
+        transaction_id: id,
+        occurrence_date: occDate,
+      } as T,
+      record: txRecord,
+    };
+  }
+
   if (op === "create_account") {
     const opening = Number(obj.opening_balance ?? 0);
     const account: Record<string, unknown> = {
@@ -506,31 +587,55 @@ async function enqueueOfflineWrite<T>(
   const payload =
     typeof init.body === "string" ? JSON.parse(init.body) : undefined;
 
-  // Defensively block editing account_id on already-synced transactions if it violates currency restriction.
+  // Validate transaction currency against target (or default) account currency before queuing offline.
   if (
     entity === "transactions" &&
-    (method === "PUT" || method === "PATCH") &&
-    /^\/api\/v1\/transactions\/[^/]+$/.test(cleanPath) &&
+    (method === "POST" || method === "PUT" || method === "PATCH") &&
     payload &&
-    typeof payload === "object" &&
-    typeof (payload as Record<string, unknown>).account_id === "string"
+    typeof payload === "object"
   ) {
-    const txId = decodeURIComponent(cleanPath.split("/").pop() ?? "");
-    const targetAccountId = String(
-      (payload as Record<string, unknown>).account_id,
-    );
-    if (txId && !isTempId(txId)) {
-      const cachedAccounts =
-        (await offlineEngine.getReadCache<
-          { id?: string; currency?: string; is_default?: boolean }[]
-        >("/api/v1/accounts?include_archived=true")) ??
-        (await offlineEngine.getReadCache<
-          { id?: string; currency?: string; is_default?: boolean }[]
-        >("/api/v1/accounts"));
-      if (Array.isArray(cachedAccounts) && cachedAccounts.length > 0) {
-        const targetAcc = cachedAccounts.find((a) => a.id === targetAccountId);
+    const pObj = payload as Record<string, unknown>;
+    const cachedAccounts =
+      (await offlineEngine.getReadCache<
+        { id?: string; currency?: string; is_default?: boolean; is_archived?: boolean }[]
+      >("/api/v1/accounts?include_archived=true")) ??
+      (await offlineEngine.getReadCache<
+        { id?: string; currency?: string; is_default?: boolean; is_archived?: boolean }[]
+      >("/api/v1/accounts"));
+    if (Array.isArray(cachedAccounts) && cachedAccounts.length > 0) {
+      const requestedAccId =
+        typeof pObj.account_id === "string" && pObj.account_id.trim()
+          ? pObj.account_id.trim()
+          : undefined;
+      const targetAcc = requestedAccId
+        ? cachedAccounts.find((a) => a.id === requestedAccId)
+        : cachedAccounts.find((a) => a.is_default && !a.is_archived) ??
+          cachedAccounts[0];
+      const txCurr =
+        typeof pObj.currency === "string" && pObj.currency.trim()
+          ? pObj.currency.trim().toUpperCase()
+          : "";
+      if (
+        targetAcc?.currency &&
+        txCurr &&
+        txCurr !== targetAcc.currency.toUpperCase()
+      ) {
+        const msg = "currency must match account currency";
+        offlineEngine.showToast(msg);
+        throw new Error(msg);
+      }
+
+      // Defensively block editing account_id on already-synced transactions if currency differs.
+      if (
+        (method === "PUT" || method === "PATCH") &&
+        /^\/api\/v1\/transactions\/[^/]+$/.test(cleanPath) &&
+        requestedAccId
+      ) {
+        const txId = decodeURIComponent(cleanPath.split("/").pop() ?? "");
         const refCurrency = cachedAccounts.find((a) => a.is_default)?.currency;
         if (
+          txId &&
+          !isTempId(txId) &&
           targetAcc?.currency &&
           refCurrency &&
           targetAcc.currency.toUpperCase() !== refCurrency.toUpperCase()
@@ -543,7 +648,7 @@ async function enqueueOfflineWrite<T>(
     }
   }
 
-  const op = detectQueueOp(method, path, entity);
+  const op = detectQueueOp(method, path, entity, payload);
   const isActionWithoutTempId =
     op === "skip_recurring" ||
     op === "snooze_recurring" ||

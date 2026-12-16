@@ -20,6 +20,7 @@ import {
   formatShortDate,
   type Translations,
 } from "../utils/i18n";
+import { useDisplayCurrencyForAccount } from "../hooks/useDisplayCurrencyForAccount";
 import { useTransactionDetail } from "../hooks/useTransactionDetail";
 import type { RecurringPendingViewModel } from "../hooks/useRecurringPending";
 import type {
@@ -115,6 +116,45 @@ export function TransactionsView({
   const hasActiveFilters =
     vm.typeFilter !== "all" || vm.searchQuery.trim().length > 0;
 
+  const { displayMode, setDisplayMode } =
+    useDisplayCurrencyForAccount(selectedAccountId);
+  const selectedFilterAccount = useMemo(
+    () =>
+      selectedAccountId !== "all"
+        ? (accounts.find((a) => a.id === selectedAccountId) ?? null)
+        : null,
+    [accounts, selectedAccountId],
+  );
+  const showNativeSummary = Boolean(
+    selectedFilterAccount &&
+      selectedFilterAccount.currency !== currency &&
+      displayMode === "native",
+  );
+  const summaryTotals = useMemo(() => {
+    if (!showNativeSummary) return vm.totals;
+    let inc = 0;
+    let exp = 0;
+    for (const tx of vm.items) {
+      const val =
+        tx.original_amount && tx.original_amount > 0
+          ? tx.original_amount
+          : tx.amount;
+      if (tx.type === "income") inc += val;
+      else exp += val;
+    }
+    inc = Math.round(inc * 100) / 100;
+    exp = Math.round(exp * 100) / 100;
+    return {
+      income: inc,
+      expense: exp,
+      balance: Math.round((inc - exp) * 100) / 100,
+    };
+  }, [showNativeSummary, vm.items, vm.totals]);
+  const summaryCurrency =
+    showNativeSummary && selectedFilterAccount
+      ? selectedFilterAccount.currency
+      : currency;
+
   const selectedCat = selectedTx
     ? categoryMap.get(`${selectedTx.type}:${selectedTx.category.toLowerCase()}`)
     : undefined;
@@ -197,6 +237,9 @@ export function TransactionsView({
           accounts={accounts}
           selectedId={selectedAccountId}
           onSelect={onSelectAccount}
+          baseCurrency={currency}
+          displayMode={displayMode}
+          onChangeDisplayMode={(m) => void setDisplayMode(m)}
           theme={theme}
           t={t}
         />
@@ -215,10 +258,10 @@ export function TransactionsView({
         <SummaryCardSkeleton theme={theme} isDesktop={isDesktop} />
       ) : (
         <SummaryCard
-          income={vm.totals.income}
-          expense={vm.totals.expense}
-          balance={vm.totals.balance}
-          currency={currency}
+          income={summaryTotals.income}
+          expense={summaryTotals.expense}
+          balance={summaryTotals.balance}
+          currency={summaryCurrency}
           lang={lang}
           theme={theme}
           t={t}

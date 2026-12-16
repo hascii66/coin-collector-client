@@ -7,6 +7,7 @@ import {
   type AccountKind,
   type UpsertAccountRequestDTO,
 } from "../types/account";
+import { SUPPORTED_CURRENCIES } from "../types/settings";
 import { CATEGORY_COLOR_PRESETS } from "../utils/categoryColors";
 import type { Translations } from "../utils/i18n";
 import { pressFeedback, type ThemePalette } from "../utils/theme";
@@ -51,6 +52,7 @@ export function AccountFormSheet({
 }: AccountFormSheetProps) {
   const [name, setName] = useState("");
   const [kind, setKind] = useState<AccountKind>("cash");
+  const [accCurrency, setAccCurrency] = useState(baseCurrency);
   const [color, setColor] = useState(CATEGORY_COLOR_PRESETS[0]);
   const [openingBalance, setOpeningBalance] = useState("0");
   const [isDefault, setIsDefault] = useState(false);
@@ -63,22 +65,24 @@ export function AccountFormSheet({
     if (editing) {
       setName(editing.name);
       setKind(editing.kind);
+      setAccCurrency(editing.currency || baseCurrency);
       setColor(editing.color || CATEGORY_COLOR_PRESETS[0]);
       setOpeningBalance(String(editing.opening_balance ?? 0));
       setIsDefault(editing.is_default);
     } else {
       setName("");
       setKind("cash");
+      setAccCurrency(baseCurrency);
       setColor(CATEGORY_COLOR_PRESETS[0]);
       setOpeningBalance("0");
       setIsDefault(false);
     }
-  }, [visible, editing]);
+  }, [visible, editing, baseCurrency]);
 
   const handleSave = async () => {
     const trimmed = name.trim();
     if (!trimmed) {
-      setLocalError(`${t.accountName} is required`);
+      setLocalError(t.accountNameRequiredErr);
       return;
     }
     const parsedBal = openingBalance.trim() === "" ? 0 : Number(openingBalance);
@@ -91,7 +95,7 @@ export function AccountFormSheet({
     const ok = await onSubmit({
       name: trimmed,
       kind,
-      currency: editing?.currency || baseCurrency,
+      currency: accCurrency,
       opening_balance: Math.round(parsedBal * 100) / 100,
       is_default: isDefault,
       color,
@@ -169,7 +173,34 @@ export function AccountFormSheet({
 
         <View style={styles.field}>
           <Text style={[styles.label, { color: theme.textSecondary }]}>
-            {t.openingBalance} ({editing?.currency || baseCurrency})
+            {t.accountCurrencyLabel}
+          </Text>
+          <View style={styles.chips}>
+            {SUPPORTED_CURRENCIES.map((code) => (
+              <AppChip
+                key={code}
+                label={code}
+                active={accCurrency === code}
+                theme={theme}
+                onPress={() => setAccCurrency(code)}
+              />
+            ))}
+          </View>
+          <View
+            style={[styles.noticeBox, { backgroundColor: theme.actionSoft }]}
+          >
+            <Feather name="info" size={14} color={theme.actionInk} />
+            <Text style={[styles.noticeText, { color: theme.actionInk }]}>
+              {t.accountCurrencyNoticeTemplate
+                .replace("{currency}", accCurrency)
+                .replace("{base}", baseCurrency)}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.field}>
+          <Text style={[styles.label, { color: theme.textSecondary }]}>
+            {t.openingBalance} ({accCurrency})
           </Text>
           <TextInput
             style={[
@@ -281,4 +312,13 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   errorText: { fontSize: 13, fontWeight: "600", flex: 1 },
+  noticeBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    padding: 10,
+    borderRadius: 10,
+    marginTop: 4,
+  },
+  noticeText: { fontSize: 12, fontWeight: "600", flex: 1 },
 });

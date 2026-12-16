@@ -132,6 +132,7 @@ export function SearchView({
           accounts={accounts}
           selectedId={selectedAccountId}
           onSelect={onSelectAccount}
+          baseCurrency={currency}
           theme={theme}
           t={t}
         />

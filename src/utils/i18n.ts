@@ -342,6 +342,60 @@ export interface Translations {
   daysShort: string;
   languageSwitchShort: string;
   deletedBadge: string;
+  editRecurringRuleTitle: string;
+  scopeThisOnly: string;
+  scopeThisAndFuture: string;
+  scopeRuleOnly: string;
+  scopeThisDesc: string;
+  scopeThisAndFutureDesc: string;
+  scopeRuleDesc: string;
+  splitWarningTemplate: string;
+  selectOccurrenceDate: string;
+  nextOccurrence: string;
+  noProjectedOccurrencesInRange: string;
+  applyToThisOccurrence: string;
+  applyToThisAndFuture: string;
+  appliedSuccess: string;
+  splitRuleCreated: string;
+  balanceInTemplate: string;
+  showInBaseTemplate: string;
+  totalsInTemplate: string;
+  accountCurrencyNoticeTemplate: string;
+  changeAccountNewTxHint: string;
+  rateFallbackLabel: string;
+  currencyLockedToAccount: string;
+  accountCurrencyLabel: string;
+  accountNameRequiredErr: string;
+  importLabel: string;
+  importTransactions: string;
+  importTripTransactions: string;
+  chooseFile: string;
+  previewLabel: string;
+  importAction: string;
+  dryRunLabel: string;
+  totalRowsLabel: string;
+  validRowsLabel: string;
+  duplicatesLabel: string;
+  invalidRowsLabel: string;
+  rowTemplate: string;
+  createdLabel: string;
+  skippedDuplicatesLabel: string;
+  failedLabel: string;
+  autoCreateMissingCategories: string;
+  downloadCSVTemplate: string;
+  downloadJSONTemplate: string;
+  importRequiresConnection: string;
+  nothingToImport: string;
+  importComplete: string;
+  importFailed: string;
+  someRowsFailedExpand: string;
+  importingLabel: string;
+  importFormatLabel: string;
+  importTargetAccount: string;
+  showDetails: string;
+  hideDetails: string;
+  formatCsv: string;
+  formatJson: string;
 }
 
 const EN: Translations = {
@@ -703,6 +757,64 @@ const EN: Translations = {
   daysShort: "d",
   languageSwitchShort: "EN / ไทย",
   deletedBadge: "Deleted",
+  editRecurringRuleTitle: "Edit recurring rule",
+  scopeThisOnly: "This occurrence only",
+  scopeThisAndFuture: "This and future",
+  scopeRuleOnly: "Rule only",
+  scopeThisDesc:
+    "Updates only the selected date as a single transaction without changing the rule.",
+  scopeThisAndFutureDesc:
+    "Ends the current rule before this date and creates a split rule from here onward.",
+  scopeRuleDesc: "Updates the rule across its entire active schedule.",
+  splitWarningTemplate:
+    "Occurrences on or after {date} will change; past transactions stay",
+  selectOccurrenceDate: "Select occurrence date",
+  nextOccurrence: "Next occurrence",
+  noProjectedOccurrencesInRange: "No projected occurrences in range",
+  applyToThisOccurrence: "Apply to this occurrence",
+  applyToThisAndFuture: "Apply to this and future",
+  appliedSuccess: "Applied",
+  splitRuleCreated: "Split rule created",
+  balanceInTemplate: "Balance in {currency}",
+  showInBaseTemplate: "Show in {base}",
+  totalsInTemplate: "Totals in {currency}",
+  accountCurrencyNoticeTemplate:
+    "Transactions in this account are recorded in {currency} and converted to {base} for totals",
+  changeAccountNewTxHint: "Change the account on a new transaction instead",
+  rateFallbackLabel: "rate fallback",
+  currencyLockedToAccount: "Currency locked to account",
+  accountCurrencyLabel: "Currency",
+  accountNameRequiredErr: "Account name is required",
+  importLabel: "Import",
+  importTransactions: "Import transactions",
+  importTripTransactions: "Import trip transactions",
+  chooseFile: "Choose file",
+  previewLabel: "Preview",
+  importAction: "Import",
+  dryRunLabel: "Dry run",
+  totalRowsLabel: "Total rows",
+  validRowsLabel: "Valid rows",
+  duplicatesLabel: "Duplicates",
+  invalidRowsLabel: "Invalid rows",
+  rowTemplate: "Row {n}",
+  createdLabel: "Created",
+  skippedDuplicatesLabel: "Skipped (duplicates)",
+  failedLabel: "Failed",
+  autoCreateMissingCategories: "Auto-create missing categories",
+  downloadCSVTemplate: "Download CSV template",
+  downloadJSONTemplate: "Download JSON template",
+  importRequiresConnection: "Import requires a connection",
+  nothingToImport: "Nothing to import",
+  importComplete: "Import complete",
+  importFailed: "Import failed",
+  someRowsFailedExpand: "Some rows failed — expand for details",
+  importingLabel: "Importing…",
+  importFormatLabel: "Format",
+  importTargetAccount: "Target account",
+  showDetails: "Show details",
+  hideDetails: "Hide details",
+  formatCsv: "CSV",
+  formatJson: "JSON",
 };
 
 const TH: Translations = {
@@ -1061,6 +1173,64 @@ const TH: Translations = {
   daysShort: "ว.",
   languageSwitchShort: "ไทย / EN",
   deletedBadge: "ลบแล้ว",
+  editRecurringRuleTitle: "แก้ไขรายการประจำ",
+  scopeThisOnly: "เฉพาะครั้งนี้",
+  scopeThisAndFuture: "ครั้งนี้และถัดไป",
+  scopeRuleOnly: "แก้ไขกฎทั้งหมด",
+  scopeThisDesc:
+    "อัปเดตเฉพาะวันที่เลือกเป็นรายการเดียวโดยไม่แก้ไขกฎหลัก",
+  scopeThisAndFutureDesc:
+    "สิ้นสุดกฎเดิมก่อนวันที่นี้ และสร้างกฎที่แยกใหม่ตั้งแต่ครั้งนี้เป็นต้นไป",
+  scopeRuleDesc: "อัปเดตข้อมูลของกฎนี้ตลอดช่วงที่ใช้งานอยู่",
+  splitWarningTemplate:
+    "รายการตั้งแต่วันที่ {date} เป็นต้นไปจะเปลี่ยน ส่วนรายการที่เกิดขึ้นแล้วยังคงเดิม",
+  selectOccurrenceDate: "เลือกวันที่ของรายการ",
+  nextOccurrence: "ครั้งถัดไป",
+  noProjectedOccurrencesInRange: "ไม่มีรายการคาดการณ์ในช่วงที่เลือก",
+  applyToThisOccurrence: "ใช้กับครั้งนี้",
+  applyToThisAndFuture: "ใช้กับครั้งนี้และถัดไป",
+  appliedSuccess: "บันทึกการเปลี่ยนแปลงแล้ว",
+  splitRuleCreated: "สร้างกฎที่แยกใหม่แล้ว",
+  balanceInTemplate: "ยอดคงเหลือ ({currency})",
+  showInBaseTemplate: "แสดงเป็น {base}",
+  totalsInTemplate: "ยอดรวม ({currency})",
+  accountCurrencyNoticeTemplate:
+    "รายการในบัญชีนี้บันทึกเป็น {currency} และแปลงเป็น {base} ในยอดรวม",
+  changeAccountNewTxHint: "กรุณาเปลี่ยนบัญชีโดยสร้างรายการใหม่แทน",
+  rateFallbackLabel: "ใช้อัตราแลกเปลี่ยนสำรอง",
+  currencyLockedToAccount: "ล็อกสกุลเงินตามบัญชี",
+  accountCurrencyLabel: "สกุลเงิน",
+  accountNameRequiredErr: "กรุณาระบุชื่อบัญชี",
+  importLabel: "นำเข้า",
+  importTransactions: "นำเข้ารายการธุรกรรม",
+  importTripTransactions: "นำเข้ารายการทริป",
+  chooseFile: "เลือกไฟล์",
+  previewLabel: "ตรวจสอบตัวอย่าง",
+  importAction: "นำเข้าข้อมูล",
+  dryRunLabel: "จำลองผลลัพธ์",
+  totalRowsLabel: "แถวทั้งหมด",
+  validRowsLabel: "แถวที่ถูกต้อง",
+  duplicatesLabel: "รายการซ้ำ",
+  invalidRowsLabel: "แถวที่ไม่ถูกต้อง",
+  rowTemplate: "แถวที่ {n}",
+  createdLabel: "สร้างแล้ว",
+  skippedDuplicatesLabel: "ข้าม (รายการซ้ำ)",
+  failedLabel: "ไม่สำเร็จ",
+  autoCreateMissingCategories: "สร้างหมวดหมู่ที่ยังไม่มีอัตโนมัติ",
+  downloadCSVTemplate: "ดาวน์โหลดเทมเพลต CSV",
+  downloadJSONTemplate: "ดาวน์โหลดเทมเพลต JSON",
+  importRequiresConnection: "การนำเข้าข้อมูลต้องเชื่อมต่ออินเทอร์เน็ต",
+  nothingToImport: "ไม่มีรายการสำหรับนำเข้า",
+  importComplete: "นำเข้าข้อมูลเสร็จสิ้น",
+  importFailed: "นำเข้าข้อมูลไม่สำเร็จ",
+  someRowsFailedExpand: "มีบางแถวไม่สำเร็จ — กดเพื่อดูรายละเอียด",
+  importingLabel: "กำลังนำเข้า…",
+  importFormatLabel: "รูปแบบไฟล์",
+  importTargetAccount: "บัญชีปลายทาง",
+  showDetails: "แสดงรายละเอียด",
+  hideDetails: "ซ่อนรายละเอียด",
+  formatCsv: "CSV",
+  formatJson: "JSON",
 };
 
 export function getTranslations(lang: AppLanguage): Translations {

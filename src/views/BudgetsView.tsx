@@ -196,6 +196,7 @@ export function BudgetsView({
           accounts={accounts}
           selectedId={selectedAccountId}
           onSelect={onSelectAccount}
+          baseCurrency={currency}
           theme={theme}
           t={t}
         />

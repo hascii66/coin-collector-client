@@ -31,6 +31,8 @@ export type OfflineQueueOp =
   | "skip_recurring"
   | "snooze_recurring"
   | "confirm_recurring"
+  | "recurring_edit_this_occurrence"
+  | "recurring_split_rule"
   | "create_trip"
   | "update_trip"
   | "delete_trip"
@@ -53,8 +55,21 @@ export function detectQueueOp(
   method: "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
   entity: QueueEntity,
+  payload?: unknown,
 ): OfflineQueueOp {
   const cleanPath = path.split("?")[0];
+  if (
+    method === "POST" &&
+    /^\/api\/v1\/recurring\/[^/]+\/edit-scope$/.test(cleanPath)
+  ) {
+    const scope =
+      payload && typeof payload === "object"
+        ? (payload as { scope?: string }).scope
+        : undefined;
+    if (scope === "this") return "recurring_edit_this_occurrence";
+    if (scope === "rule") return "update_recurring";
+    return "recurring_split_rule";
+  }
   if (
     method === "POST" &&
     /^\/api\/v1\/recurring\/[^/]+\/skip$/.test(cleanPath)
@@ -406,6 +421,7 @@ export interface OfflineQueueEngine {
   subscribeEntityInvalidated: (
     listener: (entity: QueueEntity, path: string) => void,
   ) => () => void;
+  showToast: (message: string) => void;
   dismissToast: () => void;
   nextTempId: () => string;
   enqueueWrite: (input: {
@@ -901,6 +917,109 @@ export function createOfflineQueueEngine(
       }
     }
 
+    if (
+      op === "recurring_edit_this_occurrence" ||
+      op === "recurring_split_rule"
+    ) {
+      const cleanPath = path.split("?")[0];
+      const segs = cleanPath.split("/").filter(Boolean);
+      const parentRuleId = segs[3] ? decodeURIComponent(segs[3]) : targetId;
+      const occFromKey =
+        typeof record?.recurring_occurrence_key === "string"
+          ? record.recurring_occurrence_key.split(":")[1] ?? ""
+          : "";
+      const occDate =
+        typeof record?.split_from_date === "string"
+          ? record.split_from_date
+          : typeof record?.date === "string"
+            ? record.date
+            : occFromKey;
+      if (op === "recurring_split_rule" && record && occDate) {
+        const dt = new Date(`${occDate}T00:00:00Z`);
+        dt.setUTCDate(dt.getUTCDate() - 1);
+        const parentEnd = dt.toISOString().slice(0, 10);
+        for (const [key, val] of Object.entries(cache)) {
+          if (
+            !key.startsWith("/api/v1/recurring") ||
+            key.startsWith("/api/v1/recurring/preview") ||
+            key.startsWith("/api/v1/recurring/pending")
+          ) {
+            continue;
+          }
+          if (Array.isArray(val)) {
+            cache[key] = [
+              record,
+              ...(val as Record<string, unknown>[]).map((it) =>
+                String(it.id) === parentRuleId
+                  ? { ...it, end_date: parentEnd }
+                  : it,
+              ),
+            ];
+          } else if (
+            val &&
+            typeof val === "object" &&
+            "items" in val &&
+            Array.isArray((val as { items: unknown[] }).items)
+          ) {
+            const box = val as {
+              items: Record<string, unknown>[];
+              pending_recurring_count?: number;
+            };
+            cache[key] = {
+              ...box,
+              items: [
+                record,
+                ...box.items.map((it) =>
+                  String(it.id) === parentRuleId
+                    ? { ...it, end_date: parentEnd }
+                    : it,
+                ),
+              ],
+            };
+          }
+        }
+      } else if (op === "recurring_edit_this_occurrence" && record && occDate) {
+        const occKey = `${parentRuleId}:${occDate}`;
+        for (const [key, val] of Object.entries(cache)) {
+          if (
+            !key.startsWith("/api/v1/transactions?") ||
+            key.startsWith("/api/v1/transactions/search")
+          ) {
+            continue;
+          }
+          if (
+            val &&
+            typeof val === "object" &&
+            "items" in val &&
+            Array.isArray((val as { items: unknown[] }).items)
+          ) {
+            const box = val as {
+              start_date?: string;
+              end_date?: string;
+              items: Record<string, unknown>[];
+            };
+            const inRange =
+              !box.start_date ||
+              !box.end_date ||
+              (occDate >= box.start_date && occDate <= box.end_date);
+            if (!inRange) continue;
+            const hasKey = box.items.some(
+              (it) => it.recurring_occurrence_key === occKey,
+            );
+            const nextItems = hasKey
+              ? box.items.map((it) =>
+                  it.recurring_occurrence_key === occKey
+                    ? { ...it, ...record, id: it.id }
+                    : it,
+                )
+              : [record, ...box.items];
+            cache[key] = { ...box, items: nextItems };
+          }
+        }
+      }
+      return;
+    }
+
     for (const [key, val] of Object.entries(cache)) {
       if (
         entity === "transactions" &&
@@ -1267,17 +1386,24 @@ export function createOfflineQueueEngine(
               ? (result.data as Record<string, unknown>)
               : null;
           const serverId =
-            typeof serverRecord?.id === "string"
-              ? serverRecord.id
-              : serverRecord?.rule &&
-                  typeof (serverRecord.rule as Record<string, unknown>).id ===
-                    "string"
-                ? String((serverRecord.rule as Record<string, unknown>).id)
-                : serverRecord?.member &&
-                    typeof (serverRecord.member as Record<string, unknown>)
-                      .id === "string"
-                  ? String((serverRecord.member as Record<string, unknown>).id)
-                  : null;
+            typeof serverRecord?.child_rule_id === "string"
+              ? serverRecord.child_rule_id
+              : typeof serverRecord?.transaction_id === "string"
+                ? serverRecord.transaction_id
+                : typeof serverRecord?.id === "string"
+                  ? serverRecord.id
+                  : serverRecord?.rule &&
+                      typeof (serverRecord.rule as Record<string, unknown>).id ===
+                        "string"
+                    ? String((serverRecord.rule as Record<string, unknown>).id)
+                    : serverRecord?.member &&
+                        typeof (
+                          serverRecord.member as Record<string, unknown>
+                        ).id === "string"
+                      ? String(
+                          (serverRecord.member as Record<string, unknown>).id,
+                        )
+                      : null;
 
           const payloadAcc =
             current.payload && typeof current.payload === "object"
@@ -1298,6 +1424,14 @@ export function createOfflineQueueEngine(
               cacheMutated = true;
             }
             accountCacheInvalidated = true;
+          }
+
+          if (
+            current.op === "recurring_split_rule" ||
+            current.op === "recurring_edit_this_occurrence"
+          ) {
+            if (deleteCachePrefix("/api/v1/recurring")) cacheMutated = true;
+            if (deleteCachePrefix("/api/v1/transactions")) cacheMutated = true;
           }
 
           if (current.temp_id && serverId) {
@@ -1436,6 +1570,10 @@ export function createOfflineQueueEngine(
       return () => {
         entityInvalidatedListeners.delete(listener);
       };
+    },
+    showToast: (message: string) => {
+      toastMessage = message;
+      emit();
     },
     dismissToast: () => {
       toastMessage = null;

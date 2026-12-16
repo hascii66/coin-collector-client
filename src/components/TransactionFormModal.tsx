@@ -244,9 +244,15 @@ export function TransactionFormModal({
           ? editing.original_amount
           : editing.amount;
       setAmount(String(orig));
-      const editCurr = (editing.currency && editing.currency.trim()) || txBase;
+      const matchedAcc = editing.account_id
+        ? accounts.find((a) => a.id === editing.account_id)
+        : undefined;
+      const editCurr =
+        matchedAcc?.currency ||
+        (editing.currency && editing.currency.trim()) ||
+        txBase;
       setTxCurrency(editCurr);
-      setShowCurrencyPicker(editCurr !== txBase);
+      setShowCurrencyPicker(false);
       setExchangeRate(
         String(
           editing.exchange_rate && editing.exchange_rate > 0
@@ -263,19 +269,26 @@ export function TransactionFormModal({
       }
       fx.clearError();
     } else {
+      const initId =
+        defaultAccountId ?? txAccountForm.activeAccounts[0]?.id ?? null;
+      const initAcc = accounts.find((a) => a.id === initId);
+      const initCurr = initAcc?.currency || txBase;
       setType("expense");
       setAmount("");
-      setTxCurrency(txBase);
+      setTxCurrency(initCurr);
       setShowCurrencyPicker(false);
       setShowCustomCategory(false);
       setExchangeRate("1");
       setCategory("");
       setDate(getTodayISO());
       setNote("");
-      txAccountForm.setAccountId(
-        defaultAccountId ?? txAccountForm.activeAccounts[0]?.id ?? null,
-      );
+      txAccountForm.setAccountId(initId);
       fx.clearError();
+      if (initCurr !== txBase) {
+        void fx.lookup(initCurr, txBase).then((r) => {
+          if (r !== null) setExchangeRate(String(Number(r.toFixed(6))));
+        });
+      }
     }
   }, [
     visible,
@@ -301,6 +314,13 @@ export function TransactionFormModal({
         : await fx.lookup(code, txBase);
     if (rate !== null) {
       setExchangeRate(String(Number(rate.toFixed(6))));
+    }
+  };
+
+  const handleSelectAccount = async (acc: AccountDTO) => {
+    txAccountForm.setAccountId(acc.id);
+    if (!tripMode && !recurringMode) {
+      await handleSelectCurrency(acc.currency || txBase);
     }
   };
 
@@ -429,7 +449,7 @@ export function TransactionFormModal({
     const computedBase = Math.round(parsedAmount * parsedRate * 100) / 100;
 
     if (txAccountForm.hasCurrencyMismatch(txAccountForm.accountId)) {
-      setLocalError(t.accountCurrencyMismatch);
+      setLocalError(t.changeAccountNewTxHint);
       return;
     }
 
@@ -622,7 +642,7 @@ export function TransactionFormModal({
           <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
             {t.amountLabel}
           </Text>
-          {!recurringMode && (
+          {!recurringMode && tripMode && (
             <Pressable
               accessibilityRole="button"
               onPress={() => setShowCurrencyPicker((v) => !v)}
@@ -664,6 +684,42 @@ export function TransactionFormModal({
               />
             </Pressable>
           )}
+          {!recurringMode && !tripMode && (
+            <View
+              style={[
+                styles.currencyTogglePill,
+                {
+                  backgroundColor:
+                    txCurrency !== txBase ? theme.actionSoft : theme.surface,
+                  borderColor:
+                    txCurrency !== txBase ? theme.actionInk : theme.border,
+                },
+              ]}
+            >
+              <Feather
+                name="lock"
+                size={11}
+                color={
+                  txCurrency !== txBase ? theme.actionInk : theme.textMuted
+                }
+              />
+              <Text
+                style={[
+                  styles.currencyToggleText,
+                  {
+                    color:
+                      txCurrency !== txBase
+                        ? theme.actionInk
+                        : theme.textSecondary,
+                  },
+                ]}
+              >
+                {accounts.length > 0
+                  ? `${txCurrency} · ${t.currencyLockedToAccount}`
+                  : txCurrency}
+              </Text>
+            </View>
+          )}
         </View>
         <View
           style={[
@@ -697,19 +753,23 @@ export function TransactionFormModal({
         </View>
       </View>
 
-      {!recurringMode && (showCurrencyPicker || txCurrency !== txBase) && (
+      {!recurringMode &&
+        ((tripMode && (showCurrencyPicker || txCurrency !== txBase)) ||
+          txCurrency !== txBase) && (
         <View style={styles.fieldGroup}>
-          <View style={styles.chips}>
-            {SUPPORTED_CURRENCIES.map((code) => (
-              <AppChip
-                key={code}
-                label={code}
-                active={txCurrency === code}
-                theme={theme}
-                onPress={() => void handleSelectCurrency(code)}
-              />
-            ))}
-          </View>
+          {tripMode && (
+            <View style={styles.chips}>
+              {SUPPORTED_CURRENCIES.map((code) => (
+                <AppChip
+                  key={code}
+                  label={code}
+                  active={txCurrency === code}
+                  theme={theme}
+                  onPress={() => void handleSelectCurrency(code)}
+                />
+              ))}
+            </View>
+          )}
 
           {txCurrency !== txBase && (
             <View style={styles.fxBlock}>
@@ -892,15 +952,23 @@ export function TransactionFormModal({
                 return (
                   <AppChip
                     key={acc.id}
-                    label={acc.name}
+                    label={`${acc.name} (${acc.currency})`}
                     active={txAccountForm.accountId === acc.id}
                     disabled={txAccountForm.isSingleAccount || disallowed}
                     theme={theme}
-                    onPress={() => txAccountForm.setAccountId(acc.id)}
+                    onPress={() => void handleSelectAccount(acc)}
                   />
                 );
               })}
             </View>
+            {editing &&
+              txAccountForm.activeAccounts.some(
+                (acc) => !txAccountForm.isAccountAllowed(acc),
+              ) && (
+                <Text style={[styles.helperText, { color: theme.textMuted }]}>
+                  {t.changeAccountNewTxHint}
+                </Text>
+              )}
           </View>
         )}
 

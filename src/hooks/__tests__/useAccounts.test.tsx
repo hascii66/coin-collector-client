@@ -2,6 +2,11 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
+  ACCOUNT_DISPLAY_STORAGE_KEY,
+  useDisplayCurrencyForAccount,
+} from "../useDisplayCurrencyForAccount";
+import { useAccountDetail } from "../useAccountDetail";
+import {
   SEEN_DEFAULT_ACCOUNT_KEY,
   useAccountBalance,
   useAccounts,
@@ -304,5 +309,115 @@ describe("Phase 3b Accounts ViewModels", () => {
     });
     expect(vm2.showDefaultAccountToast).toBe(false);
     act(() => root2.unmount());
+  });
+
+  it("useAccountBalance exposes both native and base balances and useDisplayCurrencyForAccount persists cc_account_display_v1", async () => {
+    const jpyAcc: AccountDTO = {
+      ...mockAccBank,
+      id: "acc-jpy",
+      name: "JPY Wallet",
+      currency: "JPY",
+      balance: 120000,
+      balance_native: 120000,
+      balance_base: 28400,
+    };
+
+    let bal!: ReturnType<typeof useAccountBalance>;
+    let dispSingle!: ReturnType<typeof useDisplayCurrencyForAccount>;
+    let dispAll!: ReturnType<typeof useDisplayCurrencyForAccount>;
+
+    function Harness() {
+      bal = useAccountBalance("acc-jpy", [mockAccMain, jpyAcc]);
+      dispSingle = useDisplayCurrencyForAccount("acc-jpy");
+      dispAll = useDisplayCurrencyForAccount("all");
+      return null;
+    }
+
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    await act(async () => {
+      root.render(React.createElement(Harness));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(bal.balanceNative).toBe(120000);
+    expect(bal.balanceBase).toBe(28400);
+    expect(bal.currency).toBe("JPY");
+    expect(dispSingle.displayMode).toBe("native");
+    expect(dispAll.displayMode).toBe("base");
+
+    await act(async () => {
+      await dispSingle.toggleDisplayMode();
+    });
+    expect(dispSingle.displayMode).toBe("base");
+    const stored = await AsyncStorage.getItem(ACCOUNT_DISPLAY_STORAGE_KEY);
+    expect(stored).toContain('"acc-jpy":"base"');
+    act(() => root.unmount());
+
+    // Remount reads persisted mode
+    let dispReloaded!: ReturnType<typeof useDisplayCurrencyForAccount>;
+    function Harness2() {
+      dispReloaded = useDisplayCurrencyForAccount("acc-jpy");
+      return null;
+    }
+    const root2 = createRoot(container);
+    await act(async () => {
+      root2.render(React.createElement(Harness2));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(dispReloaded.displayMode).toBe("base");
+    act(() => root2.unmount());
+  });
+
+  it("useAccountDetail loads dual balance and scoped transactions summary", async () => {
+    jest.spyOn(accountService, "get").mockResolvedValue({
+      ...mockAccBank,
+      id: "acc-jpy",
+      currency: "JPY",
+      balance: 10000,
+      balance_native: 10000,
+      balance_base: 2400,
+    });
+    jest.spyOn(accountService, "getBalance").mockResolvedValue({
+      account_id: "acc-jpy",
+      currency: "JPY",
+      base_currency: "THB",
+      display: "native",
+      amount: 10000,
+      balance_native: 10000,
+      balance_base: 2400,
+    });
+    jest.spyOn(accountService, "listTransactions").mockResolvedValue({
+      items: [],
+      summary: {
+        native_total_income: 15000,
+        native_total_expense: 5000,
+        native_balance: 10000,
+        base_total_income: 3600,
+        base_total_expense: 1200,
+        base_balance: 2400,
+      },
+    });
+
+    let detail!: ReturnType<typeof useAccountDetail>;
+    function Harness() {
+      detail = useAccountDetail("acc-jpy", "native");
+      return null;
+    }
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    await act(async () => {
+      root.render(React.createElement(Harness));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(detail.balanceInfo?.balance_native).toBe(10000);
+    expect(detail.balanceInfo?.balance_base).toBe(2400);
+    expect(detail.summary?.native_balance).toBe(10000);
+    expect(detail.summary?.base_balance).toBe(2400);
+    act(() => root.unmount());
   });
 });

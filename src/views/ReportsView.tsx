@@ -313,6 +313,7 @@ export function ReportsView({
           accounts={accounts}
           selectedId={selectedAccountId}
           onSelect={onSelectAccount}
+          baseCurrency={currency}
           theme={theme}
           t={t}
         />

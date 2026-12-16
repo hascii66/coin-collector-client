@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 import { BottomSheet } from "../components/BottomSheet";
 import { BiometricSetupSheet } from "../components/BiometricSetupSheet";
+import { ImportSheet } from "../components/ImportSheet";
 import { PinSetupSheet, type PinSetupMode } from "../components/PinSetupSheet";
 import { SettingsSkeleton } from "../components/SkeletonRows";
 import {
@@ -10,8 +11,10 @@ import {
   type AppLanguage,
   type ThemePreference,
 } from "../types/settings";
+import type { AccountDTO } from "../types/account";
 import { AppButton, AppCard, AppChip } from "../components/common";
 import type { AppLockViewModel } from "../hooks/useAppLock";
+import { useImport } from "../hooks/useImport";
 import type { SettingsViewModel } from "../hooks/useSettingsViewModel";
 import type { LockMode } from "../types/lock";
 import { LOCK_AFTER_OPTIONS } from "../utils/lockConstants";
@@ -19,6 +22,8 @@ import { LOCK_AFTER_OPTIONS } from "../utils/lockConstants";
 interface SettingsViewProps {
   vm: SettingsViewModel;
   lockVm?: AppLockViewModel;
+  accounts?: AccountDTO[];
+  defaultAccountId?: string | null;
   userEmail: string;
   isDesktop: boolean;
   onSignOut: () => Promise<void>;
@@ -26,6 +31,7 @@ interface SettingsViewProps {
   onOpenAccounts?: () => void;
   onOpenCategories?: () => void;
   onOpenBudgets?: () => void;
+  onImported?: () => void | Promise<void>;
 }
 
 const DAY_ROWS = [
@@ -38,6 +44,8 @@ const DAY_ROWS = [
 export function SettingsView({
   vm,
   lockVm,
+  accounts = [],
+  defaultAccountId = null,
   userEmail,
   isDesktop,
   onSignOut,
@@ -45,9 +53,15 @@ export function SettingsView({
   onOpenAccounts,
   onOpenCategories,
   onOpenBudgets,
+  onImported,
 }: SettingsViewProps) {
   const { theme, t, settings } = vm;
   const [daySheetOpen, setDaySheetOpen] = useState(false);
+  const [importSheetOpen, setImportSheetOpen] = useState(false);
+  const importVm = useImport("personal", t, {
+    defaultAccountId,
+    onSuccess: onImported,
+  });
   const [lockAfterSheetOpen, setLockAfterSheetOpen] = useState(false);
   const [pinSheetOpen, setPinSheetOpen] = useState(false);
   const [pinSheetMode, setPinSheetMode] = useState<PinSetupMode>("set");
@@ -323,6 +337,36 @@ export function SettingsView({
               </View>
               <Feather name="chevron-right" size={18} color={theme.textMuted} />
             </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                importVm.reset();
+                setImportSheetOpen(true);
+              }}
+              style={({ pressed }) => [
+                styles.pickerRow,
+                {
+                  backgroundColor: pressed ? theme.surfaceMuted : theme.surface,
+                  borderColor: theme.border,
+                },
+              ]}
+            >
+              <View style={styles.pickerLeft}>
+                <View
+                  style={[
+                    styles.pickerIcon,
+                    { backgroundColor: theme.actionSoft },
+                  ]}
+                >
+                  <Feather name="upload" size={16} color={theme.actionInk} />
+                </View>
+                <Text style={[styles.pickerValue, { color: theme.text }]}>
+                  {t.importTransactions}
+                </Text>
+              </View>
+              <Feather name="chevron-right" size={18} color={theme.textMuted} />
+            </Pressable>
           </View>
 
           <View
@@ -359,6 +403,36 @@ export function SettingsView({
                 </View>
                 <Text style={[styles.pickerValue, { color: theme.text }]}>
                   {t.recurringManage}
+                </Text>
+              </View>
+              <Feather name="chevron-right" size={18} color={theme.textMuted} />
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                importVm.reset();
+                setImportSheetOpen(true);
+              }}
+              style={({ pressed }) => [
+                styles.pickerRow,
+                {
+                  backgroundColor: pressed ? theme.surfaceMuted : theme.surface,
+                  borderColor: theme.border,
+                },
+              ]}
+            >
+              <View style={styles.pickerLeft}>
+                <View
+                  style={[
+                    styles.pickerIcon,
+                    { backgroundColor: theme.actionSoft },
+                  ]}
+                >
+                  <Feather name="upload" size={16} color={theme.actionInk} />
+                </View>
+                <Text style={[styles.pickerValue, { color: theme.text }]}>
+                  {t.importTransactions}
                 </Text>
               </View>
               <Feather name="chevron-right" size={18} color={theme.textMuted} />
@@ -720,6 +794,17 @@ export function SettingsView({
           />
         </>
       )}
+
+      <ImportSheet
+        visible={importSheetOpen}
+        mode="personal"
+        vm={importVm}
+        accounts={accounts}
+        lang={settings.language}
+        theme={theme}
+        t={t}
+        onClose={() => setImportSheetOpen(false)}
+      />
     </ScrollView>
   );
 }

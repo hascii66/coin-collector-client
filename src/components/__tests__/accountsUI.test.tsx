@@ -1,9 +1,12 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { AccountFilterChips } from "../AccountFilterChips";
+import { AccountFormSheet } from "../AccountFormSheet";
 import { TransactionFormModal } from "../TransactionFormModal";
 import { AccountsView } from "../../views/AccountsView";
 import { BudgetsView } from "../../views/BudgetsView";
+import { accountService } from "../../services/accountService";
+import * as fxService from "../../services/fxService";
 import { getTranslations } from "../../utils/i18n";
 import { LIGHT_THEME } from "../../utils/theme";
 import type { AccountDTO } from "../../types/account";
@@ -122,7 +125,7 @@ describe("Phase 3b Accounts UI", () => {
     });
 
     const buttons = Array.from(container.querySelectorAll("button"));
-    const mainChip = buttons.find((b) => b.textContent === "Main") as
+    const mainChip = buttons.find((b) => b.textContent?.includes("Main")) as
       | HTMLButtonElement
       | undefined;
     expect(mainChip).toBeDefined();
@@ -233,6 +236,259 @@ describe("Phase 3b Accounts UI", () => {
     expect(container.textContent).toContain(t.accounts);
     expect(container.textContent).toContain(t.defaultBadge);
     expect(container.textContent).toContain(t.requiresAnotherDefaultAccount);
+    act(() => root.unmount());
+  });
+
+  it("AccountFormSheet allows foreign currency selection and submits chosen currency", async () => {
+    const onSubmit = jest.fn(async () => true);
+    const onClose = jest.fn();
+    const container = document.createElement("div");
+    const root = createRoot(container);
+
+    act(() => {
+      root.render(
+        React.createElement(AccountFormSheet, {
+          visible: true,
+          editing: null,
+          baseCurrency: "THB",
+          theme: LIGHT_THEME,
+          t,
+          onClose,
+          onSubmit,
+        }),
+      );
+    });
+
+    const jpyChip = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent === "JPY",
+    );
+    expect(jpyChip).toBeDefined();
+    act(() => jpyChip?.click());
+
+    expect(container.textContent).toContain(
+      t.accountCurrencyNoticeTemplate
+        .replace("{currency}", "JPY")
+        .replace("{base}", "THB"),
+    );
+    expect(container.textContent).toContain(`${t.openingBalance} (JPY)`);
+
+    const nameInput = container.querySelector(
+      `input[placeholder="${t.accountName}"]`,
+    ) as HTMLInputElement;
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )?.set;
+      setter?.call(nameInput, "Tokyo Cash");
+      nameInput.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+
+    const saveBtn = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent?.includes(t.save),
+    );
+    await act(async () => {
+      saveBtn?.click();
+      await Promise.resolve();
+    });
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: "Tokyo Cash",
+        currency: "JPY",
+      }),
+    );
+    act(() => root.unmount());
+  });
+
+  it("AccountsView shows dual native + ≈ base balance for foreign accounts and opens AccountDetailView", async () => {
+    const accJPY: AccountDTO = {
+      ...accBank,
+      id: "acc-jpy",
+      name: "JPY Wallet",
+      currency: "JPY",
+      balance: 120000,
+      balance_native: 120000,
+      balance_base: 28400,
+    };
+    jest.spyOn(accountService, "get").mockResolvedValue(accJPY);
+    jest.spyOn(accountService, "getBalance").mockResolvedValue({
+      account_id: "acc-jpy",
+      currency: "JPY",
+      base_currency: "THB",
+      display: "native",
+      amount: 120000,
+      balance_native: 120000,
+      balance_base: 28400,
+    });
+    jest.spyOn(accountService, "listTransactions").mockResolvedValue({
+      items: [],
+      summary: {
+        native_total_income: 120000,
+        native_total_expense: 0,
+        native_balance: 120000,
+        base_total_income: 28400,
+        base_total_expense: 0,
+        base_balance: 28400,
+      },
+    });
+
+    const vm: AccountsViewModel = {
+      accounts: [accMain, accJPY],
+      archivedAccounts: [],
+      allAccounts: [accMain, accJPY],
+      defaultAccount: accMain,
+      loading: false,
+      error: null,
+      showDefaultAccountToast: false,
+      dismissDefaultAccountToast: jest.fn(),
+      clearError: jest.fn(),
+      refresh: jest.fn(async () => {}),
+      addAccount: jest.fn(async () => true),
+      editAccount: jest.fn(async () => true),
+      archiveAccount: jest.fn(async () => true),
+      setDefaultAccount: jest.fn(async () => true),
+      canArchive: (a) => !a.is_default && !a.is_archived,
+    };
+
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    act(() => {
+      root.render(
+        React.createElement(AccountsView, {
+          vm,
+          currency: "THB",
+          lang: "en",
+          theme: LIGHT_THEME,
+          t,
+          isDesktop: true,
+        }),
+      );
+    });
+
+    expect(container.textContent).toContain("120,000");
+    expect(container.textContent).toContain("28,400");
+
+    const detailBtns = Array.from(container.querySelectorAll("button")).filter(
+      (b) => b.querySelector('[data-icon="chevron-right"]'),
+    ) as HTMLButtonElement[];
+    const detailBtn = detailBtns[1];
+    expect(detailBtn).toBeDefined();
+    await act(async () => {
+      detailBtn?.click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(container.textContent).toContain(
+      t.balanceInTemplate.replace("{currency}", "JPY"),
+    );
+    expect(container.textContent).toContain(
+      t.showInBaseTemplate.replace("{base}", "THB"),
+    );
+    act(() => root.unmount());
+    jest.restoreAllMocks();
+  });
+
+  it("TransactionFormModal locks currency to selected account and previews live FX conversion", async () => {
+    jest.spyOn(fxService, "fetchExchangeRate").mockResolvedValue({
+      from: "JPY",
+      to: "THB",
+      rate: 0.24,
+      date: "2026-12-16",
+    });
+    const accJPY: AccountDTO = {
+      ...accBank,
+      id: "acc-jpy",
+      name: "JPY Wallet",
+      currency: "JPY",
+      balance: 10000,
+    };
+
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    await act(async () => {
+      root.render(
+        React.createElement(TransactionFormModal, {
+          visible: true,
+          editing: null,
+          categories: [
+            {
+              id: "c1",
+              user_id: "u1",
+              name: "Food",
+              type: "expense",
+              icon: "",
+            },
+          ],
+          accounts: [accMain, accJPY],
+          defaultAccountId: "acc-1",
+          baseCurrency: "THB",
+          theme: LIGHT_THEME,
+          t,
+          onClose: jest.fn(),
+          onSubmit: jest.fn(async () => true),
+        }),
+      );
+    });
+
+    expect(container.textContent).toContain(t.currencyLockedToAccount);
+
+    const jpyAccountBtn = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent === "JPY Wallet (JPY)",
+    );
+    await act(async () => {
+      jpyAccountBtn?.click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(container.textContent).toContain(t.exchangeRateLabel);
+    expect(container.textContent).toContain("1 JPY → THB");
+    act(() => root.unmount());
+    jest.restoreAllMocks();
+  });
+
+  it("AccountFilterChips displays Totals in {currency} tag and Show in {base} toggle", async () => {
+    const accJPY: AccountDTO = {
+      ...accBank,
+      id: "acc-jpy",
+      name: "JPY Wallet",
+      currency: "JPY",
+    };
+    const container = document.createElement("div");
+    const root = createRoot(container);
+
+    await act(async () => {
+      root.render(
+        React.createElement(AccountFilterChips, {
+          accounts: [accMain, accJPY],
+          selectedId: "acc-jpy",
+          onSelect: jest.fn(),
+          baseCurrency: "THB",
+          theme: LIGHT_THEME,
+          t,
+        }),
+      );
+      await Promise.resolve();
+    });
+
+    expect(container.textContent).toContain(
+      t.totalsInTemplate.replace("{currency}", "JPY"),
+    );
+    const toggleBtn = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent === t.showInBaseTemplate.replace("{base}", "THB"),
+    );
+    expect(toggleBtn).toBeDefined();
+
+    await act(async () => {
+      toggleBtn?.click();
+      await Promise.resolve();
+    });
+
+    expect(container.textContent).toContain(
+      t.totalsInTemplate.replace("{currency}", "THB"),
+    );
     act(() => root.unmount());
   });
 });

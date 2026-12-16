@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
+import { AccountDetailView } from "./AccountDetailView";
 import { AccountFormSheet, kindLabel } from "../components/AccountFormSheet";
 import { AppButton, AppCard } from "../components/common";
 import { SkeletonRows } from "../components/SkeletonRows";
@@ -9,6 +10,7 @@ import {
   type AccountsViewModel,
 } from "../hooks/useAccounts";
 import type { AccountDTO, AccountKind } from "../types/account";
+import type { CategoryDTO } from "../types/category";
 import type { AppLanguage } from "../types/settings";
 import { categoryTintPair } from "../utils/categoryColors";
 import { formatCurrency } from "../utils/format";
@@ -17,6 +19,7 @@ import type { ThemePalette } from "../utils/theme";
 
 interface AccountsViewProps {
   vm: AccountsViewModel;
+  categories?: CategoryDTO[];
   currency: string;
   lang: AppLanguage;
   theme: ThemePalette;
@@ -44,6 +47,7 @@ function accountKindIcon(
 
 export function AccountsView({
   vm,
+  categories = [],
   currency,
   lang,
   theme,
@@ -53,8 +57,27 @@ export function AccountsView({
 }: AccountsViewProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState<AccountDTO | null>(null);
+  const [detailAccountId, setDetailAccountId] = useState<string | null>(null);
   const [archivedExpanded, setArchivedExpanded] = useState(false);
   const [confirmArchiveId, setConfirmArchiveId] = useState<string | null>(null);
+
+  if (detailAccountId) {
+    return (
+      <AccountDetailView
+        accountId={detailAccountId}
+        baseCurrency={currency}
+        categories={categories}
+        lang={lang}
+        theme={theme}
+        t={t}
+        isDesktop={isDesktop}
+        onBack={() => {
+          setDetailAccountId(null);
+          void vm.refresh();
+        }}
+      />
+    );
+  }
 
   const activeAccounts = sortAccountsDefaultFirst(vm.accounts);
   const archivedAccounts = vm.archivedAccounts;
@@ -76,6 +99,10 @@ export function AccountsView({
     const tint = categoryTintPair(hex, theme.mode);
     const archivable = vm.canArchive(acc);
     const isConfirming = confirmArchiveId === acc.id;
+    const accCur = acc.currency || currency;
+    const nativeBal = acc.balance_native ?? acc.balance;
+    const baseBal = acc.balance_base ?? acc.balance;
+    const isForeign = accCur !== currency;
 
     return (
       <AppCard key={acc.id} padded theme={theme} style={styles.card}>
@@ -133,13 +160,26 @@ export function AccountsView({
               style={[
                 styles.balanceVal,
                 {
-                  color: acc.balance < 0 ? theme.expense : theme.text,
+                  color: nativeBal < 0 ? theme.expense : theme.text,
                   fontVariant: ["tabular-nums"],
                 },
               ]}
             >
-              {formatCurrency(acc.balance, acc.currency || currency, lang)}
+              {formatCurrency(nativeBal, accCur, lang)}
             </Text>
+            {isForeign && (
+              <Text
+                style={[
+                  styles.openingSub,
+                  {
+                    color: theme.textSecondary,
+                    fontVariant: ["tabular-nums"],
+                  },
+                ]}
+              >
+                ≈ {formatCurrency(baseBal, currency, lang)}
+              </Text>
+            )}
             <Text
               style={[
                 styles.openingSub,
@@ -150,13 +190,18 @@ export function AccountsView({
               ]}
             >
               {t.openingBalance}:{" "}
-              {formatCurrency(
-                acc.opening_balance,
-                acc.currency || currency,
-                lang,
-              )}
+              {formatCurrency(acc.opening_balance, accCur, lang)}
             </Text>
           </View>
+          <AppButton
+            label=""
+            icon="chevron-right"
+            variant="ghost"
+            size="sm"
+            accessibilityLabel={acc.name}
+            theme={theme}
+            onPress={() => setDetailAccountId(acc.id)}
+          />
         </View>
 
         {!acc.is_archived && (
