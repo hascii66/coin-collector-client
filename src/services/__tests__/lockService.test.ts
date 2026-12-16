@@ -47,14 +47,28 @@ describe("lockService", () => {
     expect(window.localStorage.getItem(LOCK_SETTINGS_KEY)).toBeNull();
   });
 
-  it("detects biometric hardware and authenticates cleanly", async () => {
+  it("detects biometric hardware and WebAuthn availability and authenticates cleanly", async () => {
+    const win = window as unknown as { PublicKeyCredential?: unknown };
+    const prevPK = win.PublicKeyCredential;
     mockedAuth.hasHardwareAsync.mockResolvedValue(true);
     mockedAuth.isEnrolledAsync.mockResolvedValue(true);
     mockedAuth.supportedAuthenticationTypesAsync.mockResolvedValue([
-      LocalAuth.AuthenticationType.FACIAL_RECOGNITION,
+      LocalAuth.AuthenticationType.FINGERPRINT,
     ]);
     mockedAuth.authenticateAsync.mockResolvedValue({ success: true } as never);
 
+    // Without WebAuthn on web, biometric is unavailable even if local mock returns true
+    delete win.PublicKeyCredential;
+    expect(await lockService.getBiometricAvailability()).toEqual({
+      available: false,
+      kind: "biometric",
+    });
+
+    // When WebAuthn + hardware + enrollment present -> detects facial/fingerprint
+    win.PublicKeyCredential = function PublicKeyCredential() {};
+    mockedAuth.supportedAuthenticationTypesAsync.mockResolvedValue([
+      LocalAuth.AuthenticationType.FACIAL_RECOGNITION,
+    ]);
     const info = await lockService.getBiometricAvailability();
     expect(info).toEqual({ available: true, kind: "face" });
     expect(await lockService.isBiometricAvailable()).toBe(true);
@@ -63,5 +77,6 @@ describe("lockService", () => {
     mockedAuth.isEnrolledAsync.mockResolvedValue(false);
     expect(await lockService.isBiometricAvailable()).toBe(false);
     expect(await lockService.authenticateBiometric("Unlock")).toBe(false);
+    win.PublicKeyCredential = prevPK;
   });
 });

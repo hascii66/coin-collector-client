@@ -43,6 +43,8 @@ export function TripsListView({
   onRefresh,
 }: TripsListViewProps) {
   const [createOpen, setCreateOpen] = useState(false);
+  // Soft-deleted trips (is_active === false) never appear in default lists; ended trips remain visible read-only.
+  const visibleTrips = trips.filter((tr) => tr.is_active !== false);
 
   const handleCreate = async (input: UpsertTripRequest): Promise<boolean> => {
     const created = await onCreateTrip(input);
@@ -103,9 +105,9 @@ export function TripsListView({
           </View>
         ) : null}
 
-        {loading && trips.length === 0 ? (
+        {loading && visibleTrips.length === 0 ? (
           <SkeletonRows count={4} theme={theme} />
-        ) : trips.length === 0 ? (
+        ) : visibleTrips.length === 0 ? (
           <View
             style={[
               styles.emptyCard,
@@ -137,7 +139,7 @@ export function TripsListView({
           </View>
         ) : (
           <View style={styles.list}>
-            {trips.map((trip) => {
+            {visibleTrips.map((trip) => {
               const hasBudget =
                 typeof trip.budget_amount === "number" &&
                 trip.budget_amount > 0;

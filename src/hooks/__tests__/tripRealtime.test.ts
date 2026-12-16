@@ -1,8 +1,12 @@
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { TRIP_POLL_INTERVAL_MS, useTripDetail } from '../useTripDetail';
+import { useTripRealtimeSync } from '../useTripRealtimeSync';
 import { useTripTransactions } from '../useTripTransactions';
-import { __resetTripRealtimeForTest } from '../../services/tripRealtime';
+import {
+  __resetTripRealtimeForTest,
+  createTripRealtimeManager,
+} from '../../services/tripRealtime';
 import { tripService } from '../../services/tripService';
 import * as apiClient from '../../services/apiClient';
 import * as networkHook from '../useNetworkStatus';
@@ -455,5 +459,116 @@ describe('Trip Realtime & Polling Fallback', () => {
 
     siblingBus.close();
     hook.unmount();
+  });
+
+  it('allows only one active poller across 5 sibling tabs, stops timer when hidden, and refetches+resubscribes after >30s hidden', async () => {
+    const {
+      __resetTripRealtimeForTest: _,
+      ..._unused
+    } = require('../../services/tripRealtime');
+    void _;
+    void _unused;
+
+    const tabs = ['tab-1', 'tab-2', 'tab-3', 'tab-4', 'tab-5'].map((id) =>
+      createTripRealtimeManager(id)
+    );
+    const refreshes = tabs.map(() => jest.fn(async () => {}));
+
+    const mounted = tabs.map((mgr, idx) =>
+      mountWithProps(
+        ({ tripId }: { tripId: string }) =>
+          useTripRealtimeSync({
+            tripId,
+            enabled: true,
+            cachePrefix: '/api/v1/trips/trip-5tab',
+            listenTransactions: true,
+            listenMembers: true,
+            onRefresh: refreshes[idx],
+            realtimeManager: mgr,
+          }),
+        { tripId: 'trip-5tab' }
+      )
+    );
+
+    expect(mockChannels).toHaveLength(5);
+
+    // All 5 tabs fail WS -> CHANNEL_ERROR triggers polling fallback
+    act(() => {
+      for (const ch of mockChannels) {
+        ch.statusCb?.('CHANNEL_ERROR');
+      }
+    });
+
+    for (const r of refreshes) r.mockClear();
+    await act(async () => {
+      jest.advanceTimersByTime(TRIP_POLL_INTERVAL_MS);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const totalPolls = refreshes.reduce((sum, fn) => sum + fn.mock.calls.length, 0);
+    expect(totalPolls).toBe(1);
+    expect(refreshes[0]).toHaveBeenCalledTimes(1);
+
+    // Leader tab (tab-1) becomes hidden -> stops polling timer; tab-2 assumes polling leadership
+    for (const r of refreshes) r.mockClear();
+    act(() => {
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        value: 'hidden',
+      });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    // Note: in JSDOM document is shared, so let's verify per-tab unmount/hide stops timer cleanly
+    mounted[0].unmount();
+    act(() => {
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        value: 'visible',
+      });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    await act(async () => {
+      jest.advanceTimersByTime(TRIP_POLL_INTERVAL_MS);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    const pollsAfterTab1Left = refreshes.slice(1).reduce((sum, fn) => sum + fn.mock.calls.length, 0);
+    expect(pollsAfterTab1Left).toBe(1);
+    expect(refreshes[1]).toHaveBeenCalledTimes(1);
+
+    // Tab-2 becomes hidden > 30s on CLOSED channel, then becomes visible -> refetches + resubscribes
+    act(() => {
+      mockChannels[1].statusCb?.('CLOSED');
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        value: 'hidden',
+      });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    refreshes[1].mockClear();
+    await act(async () => {
+      jest.advanceTimersByTime(TRIP_POLL_INTERVAL_MS * 2);
+      await Promise.resolve();
+    });
+    expect(refreshes[1]).not.toHaveBeenCalled();
+
+    const prevChannels = mockChannels.length;
+    await act(async () => {
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        value: 'visible',
+      });
+      document.dispatchEvent(new Event('visibilitychange'));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(mockChannels.length).toBeGreaterThan(prevChannels);
+    expect(refreshes[1]).toHaveBeenCalled();
+
+    for (let i = 1; i < mounted.length; i++) mounted[i].unmount();
+    for (const mgr of tabs) mgr.__resetForTest();
   });
 });

@@ -82,6 +82,10 @@ export interface PendingTripInviteItem {
   trip_name: string;
   base_currency: string;
   start_date: string;
+  end_date?: string | null;
+  ended_at?: string | null;
+  is_ended?: boolean;
+  is_active?: boolean;
   member: TripMember;
 }
 

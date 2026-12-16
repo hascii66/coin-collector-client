@@ -229,4 +229,67 @@ describe("Phase 1 App Lock UI (LockScreen + SettingsView Security)", () => {
 
     act(() => root.unmount());
   });
+
+  it("LockScreen on Web in biometric mode without hardware still shows keypad + warning + Forgot PIN sign-out", async () => {
+    const unlockWithPin = jest.fn(async (pin: string) => pin === "445566");
+    const clearLockOnSignOut = jest.fn(async () => {});
+    const onSignOut = jest.fn(async () => {});
+
+    const container = document.createElement("div");
+    const root = createRoot(container);
+
+    act(() => {
+      root.render(
+        React.createElement(LockScreen, {
+          vm: makeLockVm({
+            lockSettings: {
+              ...DEFAULT_LOCK_SETTINGS,
+              mode: "biometric",
+              pinHash: "h",
+              pinSalt: "s",
+              biometricEnabled: true,
+            },
+            biometricAvailable: false,
+            biometricFallbackWarning: true,
+            unlockWithPin,
+            clearLockOnSignOut,
+          }),
+          theme: LIGHT_THEME,
+          t,
+          onSignOut,
+        }),
+      );
+    });
+
+    expect(container.textContent).toContain(t.biometricNotAvailable);
+    expect(container.textContent).toContain(t.forgotPin);
+
+    // Keypad digits still work as PIN fallback on Web
+    for (const d of ["4", "4", "5", "5", "6", "6"]) {
+      const btn = Array.from(container.querySelectorAll("button")).find(
+        (b) => b.textContent === d,
+      );
+      expect(btn).toBeTruthy();
+      await act(async () => {
+        btn?.click();
+      });
+    }
+    expect(unlockWithPin).toHaveBeenCalledWith("445566");
+
+    // Forgot PIN -> Sign Out always reachable
+    const forgotBtn = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent?.includes(t.forgotPin),
+    );
+    act(() => forgotBtn?.click());
+    const signOutConfirm = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent === t.signOut,
+    );
+    await act(async () => {
+      signOutConfirm?.click();
+    });
+    expect(clearLockOnSignOut).toHaveBeenCalledTimes(1);
+    expect(onSignOut).toHaveBeenCalledTimes(1);
+
+    act(() => root.unmount());
+  });
 });

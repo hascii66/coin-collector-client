@@ -77,7 +77,7 @@ export function AuthView({
         >
           <Feather name="globe" size={14} color={theme.textSecondary} />
           <Text style={[styles.utilText, { color: theme.text }]}>
-            {language === "en" ? "EN / ไทย" : "ไทย / EN"}
+            {t.languageSwitchShort}
           </Text>
         </Pressable>
 

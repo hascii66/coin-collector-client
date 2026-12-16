@@ -226,4 +226,41 @@ describe("useAppLock + LockProvider", () => {
 
     h.unmount();
   });
+
+  it("blocks enabling biometric on Web without hardware/WebAuthn and allows PIN fallback + clearLockOnSignOut", async () => {
+    mockedAuth.hasHardwareAsync.mockResolvedValue(false);
+    const h = mountLockProvider(true);
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(h.current().biometricAvailable).toBe(false);
+
+    // Attempting to enable biometric on Web without hardware fails safely while preserving PIN fallback
+    await act(async () => {
+      expect(await h.current().enableLock("biometric", "246810")).toBe(false);
+    });
+    expect(h.current().error).toBe("biometric_unavailable");
+
+    // Enabling PIN fallback succeeds on Web and unlocks cleanly
+    await act(async () => {
+      expect(await h.current().enableLock("pin", "246810")).toBe(true);
+    });
+    act(() => h.current().lockNow());
+    expect(h.current().lockState).toBe("locked");
+    await act(async () => {
+      expect(await h.current().unlockWithPin("246810")).toBe(true);
+    });
+    expect(h.current().lockState).toBe("unlocked");
+
+    // Forgot PIN -> clearLockOnSignOut clears local lock storage
+    await act(async () => {
+      await h.current().clearLockOnSignOut();
+    });
+    expect(h.current().lockSettings.mode).toBe("off");
+    expect(window.localStorage.getItem(LOCK_SETTINGS_KEY)).toBeNull();
+
+    h.unmount();
+  });
 });

@@ -6,6 +6,7 @@ import {
   detectQueueOp,
   isTempId,
   type OfflineSyncState,
+  type QueueEntity,
   type QueueExecuteResult,
 } from "../utils/offlineQueueEngine";
 import { platformOfflineStorage } from "../utils/offlineStorage";
@@ -45,6 +46,12 @@ export function subscribeTransactionDetailInvalidated(
   listener: (txIds: string[]) => void,
 ): () => void {
   return offlineEngine.subscribeTransactionDetailInvalidated(listener);
+}
+
+export function subscribeOfflineEntityInvalidated(
+  listener: (entity: QueueEntity, path: string) => void,
+): () => void {
+  return offlineEngine.subscribeEntityInvalidated(listener);
 }
 
 export function invalidateOfflineCache(prefix: string): Promise<void> {

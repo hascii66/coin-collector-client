@@ -1,6 +1,8 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { TripDetailView } from "../../views/TripDetailView";
+import { TripsListView } from "../../views/TripsListView";
+import { PendingInvitesSheet } from "../PendingInvitesSheet";
 import { TransactionFormModal } from "../TransactionFormModal";
 import { useTripDetail } from "../../hooks/useTripDetail";
 import { useTripTransactions } from "../../hooks/useTripTransactions";
@@ -165,7 +167,7 @@ describe("Phase A Trip Lifecycle UI", () => {
     });
   });
 
-  it("TripDetailView disables FAB and shows Ended pill + inline hint when !can_add_transactions", () => {
+  it("TripDetailView hides FAB & Invite button and shows Ended pill + read-only banner when !can_add_transactions", () => {
     const detail = makeDetail({
       ended_at: "2026-04-05T00:00:00Z",
       is_ended: true,
@@ -207,13 +209,116 @@ describe("Phase A Trip Lifecycle UI", () => {
     const text = container.textContent || "";
     expect(text).toContain(t.tripEndedBadge);
     expect(text).toContain(t.tripEndedNoNewTxn);
+    expect(text).not.toContain(t.inviteMember);
 
     const fab = container.querySelector(
       'button:has([data-icon="plus"])',
     ) as HTMLButtonElement | null;
-    expect(fab).not.toBeNull();
-    expect(fab?.disabled).toBe(true);
+    expect(fab).toBeNull();
 
+    act(() => root.unmount());
+  });
+
+  it("TripsListView excludes soft-deleted trips while keeping ended trips visible read-only", () => {
+    const container = document.createElement("div");
+    const root = createRoot(container);
+
+    act(() => {
+      root.render(
+        React.createElement(TripsListView, {
+          trips: [
+            {
+              id: "t-deleted",
+              owner_user_id: "u1",
+              name: "Deleted Trip",
+              start_date: "2026-04-01",
+              end_date: "2026-04-05",
+              base_currency: "THB",
+              budget_amount: null,
+              is_active: false,
+              member_count: 1,
+              txn_count: 0,
+              spent_base: 0,
+            },
+            {
+              id: "t-ended",
+              owner_user_id: "u1",
+              name: "Ended Trip",
+              start_date: "2026-03-01",
+              end_date: "2026-03-05",
+              ended_at: "2026-03-05T00:00:00Z",
+              is_ended: true,
+              can_add_transactions: false,
+              base_currency: "THB",
+              budget_amount: null,
+              is_active: true,
+              member_count: 2,
+              txn_count: 1,
+              spent_base: 500,
+            },
+          ],
+          loading: false,
+          error: null,
+          defaultBaseCurrency: "THB",
+          theme: LIGHT_THEME,
+          t,
+          isDesktop: false,
+          onSelectTrip: jest.fn(),
+          onCreateTrip: jest.fn(async () => null),
+        }),
+      );
+    });
+
+    const text = container.textContent || "";
+    expect(text).not.toContain("Deleted Trip");
+    expect(text).toContain("Ended Trip");
+    expect(text).toContain(t.tripEndedBadge);
+    act(() => root.unmount());
+  });
+
+  it("PendingInvitesSheet hides pending invites for ended or soft-deleted trips", () => {
+    const container = document.createElement("div");
+    const root = createRoot(container);
+
+    act(() => {
+      root.render(
+        React.createElement(PendingInvitesSheet, {
+          visible: true,
+          invites: [
+            {
+              trip_id: "t-ended-invite",
+              trip_name: "Ended Invite Trip",
+              base_currency: "THB",
+              start_date: "2026-02-01",
+              end_date: "2026-02-05",
+              is_ended: true,
+              is_active: true,
+              member: { ...peerMember, id: "m-ended", status: "pending" },
+            },
+            {
+              trip_id: "t-active-invite",
+              trip_name: "Live Invite Trip",
+              base_currency: "THB",
+              start_date: "2027-02-01",
+              end_date: "2027-02-10",
+              is_ended: false,
+              is_active: true,
+              member: { ...peerMember, id: "m-live", status: "pending" },
+            },
+          ],
+          lang: "en",
+          theme: LIGHT_THEME,
+          t,
+          onClose: jest.fn(),
+          onAccept: jest.fn(async () => true),
+          onDecline: jest.fn(async () => true),
+        }),
+      );
+    });
+
+    const text = container.textContent || "";
+    expect(text).not.toContain("Ended Invite Trip");
+    expect(text).toContain("Live Invite Trip");
     act(() => root.unmount());
   });
 

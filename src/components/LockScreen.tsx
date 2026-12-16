@@ -282,11 +282,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   warnText: { fontSize: 12, fontWeight: "600", flex: 1 },
-  dotsRow: { flexDirection: "row", gap: 14, marginVertical: 8 },
+  dotsRow: { flexDirection: "row", gap: 16, marginVertical: 10 },
   dot: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
     borderWidth: 2,
   },
   errorText: {
@@ -296,8 +296,8 @@ const styles = StyleSheet.create({
     minHeight: 18,
   },
   errorSpacer: { minHeight: 18 },
-  keypad: { width: "100%", gap: 8, marginTop: 4 },
-  keyRow: { flexDirection: "row", justifyContent: "space-between", gap: 8 },
+  keypad: { width: "100%", gap: 10, marginTop: 4 },
+  keyRow: { flexDirection: "row", justifyContent: "space-between", gap: 10 },
   keyCell: { flex: 1, alignItems: "center" },
-  keyBtn: { width: "100%", minHeight: 54 },
+  keyBtn: { width: "100%", minHeight: 62 },
 });

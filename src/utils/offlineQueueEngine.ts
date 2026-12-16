@@ -403,6 +403,9 @@ export interface OfflineQueueEngine {
   subscribeTransactionDetailInvalidated: (
     listener: (txIds: string[]) => void,
   ) => () => void;
+  subscribeEntityInvalidated: (
+    listener: (entity: QueueEntity, path: string) => void,
+  ) => () => void;
   dismissToast: () => void;
   nextTempId: () => string;
   enqueueWrite: (input: {
@@ -451,6 +454,9 @@ export function createOfflineQueueEngine(
   >();
   const accountInvalidatedListeners = new Set<() => void>();
   const txDetailInvalidatedListeners = new Set<(txIds: string[]) => void>();
+  const entityInvalidatedListeners = new Set<
+    (entity: QueueEntity, path: string) => void
+  >();
 
   const buildState = (): OfflineSyncState => ({
     pendingCount: queue.length,
@@ -1336,7 +1342,27 @@ export function createOfflineQueueEngine(
           toastMessage = result.error
             ? `${current.op}: ${result.error}`
             : `Dropped ${current.op} (${result.status})`;
+          let dropCacheCleared = false;
+          if (current.entity === "trips") {
+            const tripSegs = current.path.split("?")[0].split("/").filter(Boolean);
+            const droppedTripId = tripSegs[3] ? decodeURIComponent(tripSegs[3]) : "";
+            if (deleteCachePrefix("/api/v1/trips/invites")) dropCacheCleared = true;
+            if (droppedTripId) {
+              if (deleteCachePrefix(`/api/v1/trips/${encodeURIComponent(droppedTripId)}`)) {
+                dropCacheCleared = true;
+              }
+            }
+            if (deleteCachePrefix("/api/v1/trips")) dropCacheCleared = true;
+          } else {
+            dropCacheCleared = deleteCachePrefix(`/api/v1/${current.entity}`);
+          }
           await persistQueue();
+          if (dropCacheCleared) {
+            await persistCache();
+          }
+          for (const fn of entityInvalidatedListeners) {
+            fn(current.entity, current.path);
+          }
           emit();
           continue;
         }
@@ -1403,6 +1429,12 @@ export function createOfflineQueueEngine(
       txDetailInvalidatedListeners.add(listener);
       return () => {
         txDetailInvalidatedListeners.delete(listener);
+      };
+    },
+    subscribeEntityInvalidated: (listener) => {
+      entityInvalidatedListeners.add(listener);
+      return () => {
+        entityInvalidatedListeners.delete(listener);
       };
     },
     dismissToast: () => {

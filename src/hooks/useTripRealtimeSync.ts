@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { AppState, Platform } from "react-native";
 import { invalidateOfflineCache } from "../services/apiClient";
 import {
+  defaultTripRealtimeManager,
   isRealtimeErrorStatus,
-  reconnectTripRealtime,
-  subscribeTripRealtime,
   type TripChannelStatus,
+  type TripRealtimeManager,
   type TripRealtimeStatus,
 } from "../services/tripRealtime";
 import { isTempId } from "../utils/offlineQueueEngine";
@@ -21,6 +21,7 @@ interface UseTripRealtimeSyncOptions {
   listenTransactions?: boolean;
   listenMembers?: boolean;
   onRefresh: () => Promise<void>;
+  realtimeManager?: TripRealtimeManager;
 }
 
 /**
@@ -34,11 +35,13 @@ export function useTripRealtimeSync({
   listenTransactions = false,
   listenMembers = false,
   onRefresh,
+  realtimeManager = defaultTripRealtimeManager,
 }: UseTripRealtimeSyncOptions): TripRealtimeStatus {
   const { isOnline } = useNetworkStatus();
   const [channelStatus, setChannelStatus] =
     useState<TripChannelStatus>("JOINING");
   const [siblingLive, setSiblingLive] = useState(false);
+  const [isPollLeader, setIsPollLeader] = useState(true);
   const [isForeground, setIsForeground] = useState(true);
 
   const refreshRef = useRef(onRefresh);
@@ -46,6 +49,9 @@ export function useTripRealtimeSync({
   const channelStatusRef = useRef(channelStatus);
   channelStatusRef.current = channelStatus;
   const hiddenAtRef = useRef<number | null>(null);
+  const pollCandidateRef = useRef<{ onPollLeaderChange: (leader: boolean) => void }>({
+    onPollLeaderChange: (leader: boolean) => setIsPollLeader(leader),
+  });
 
   useEffect(() => {
     if (!enabled || !tripId || !isOnline || isTempId(tripId)) {
@@ -59,13 +65,13 @@ export function useTripRealtimeSync({
         void refreshRef.current();
       });
     };
-    return subscribeTripRealtime(tripId, {
+    return realtimeManager.subscribeTripRealtime(tripId, {
       onTransactionsChange: listenTransactions ? handleChange : undefined,
       onMembersChange: listenMembers ? handleChange : undefined,
       onStatus: setChannelStatus,
       onSiblingLive: setSiblingLive,
     });
-  }, [enabled, tripId, isOnline, cachePrefix, listenTransactions, listenMembers]);
+  }, [enabled, tripId, isOnline, cachePrefix, listenTransactions, listenMembers, realtimeManager]);
 
   // Pause polling fallback timers while hidden/backgrounded; refetch + reconnect when returning after >30s.
   useEffect(() => {
@@ -86,7 +92,7 @@ export function useTripRealtimeSync({
       if (hiddenDuration > VISIBILITY_REFETCH_THRESHOLD_MS) {
         if (isOnline) {
           if (channelStatusRef.current === "CLOSED") {
-            reconnectTripRealtime(tripId);
+            realtimeManager.reconnectTripRealtime(tripId);
           }
           void invalidateOfflineCache(cachePrefix).finally(() => {
             void refreshRef.current();
@@ -124,12 +130,28 @@ export function useTripRealtimeSync({
       return () => sub.remove();
     }
     return undefined;
-  }, [enabled, tripId, isOnline, cachePrefix]);
+  }, [enabled, tripId, isOnline, cachePrefix, realtimeManager]);
 
-  // 30s polling fallback when channel errors/closes (unless sibling tab is live) or device is offline,
+  // Elect at most one foreground poller across sibling tabs & same-tab hooks.
+  useEffect(() => {
+    if (!enabled || !tripId || isTempId(tripId)) {
+      setIsPollLeader(false);
+      return;
+    }
+    const wantsPoll =
+      isForeground &&
+      (!isOnline || (isRealtimeErrorStatus(channelStatus) && !siblingLive));
+    const candidate = pollCandidateRef.current;
+    realtimeManager.setPollingCandidate(tripId, candidate, wantsPoll);
+    return () => {
+      realtimeManager.setPollingCandidate(tripId, candidate, false);
+    };
+  }, [enabled, tripId, isOnline, channelStatus, siblingLive, isForeground, realtimeManager]);
+
+  // 30s polling fallback when channel errors/closes (only on elected leader tab) or device is offline,
   // paused when tab/app is hidden to save quota.
   useEffect(() => {
-    if (!enabled || !tripId || isTempId(tripId) || !isForeground) return;
+    if (!enabled || !tripId || isTempId(tripId) || !isForeground || !isPollLeader) return;
     const siblingCoversPolling = isOnline && siblingLive;
     const needsPolling =
       !isOnline ||
@@ -154,6 +176,7 @@ export function useTripRealtimeSync({
     channelStatus,
     siblingLive,
     isForeground,
+    isPollLeader,
     cachePrefix,
   ]);
 

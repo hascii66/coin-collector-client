@@ -38,7 +38,7 @@ export function BudgetProgressRow({
     : t.statusOnTrack;
 
   const clampedWidth = Math.min(100, Math.max(0, pct));
-  const title = item.budget.category_id ? item.category_name || 'Category' : t.overallBudget;
+  const title = item.budget.category_id ? item.category_name || t.categoryLabel : t.overallBudget;
   const catColor = resolveCategoryColor(
     item.category_color,
     item.category_icon,

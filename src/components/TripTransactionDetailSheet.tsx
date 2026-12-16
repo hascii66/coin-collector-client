@@ -56,8 +56,10 @@ export function TripTransactionDetailSheet({
     (m) => m.user_id === transaction.paid_by_user_id,
   );
   const paidByName =
-    paidByMember?.display_name || paidByMember?.invited_email || "Member";
-  const recorderName = transaction.recorder_name || "Member";
+    paidByMember?.display_name ||
+    paidByMember?.invited_email ||
+    t.tripMemberFallback;
+  const recorderName = transaction.recorder_name || t.tripMemberFallback;
 
   const handleDelete = async () => {
     setDeleting(true);

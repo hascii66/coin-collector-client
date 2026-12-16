@@ -30,7 +30,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Typecheck & unit tests with coverage gate (>= 60% on hooks + services)
+      - name: Check i18n completeness & hardcoded UI strings
+        run: |
+          npm run i18n:check
+
+      - name: Typecheck & unit tests with coverage gate (>= 70% on hooks + services)
         run: |
           npm run typecheck
           npm test -- --coverage
@@ -52,8 +56,28 @@ jobs:
         with:
           path: dist
 
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run named debt audit suites & i18n check
+        run: |
+          npm run i18n:check
+          npm run test:audit
+
   deploy:
-    needs: build
+    needs: [build, audit]
     runs-on: ubuntu-latest
     environment:
       name: github-pages

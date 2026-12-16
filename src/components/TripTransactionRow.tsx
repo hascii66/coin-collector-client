@@ -49,8 +49,10 @@ export function TripTransactionRow({
 
   const paidByMember = members.find((m) => m.user_id === item.paid_by_user_id);
   const paidByName =
-    paidByMember?.display_name || paidByMember?.invited_email || "Member";
-  const recorderName = item.recorder_name || "Member";
+    paidByMember?.display_name ||
+    paidByMember?.invited_email ||
+    t.tripMemberFallback;
+  const recorderName = item.recorder_name || t.tripMemberFallback;
 
   return (
     <Pressable

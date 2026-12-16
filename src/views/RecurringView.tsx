@@ -310,7 +310,7 @@ export function RecurringView({
         >
           {vm.rules.map((rule, idx) => {
             const cat = catById.get(rule.category_id);
-            const catName = cat?.name ?? "Category";
+            const catName = cat?.name ?? t.categoryLabel;
             const isInc = rule.type === "income";
             const tint = categoryTintPair(
               resolveCategoryColor(cat?.color, cat?.icon, catName, rule.type),

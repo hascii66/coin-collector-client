@@ -2,6 +2,7 @@ import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { AppButton } from "./common";
 import { BottomSheet } from "./BottomSheet";
+import { isInviteActive } from "../hooks/useTripDetail";
 import type { PendingTripInviteItem } from "../types/trip";
 import { formatShortDate, type Translations } from "../utils/i18n";
 import type { AppLanguage } from "../types/settings";
@@ -28,6 +29,8 @@ export function PendingInvitesSheet({
   onAccept,
   onDecline,
 }: PendingInvitesSheetProps) {
+  const visibleInvites = invites.filter(isInviteActive);
+
   return (
     <BottomSheet
       visible={visible}
@@ -36,13 +39,13 @@ export function PendingInvitesSheet({
       theme={theme}
       onClose={onClose}
     >
-      {invites.length === 0 ? (
+      {visibleInvites.length === 0 ? (
         <Text style={[styles.empty, { color: theme.textMuted }]}>
           {t.noTripsTitle}
         </Text>
       ) : (
         <View style={styles.list}>
-          {invites.map((inv) => (
+          {visibleInvites.map((inv) => (
             <View
               key={inv.member.id}
               style={[

@@ -273,7 +273,7 @@ export function TransactionsView({
                         numberOfLines={1}
                         style={[styles.upcomingRowName, { color: theme.text }]}
                       >
-                        {u.note || cat?.name || "Recurring"}
+                        {u.note || cat?.name || t.recurringShort}
                       </Text>
                       <Text
                         style={[

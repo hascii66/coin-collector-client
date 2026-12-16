@@ -293,4 +293,91 @@ describe("Trip ViewModels", () => {
     );
     hook.unmount();
   });
+
+  it("useTrips excludes soft-deleted trips and ended-trip pending invites", async () => {
+    mockedTripSvc.listTrips.mockResolvedValueOnce([
+      {
+        id: "t-del",
+        owner_user_id: "u1",
+        name: "Soft Deleted",
+        start_date: "2026-04-01",
+        end_date: "2026-04-05",
+        base_currency: "THB",
+        budget_amount: null,
+        is_active: false,
+        member_count: 1,
+        txn_count: 0,
+        spent_base: 0,
+      },
+      {
+        id: "t-end",
+        owner_user_id: "u1",
+        name: "Ended ReadOnly",
+        start_date: "2026-03-01",
+        end_date: "2026-03-05",
+        ended_at: "2026-03-05T00:00:00Z",
+        is_ended: true,
+        can_add_transactions: false,
+        base_currency: "THB",
+        budget_amount: null,
+        is_active: true,
+        member_count: 2,
+        txn_count: 1,
+        spent_base: 100,
+      },
+    ]);
+    mockedTripSvc.listPendingInvites.mockResolvedValueOnce([
+      {
+        trip_id: "t-inv-ended",
+        trip_name: "Ended Invite",
+        base_currency: "THB",
+        start_date: "2026-02-01",
+        end_date: "2026-02-05",
+        is_ended: true,
+        is_active: true,
+        member: {
+          id: "m1",
+          trip_id: "t-inv-ended",
+          user_id: "u1",
+          role: "member",
+          status: "pending",
+          invited_by_user_id: "u2",
+          invited_email: "u1@test.com",
+          joined_at: null,
+        },
+      },
+      {
+        trip_id: "t-inv-live",
+        trip_name: "Open Invite",
+        base_currency: "THB",
+        start_date: "2027-02-01",
+        end_date: "2027-02-10",
+        is_ended: false,
+        is_active: true,
+        member: {
+          id: "m2",
+          trip_id: "t-inv-live",
+          user_id: "u1",
+          role: "member",
+          status: "pending",
+          invited_by_user_id: "u2",
+          invited_email: "u1@test.com",
+          joined_at: null,
+        },
+      },
+    ]);
+
+    const hook = mountHook(() => useTrips(true, "u1", "u1@test.com"));
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(hook.current().trips.map((tr) => tr.id)).toEqual(["t-end"]);
+    expect(hook.current().trips[0]?.is_ended).toBe(true);
+    expect(hook.current().pendingInvites.map((i) => i.trip_id)).toEqual([
+      "t-inv-live",
+    ]);
+    hook.unmount();
+  });
 });

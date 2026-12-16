@@ -34,7 +34,9 @@
     "web": "expo start --web",
     "export:web": "expo export -p web && node scripts/inject-pwa.mjs",
     "typecheck": "tsc --noEmit",
+    "i18n:check": "node scripts/check-i18n-hardcoded.mjs",
     "test": "jest",
+    "test:audit": "jest --verbose src/hooks/__tests__/tripRealtime.test.ts src/services/__tests__/tripOfflineQueue.test.ts src/components/__tests__/tripLifecycleUI.test.tsx src/hooks/__tests__/useAppLock.test.tsx src/components/__tests__/appLockUI.test.tsx",
     "coverage": "jest --coverage",
     "test:utils": "node --test src/utils/__tests__/utils.test.mts"
   },

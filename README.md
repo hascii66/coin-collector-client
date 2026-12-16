@@ -71,7 +71,9 @@ cp .env.example .env
 # Fill in EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY, EXPO_PUBLIC_API_BASE_URL=http://localhost:8787
 npm install
 npm test                # Jest test suite (hooks + services)
-npm run coverage        # Jest with >= 60% coverage gate on src/hooks + src/services
+npm run test:audit      # Named debt audit suites (realtime 5-tab, offline 403, ended/deleted UI, Web PIN fallback)
+npm run coverage        # Jest with >= 70% coverage gate on src/hooks + src/services
+npm run i18n:check      # Scans src/views & src/components for hardcoded UI strings
 npm run test:utils      # Pure utils Node test suite
 npm run typecheck
 
@@ -92,7 +94,7 @@ npm start
    - `EXPO_PUBLIC_SUPABASE_URL`
    - `EXPO_PUBLIC_SUPABASE_ANON_KEY`
    - `EXPO_PUBLIC_API_BASE_URL` (your deployed Cloudflare Workers URL, e.g. `https://coin-collector-backend.<subdomain>.workers.dev`)
-4. Push to `main`. The workflow runs `npm run typecheck`, `npm test -- --coverage` (enforcing **>= 60%** coverage on `src/hooks` + `src/services`), and `npm run test:utils`, exports the web bundle with `EXPO_PUBLIC_BASE_URL=/<repo-name>`, creates `.nojekyll` and `404.html`, and deploys to `https://<username>.github.io/<repo-name>/`.
+4. Push to `main`. The workflow runs `npm run i18n:check`, `npm run typecheck`, `npm test -- --coverage` (enforcing **>= 70%** coverage on `src/hooks` + `src/services`), and `npm run test:utils`, exports the web bundle with `EXPO_PUBLIC_BASE_URL=/<repo-name>`, creates `.nojekyll` and `404.html`, and deploys to `https://<username>.github.io/<repo-name>/`.
 5. Set the backend's `ALLOWED_ORIGIN` secret to `https://<username>.github.io` (origin only, no repo path or trailing slash).
 
 ## Free-Tier Limits to Know
@@ -107,3 +109,16 @@ npm start
 - **Supported Account Offline Ops (`cc_offline_queue`):** `create_account`, `update_account`, `archive_account`, and `set_default_account` enqueue offline and update cached `/api/v1/accounts` reads optimistically; `SyncStatusBar` includes queued account ops in its pending count.
 - **Default-Swap Ordering & Temp-ID Reconciliation:** `orderQueueForSync` guarantees `create_account` executes before any queued `set_default_account` or transaction/budget/recurring op referencing its negative temp ID (e.g. `"-1"`). After `create_account` returns a server UUID, `reconcileTempId` rewrites `account_id` placeholders across queued `create_transaction`, `update_transaction`, `create_budget`, `update_budget`, `create_recurring`, and `update_recurring` ops, updates active filters in `App.tsx`, invalidates `/api/v1/accounts` + `useAccounts`/`useAccountBalance` caches on any `account_id`-mutating sync, and invalidates `useTransactionDetail` cache when a transaction's `account_id` changes during reconciliation.
 - **Defensive Currency Restriction & Backfill Notice:** Editing `account_id` on an already-synced transaction is blocked in both `useTransactionForm` / `TransactionFormModal` and `apiClient` offline writes if target account currency mismatches the user's base currency. First detection of a backfilled default `"Main"` account shows a one-time notice tracked at `cc_seen_default_account_v1`.
+
+## Technical Debt & Guarantees
+
+- **Migrations Are Forward-Only:** Backend `migrations/001`–`008` apply sequentially once (`coin-collector-backend/migrations/README.md`); local resets use `make db-reset` in the backend repo.
+- **`backfill_default_accounts()` Is Idempotent:** Backfill SQL guards with `WHERE NOT EXISTS (... a.is_default)`, so repeated execution creates no duplicate `"Main"` accounts; client displays a one-time notice at `cc_seen_default_account_v1`.
+- **Settle-Up Is Valid-but-Approximate:** Backend greedy matching zeros all balances with valid debtor → creditor non-negative transfers (verified on 5+ member fixtures; minimum-transfer min-cost-flow deferred).
+- **Realtime Polling Dedupe Leader Rule:** When multiple sibling browser tabs share `BroadcastChannel('cc-trip-realtime')` for the same `tripId` and Realtime drops into polling fallback, foreground non-live candidates elect a single poller (`poll_claim` / `poll_release` / `poll_query`) using lexicographically smallest `tabId` (verified across 5 simulated tabs). Hidden/unmounted tabs immediately release leadership, and returning visible after `>30s` forces refetch + `CLOSED` channel resubscribe.
+- **Ended-Trip Recurring Rule:** Personal recurring rules due during an ended trip materialize cleanly as normal personal rows (`trip_transaction_id = null`), never mirrored back into ended trips; trip-mirrored rows cannot be used as recurring templates (`400`). Ended trips stay visible read-only (hiding `+` FAB, Invite button, and pending invites for ended trips), while soft-deleted trips (`is_active: false`) are omitted from lists.
+- **Owner-Transfer Offline 403 Behavior:** Permanent 4xx offline queue failures (such as `403` on a queued `update_trip` after ownership transfer) drop the op FIFO with a toast, clear stale optimistic caches for that entity, and notify `useTripDetail` to refresh authoritative server state.
+- **Trip-Mirror Account-Currency Rule:** Trip mirrors always record in the recorder's default personal account currency via FX `base_amount` conversion so single-currency personal accounts remain valid.
+- **Rate Limits (Backend Edge):** Cloudflare Workers enforces pre-auth `120` req/`60s` per `CF-Connecting-IP` (`API_LIMITER`) and post-auth `300` req/`60s` per `user_id` (`API_LIMITER_USER`, skipped on invalid JWTs), with `OPTIONS`/`/health` exempt and CORS + `Retry-After: 60` on `429`.
+- **PIN Web Fallback Behavior:** On Web, `lockService.getBiometricAvailability()` requires both `window.PublicKeyCredential` and hardware/enrollment; when unavailable, `useAppLock` sets `biometricFallbackWarning`, blocks enabling biometric without fallback support, keeps the 6-digit PIN keypad active on `LockScreen`, and keeps `Forgot PIN? -> Sign out` reachable to clear local lock settings (`cc_lock_settings_v1`).
+- **Coverage Floors & CI Gates:** Client Jest threshold is **`70%`** (`lines`/`statements`/`functions` on `src/hooks + src/services`), paired with `npm run i18n:check` (zero hardcoded UI copy), `npm run test:audit`, `npm run test:utils`, and `npm run typecheck`; Backend coverage floor is **`71.0%`** (`make test-cover` + `make audit`).

@@ -7,6 +7,7 @@ import {
   resolveCategoryColor,
 } from "../utils/categoryColors";
 import { formatTransactionAmount } from "../utils/format";
+import { getTranslations } from "../utils/i18n";
 import type { AppLanguage } from "../types/settings";
 import type { TransactionDTO } from "../types/transaction";
 import type { ThemePalette } from "../utils/theme";
@@ -84,7 +85,7 @@ export function TransactionRow({
             >
               <Feather name="map" size={10} color={theme.actionInk} />
               <Text style={[styles.tripBadgeText, { color: theme.actionInk }]}>
-                {lang === "th" ? "ทริป" : "Trip"}
+                {getTranslations(lang).tripBadge}
               </Text>
             </View>
           ) : null}

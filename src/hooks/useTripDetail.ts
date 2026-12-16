@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { subscribeOfflineEntityInvalidated } from "../services/apiClient";
 import type { TripRealtimeStatus } from "../services/tripRealtime";
 import { tripService } from "../services/tripService";
 import { getTodayISO } from "../utils/dateRange";
@@ -17,13 +18,24 @@ import type {
 export { TRIP_POLL_INTERVAL_MS };
 
 export function isTripEnded(
-  trip: Pick<Trip, "is_ended" | "ended_at" | "end_date" | "is_active"> | null | undefined,
+  trip: Partial<Pick<Trip, "is_ended" | "ended_at" | "end_date">> | null | undefined,
 ): boolean {
   if (!trip) return false;
   if (typeof trip.is_ended === "boolean") return trip.is_ended;
-  if (!trip.is_active || Boolean(trip.ended_at)) return true;
+  if (Boolean(trip.ended_at)) return true;
   if (trip.end_date && trip.end_date < getTodayISO()) return true;
   return false;
+}
+
+export function isInviteActive(
+  inv: {
+    end_date?: string | null;
+    ended_at?: string | null;
+    is_ended?: boolean;
+    is_active?: boolean;
+  },
+): boolean {
+  return inv.is_active !== false && !isTripEnded(inv);
 }
 
 export interface TripDetailViewModel {
@@ -76,6 +88,19 @@ export function useTripDetail(
     void refresh();
   }, [refresh]);
 
+  useEffect(() => {
+    if (!enabled || !tripId) return;
+    return subscribeOfflineEntityInvalidated((entity, path) => {
+      if (
+        entity === "trips" &&
+        (path.includes(`/trips/${tripId}`) ||
+          path.includes(`/trips/${encodeURIComponent(tripId)}`))
+      ) {
+        void refresh();
+      }
+    });
+  }, [enabled, tripId, refresh]);
+
   const realtimeStatus = useTripRealtimeSync({
     tripId,
     enabled,
@@ -116,9 +141,10 @@ export function useTripDetail(
 
   const ended = isTripEnded(detail);
   const canAddTransactions = detail
-    ? typeof detail.can_add_transactions === "boolean"
-      ? detail.can_add_transactions && !ended
-      : !ended
+    ? detail.is_active !== false &&
+      (typeof detail.can_add_transactions === "boolean"
+        ? detail.can_add_transactions && !ended
+        : !ended)
     : false;
 
   return {

@@ -308,20 +308,39 @@ export function TripDetailView({
               style={[
                 styles.endedPill,
                 {
-                  backgroundColor: detailVm.isEnded
-                    ? theme.expenseSoft
-                    : theme.actionSoft,
-                  borderColor: detailVm.isEnded ? theme.expense : theme.action,
+                  backgroundColor:
+                    trip.is_active === false
+                      ? theme.surface
+                      : detailVm.isEnded
+                        ? theme.expenseSoft
+                        : theme.actionSoft,
+                  borderColor:
+                    trip.is_active === false
+                      ? theme.borderStrong
+                      : detailVm.isEnded
+                        ? theme.expense
+                        : theme.action,
                 },
               ]}
             >
               <Text
                 style={[
                   styles.endedPillText,
-                  { color: detailVm.isEnded ? theme.expense : theme.actionInk },
+                  {
+                    color:
+                      trip.is_active === false
+                        ? theme.textMuted
+                        : detailVm.isEnded
+                          ? theme.expense
+                          : theme.actionInk,
+                  },
                 ]}
               >
-                {detailVm.isEnded ? t.tripEndedBadge : t.tripActiveBadge}
+                {trip.is_active === false
+                  ? t.deletedBadge
+                  : detailVm.isEnded
+                    ? t.tripEndedBadge
+                    : t.tripActiveBadge}
               </Text>
             </View>
           </View>
@@ -357,7 +376,7 @@ export function TripDetailView({
               />
             </Pressable>
 
-            {isOwner && (
+            {isOwner && !detailVm.isEnded && trip.is_active !== false && (
               <AppButton
                 label={t.inviteMember}
                 icon="user-plus"
@@ -620,12 +639,11 @@ export function TripDetailView({
                   <Feather name="x" size={16} color={theme.textSecondary} />
                 </Pressable>
               )}
-              {isDesktop && (
+              {isDesktop && detailVm.canAddTransactions && (
                 <AppButton
                   label={t.newTransaction}
                   icon="plus"
                   size="sm"
-                  disabled={!detailVm.canAddTransactions}
                   theme={theme}
                   onPress={() => {
                     setEditingTxn(null);
@@ -647,15 +665,16 @@ export function TripDetailView({
                 <Text style={[styles.emptyTitle, { color: theme.text }]}>
                   {t.emptyTransactionsTitle}
                 </Text>
-                <AppButton
-                  label={t.newTransaction}
-                  disabled={!detailVm.canAddTransactions}
-                  theme={theme}
-                  onPress={() => {
-                    setEditingTxn(null);
-                    setTxnModalOpen(true);
-                  }}
-                />
+                {detailVm.canAddTransactions && (
+                  <AppButton
+                    label={t.newTransaction}
+                    theme={theme}
+                    onPress={() => {
+                      setEditingTxn(null);
+                      setTxnModalOpen(true);
+                    }}
+                  />
+                )}
               </View>
             ) : (
               <View
@@ -1812,31 +1831,26 @@ export function TripDetailView({
         )}
       </ScrollView>
 
-      {activeTab === "transactions" && !isDesktop && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t.newTransaction}
-          accessibilityState={{ disabled: !detailVm.canAddTransactions }}
-          disabled={!detailVm.canAddTransactions}
-          onPress={() => {
-            if (!detailVm.canAddTransactions) return;
-            setEditingTxn(null);
-            setTxnModalOpen(true);
-          }}
-          style={({ pressed }) => [
-            styles.fab,
-            {
-              backgroundColor: detailVm.canAddTransactions
-                ? theme.action
-                : theme.borderStrong,
-              opacity: detailVm.canAddTransactions ? 1 : 0.55,
-            },
-            detailVm.canAddTransactions && pressFeedback(pressed),
-          ]}
-        >
-          <Feather name="plus" size={22} color={theme.actionText} />
-        </Pressable>
-      )}
+      {activeTab === "transactions" &&
+        !isDesktop &&
+        detailVm.canAddTransactions &&
+        trip.is_active !== false && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t.newTransaction}
+            onPress={() => {
+              setEditingTxn(null);
+              setTxnModalOpen(true);
+            }}
+            style={({ pressed }) => [
+              styles.fab,
+              { backgroundColor: theme.action },
+              pressFeedback(pressed),
+            ]}
+          >
+            <Feather name="plus" size={22} color={theme.actionText} />
+          </Pressable>
+        )}
 
       <InviteMemberSheet
         visible={inviteOpen}

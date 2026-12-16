@@ -333,6 +333,15 @@ export interface Translations {
   archivedSection: string;
   backfilledDefaultAccountToast: string;
   accountCurrencyMismatch: string;
+  manageSectionTitle: string;
+  manageSectionSubtitle: string;
+  close: string;
+  tripBadge: string;
+  tripMemberFallback: string;
+  recurringShort: string;
+  daysShort: string;
+  languageSwitchShort: string;
+  deletedBadge: string;
 }
 
 const EN: Translations = {
@@ -685,6 +694,15 @@ const EN: Translations = {
     "We created a default account 'Main' for you. You can rename it in Accounts.",
   accountCurrencyMismatch:
     "Target account currency does not match this transaction's base currency.",
+  manageSectionTitle: "Manage",
+  manageSectionSubtitle: "Recurring rules, accounts, budgets, and categories.",
+  close: "Close",
+  tripBadge: "Trip",
+  tripMemberFallback: "Member",
+  recurringShort: "Recurring",
+  daysShort: "d",
+  languageSwitchShort: "EN / ไทย",
+  deletedBadge: "Deleted",
 };
 
 const TH: Translations = {
@@ -1034,6 +1052,15 @@ const TH: Translations = {
     "ระบบได้สร้างบัญชีหลัก 'Main' ให้คุณแล้ว คุณสามารถเปลี่ยนชื่อได้ที่หน้าบัญชี",
   accountCurrencyMismatch:
     "สกุลเงินของบัญชีปลายทางไม่ตรงกับสกุลเงินหลักของรายการนี้",
+  manageSectionTitle: "จัดการข้อมูล",
+  manageSectionSubtitle: "รายการประจำ บัญชี งบประมาณ และหมวดหมู่",
+  close: "ปิด",
+  tripBadge: "ทริป",
+  tripMemberFallback: "สมาชิก",
+  recurringShort: "รายการประจำ",
+  daysShort: "ว.",
+  languageSwitchShort: "ไทย / EN",
+  deletedBadge: "ลบแล้ว",
 };
 
 export function getTranslations(lang: AppLanguage): Translations {

@@ -27,6 +27,15 @@ jest.mock('../supabase', () => ({
         data: { session: { access_token: 'test-token' } },
       })),
     },
+    channel: jest.fn(() => {
+      const ch = {
+        on: jest.fn(() => ch),
+        subscribe: jest.fn(() => ch),
+        unsubscribe: jest.fn(),
+      };
+      return ch;
+    }),
+    removeChannel: jest.fn(async () => 'ok'),
   },
 }));
 
@@ -314,6 +323,124 @@ describe('Shared Trips Offline Queue & Reconciliation', () => {
     const syncRes = await syncOfflineQueue(false);
     expect(syncRes).toEqual({ synced: 0, dropped: 0, remaining: 0 });
 
+    unsub();
+    global.fetch = originalFetch;
+  });
+
+  it('drops queued owner-only update_trip on 403 after ownership transfer, shows toast, reverts optimistic state, and refreshes trip detail', async () => {
+    const originalFetch = global.fetch;
+    const { useTripDetail } = require('../../hooks/useTripDetail');
+    let detailVM: any;
+
+    function Harness({ tripId }: { tripId: string }) {
+      detailVM = useTripDetail(tripId, true);
+      return null;
+    }
+
+    // 1. Online initial load as owner u1
+    global.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/api/v1/trips/trip-owned')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              id: 'trip-owned',
+              owner_user_id: 'u1',
+              name: 'Tokyo Original',
+              start_date: '2026-12-01',
+              end_date: '2026-12-10',
+              base_currency: 'THB',
+              is_active: true,
+              members: [],
+              totals: { spent_base: 0, income_base: 0, net_base: 0, txn_count: 0 },
+              member_count: 1,
+            }),
+        } as Response;
+      }
+      return { ok: true, status: 200, text: async () => '[]' } as Response;
+    }) as unknown as typeof fetch;
+
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    await act(async () => {
+      root.render(React.createElement(Harness, { tripId: 'trip-owned' }));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(detailVM.detail?.name).toBe('Tokyo Original');
+
+    // 2. Go offline & enqueue owner-only update_trip
+    setApiNetworkOnline(false);
+    await act(async () => {
+      await detailVM.updateTrip({
+        name: 'Tokyo Optimistic Rename',
+        start_date: '2026-12-01',
+        end_date: '2026-12-10',
+        base_currency: 'THB',
+      });
+    });
+    expect(detailVM.detail?.name).toBe('Tokyo Optimistic Rename');
+
+    // 3. Ownership transferred on server -> PUT returns 403, GET returns u2 owner + original name
+    let toastMsg: string | null = null;
+    const unsub = subscribeOfflineQueue((st) => {
+      toastMsg = st.toastMessage;
+    });
+    setApiNetworkOnline(true);
+    global.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith('/api/v1/trips/trip-owned') && init?.method === 'PUT') {
+        return {
+          ok: false,
+          status: 403,
+          text: async () => JSON.stringify({ error: 'only owner can update trip' }),
+        } as Response;
+      }
+      if (url.endsWith('/api/v1/trips/trip-owned')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              id: 'trip-owned',
+              owner_user_id: 'u2',
+              name: 'Tokyo Original',
+              start_date: '2026-12-01',
+              end_date: '2026-12-10',
+              base_currency: 'THB',
+              is_active: true,
+              members: [],
+              totals: { spent_base: 0, income_base: 0, net_base: 0, txn_count: 0 },
+              member_count: 1,
+            }),
+        } as Response;
+      }
+      return { ok: true, status: 200, text: async () => '[]' } as Response;
+    }) as unknown as typeof fetch;
+
+    let syncRes!: { synced: number; dropped: number; remaining: number };
+    await act(async () => {
+      syncRes = await syncOfflineQueue(false);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(syncRes).toEqual({ synced: 0, dropped: 1, remaining: 0 });
+    expect(toastMsg).toContain('only owner can update trip');
+
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    // Cached read reverted & mounted useTripDetail refreshed from server
+    const cachedAfter = await tripService.getTrip('trip-owned');
+    expect(cachedAfter.name).toBe('Tokyo Original');
+    expect(detailVM.detail?.name).toBe('Tokyo Original');
+    expect(detailVM.detail?.owner_user_id).toBe('u2');
+
+    act(() => root.unmount());
     unsub();
     global.fetch = originalFetch;
   });

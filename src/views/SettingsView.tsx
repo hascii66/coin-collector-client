@@ -332,10 +332,10 @@ export function SettingsView({
             ]}
           >
             <Text style={[styles.sectionTitle, { color: theme.text }]}>
-              {t.recurringTitle}
+              {t.manageSectionTitle}
             </Text>
             <Text style={[styles.hint, { color: theme.textSecondary }]}>
-              {t.recurringSubtitle}
+              {isDesktop ? t.recurringSubtitle : t.manageSectionSubtitle}
             </Text>
             <Pressable
               accessibilityRole="button"

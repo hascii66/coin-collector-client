@@ -169,6 +169,13 @@ export async function clearPin(): Promise<LockSettings> {
 
 export async function getBiometricAvailability(): Promise<BiometricAvailability> {
   try {
+    if (Platform.OS === "web") {
+      const hasWebAuthn =
+        typeof window !== "undefined" &&
+        typeof (window as unknown as { PublicKeyCredential?: unknown })
+          .PublicKeyCredential === "function";
+      if (!hasWebAuthn) return { available: false, kind: "biometric" };
+    }
     const hasHardware = await LocalAuthentication.hasHardwareAsync();
     if (!hasHardware) return { available: false, kind: "biometric" };
     const isEnrolled = await LocalAuthentication.isEnrolledAsync();

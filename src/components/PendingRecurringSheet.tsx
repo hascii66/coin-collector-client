@@ -119,7 +119,7 @@ export function PendingRecurringSheet({
             const key = pendingItemKey(item);
             const rowBusy = isBulkBusy || vm.busyKey === key;
             const cat = catById.get(item.category_id);
-            const catName = cat?.name ?? "Recurring";
+            const catName = cat?.name ?? t.recurringShort;
             const isInc = item.type === "income";
             const tint = categoryTintPair(
               resolveCategoryColor(cat?.color, cat?.icon, catName, item.type),
@@ -246,7 +246,7 @@ export function PendingRecurringSheet({
                       <Text
                         style={[styles.pillText, { color: theme.textMuted }]}
                       >
-                        {t.snoozeBtn} +{d}d
+                        {t.snoozeBtn} +{d}{t.daysShort}
                       </Text>
                     </Pressable>
                   ))}

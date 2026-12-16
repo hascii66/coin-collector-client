@@ -25,12 +25,13 @@ interface BottomSheetProps {
 export function BottomSheet({
   visible,
   title,
-  closeLabel = "Close",
+  closeLabel,
   theme,
   onClose,
   footer,
   children,
 }: BottomSheetProps) {
+  const resolvedCloseLabel = closeLabel ?? title;
   return (
     <Modal
       visible={visible}
@@ -55,7 +56,7 @@ export function BottomSheet({
       >
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={closeLabel}
+          accessibilityLabel={resolvedCloseLabel}
           style={[styles.backdrop, { backgroundColor: theme.backdrop }]}
           onPress={onClose}
         />
@@ -80,7 +81,7 @@ export function BottomSheet({
             <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={closeLabel}
+              accessibilityLabel={resolvedCloseLabel}
               onPress={onClose}
               style={[styles.closeBtn, { backgroundColor: theme.surface }]}
             >
