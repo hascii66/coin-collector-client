@@ -10,6 +10,12 @@ export const Share = {
 };
 
 export const useColorScheme = jest.fn(() => "light");
+export const useWindowDimensions = jest.fn(() => ({
+  width: 1024,
+  height: 768,
+  scale: 1,
+  fontScale: 1,
+}));
 
 export const AccessibilityInfo = {
   isReduceMotionEnabled: jest.fn(async () => false),
@@ -90,3 +96,43 @@ export const Image = ({ source, ...rest }: any) =>
     ...domProps(rest),
     src: typeof source === "string" ? source : "mock-image",
   });
+export const KeyboardAvoidingView = ({ children, ...rest }: any) =>
+  React.createElement("div", domProps(rest), children);
+
+class MockAnimatedValue {
+  _val: number;
+  constructor(v: number) {
+    this._val = v;
+  }
+  setValue(v: number) {
+    this._val = v;
+  }
+  interpolate(cfg: { outputRange: (number | string)[] }) {
+    return cfg.outputRange[0];
+  }
+}
+
+const noopAnim = () => ({
+  start: (cb?: (res: { finished: boolean }) => void) => cb?.({ finished: true }),
+  stop: () => {},
+});
+
+export const Animated = {
+  Value: MockAnimatedValue,
+  View: ({ children, ...rest }: any) =>
+    React.createElement("div", domProps(rest), children),
+  timing: noopAnim,
+  spring: noopAnim,
+  parallel: noopAnim,
+  sequence: noopAnim,
+  stagger: noopAnim,
+  loop: noopAnim,
+};
+
+export const Easing = {
+  ease: (t: number) => t,
+  inOut: (fn: (t: number) => number) => fn,
+  out: (fn: (t: number) => number) => fn,
+  cubic: (t: number) => t,
+  bezier: () => (t: number) => t,
+};

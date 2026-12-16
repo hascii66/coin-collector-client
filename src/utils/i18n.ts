@@ -396,6 +396,23 @@ export interface Translations {
   hideDetails: string;
   formatCsv: string;
   formatJson: string;
+  authWelcomeTitle: string;
+  authWelcomeSubtitle: string;
+  authCreateTitle: string;
+  authCreateSubtitle: string;
+  confirmPasswordLabel: string;
+  confirmPasswordPlaceholder: string;
+  authErrPasswordMismatch: string;
+  showPassword: string;
+  hidePassword: string;
+  authHighlightLedger: string;
+  authHighlightWallets: string;
+  authHighlightPrivate: string;
+  authLandingHeadline: string;
+  backLabel: string;
+  authPreviewCycleLabel: string;
+  authPreviewTripLabel: string;
+  authPreviewSyncLabel: string;
 }
 
 const EN: Translations = {
@@ -815,6 +832,24 @@ const EN: Translations = {
   hideDetails: "Hide details",
   formatCsv: "CSV",
   formatJson: "JSON",
+  authWelcomeTitle: "Welcome back",
+  authWelcomeSubtitle: "Sign in to view your ledger, budgets, and trips.",
+  authCreateTitle: "Create your account",
+  authCreateSubtitle:
+    "Start tracking personal finances and shared trips in seconds.",
+  confirmPasswordLabel: "Confirm password",
+  confirmPasswordPlaceholder: "Re-enter your password",
+  authErrPasswordMismatch: "Passwords do not match.",
+  showPassword: "Show password",
+  hidePassword: "Hide password",
+  authHighlightLedger: "Instant ledger & monthly cashflow",
+  authHighlightWallets: "Multi-currency wallets & shared trips",
+  authHighlightPrivate: "Private, offline-ready & exportable",
+  authLandingHeadline: "Simple ledger for daily life and shared trips.",
+  backLabel: "Back",
+  authPreviewCycleLabel: "This billing cycle",
+  authPreviewTripLabel: "Shared trip · 3 members",
+  authPreviewSyncLabel: "Offline queue & instant export",
 };
 
 const TH: Translations = {
@@ -1231,6 +1266,23 @@ const TH: Translations = {
   hideDetails: "ซ่อนรายละเอียด",
   formatCsv: "CSV",
   formatJson: "JSON",
+  authWelcomeTitle: "ยินดีต้อนรับกลับ",
+  authWelcomeSubtitle: "เข้าสู่ระบบเพื่อดูรายการ งบประมาณ และทริปของคุณ",
+  authCreateTitle: "สร้างบัญชีของคุณ",
+  authCreateSubtitle: "เริ่มบันทึกรายรับ-รายจ่ายและทริปร่วมกันได้ในไม่กี่วินาที",
+  confirmPasswordLabel: "ยืนยันรหัสผ่าน",
+  confirmPasswordPlaceholder: "กรอกรหัสผ่านอีกครั้ง",
+  authErrPasswordMismatch: "รหัสผ่านทั้งสองช่องไม่ตรงกัน",
+  showPassword: "แสดงรหัสผ่าน",
+  hidePassword: "ซ่อนรหัสผ่าน",
+  authHighlightLedger: "บันทึกรายรับ-รายจ่ายและสรุปรายเดือนทันที",
+  authHighlightWallets: "กระเป๋าเงินหลายสกุลและทริปหารค่าใช้จ่าย",
+  authHighlightPrivate: "ส่วนตัว ใช้งานออฟไลน์และส่งออกข้อมูลได้",
+  authLandingHeadline: "บันทึกรายรับ-รายจ่ายและทริปร่วมกันอย่างง่ายดาย",
+  backLabel: "กลับ",
+  authPreviewCycleLabel: "รอบเดือนปัจจุบัน",
+  authPreviewTripLabel: "ทริปร่วมกัน · 3 คน",
+  authPreviewSyncLabel: "คิวออฟไลน์และส่งออกข้อมูลทันที",
 };
 
 export function getTranslations(lang: AppLanguage): Translations {

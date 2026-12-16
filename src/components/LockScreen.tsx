@@ -1,14 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Image, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 import { ForgotPinSheet } from "./ForgotPinSheet";
-import { AppButton } from "./common";
+import { AppButton, BrandCoinBadge } from "./common";
 import type { AppLockViewModel } from "../hooks/useAppLock";
 import type { Translations } from "../utils/i18n";
 import { PIN_LENGTH } from "../utils/lockConstants";
 import type { ThemePalette } from "../utils/theme";
-
-const APP_ICON = require("../../assets/icon.png");
 
 interface LockScreenProps {
   vm: AppLockViewModel;
@@ -93,14 +91,7 @@ export function LockScreen({ vm, theme, t, onSignOut }: LockScreenProps) {
   return (
     <View style={[styles.overlay, { backgroundColor: theme.ground }]}>
       <View style={styles.card}>
-        <View
-          style={[
-            styles.iconWrap,
-            { backgroundColor: theme.card, borderColor: theme.border },
-          ]}
-        >
-          <Image source={APP_ICON} style={styles.icon} />
-        </View>
+        <BrandCoinBadge theme={theme} size="md" style={styles.coinBadge} />
 
         <Text style={[styles.title, { color: theme.text }]}>{t.appLocked}</Text>
         <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
@@ -261,16 +252,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 12,
   },
-  iconWrap: {
-    width: 68,
-    height: 68,
-    borderRadius: 20,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 4,
-  },
-  icon: { width: 44, height: 44, borderRadius: 10 },
+  coinBadge: { marginBottom: 4 },
   title: { fontSize: 22, fontWeight: "800" },
   subtitle: { fontSize: 14 },
   warnBanner: {
