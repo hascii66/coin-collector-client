@@ -274,8 +274,6 @@ export const slipService = {
     tzOffsetMinutes: number,
     tripId?: string,
     documentType?: SlipDocumentTypeOption,
-    tripId?: string,
-    documentType?: SlipDocumentTypeOption,
   ): Promise<SlipAnalyzeResponseDTO> {
     const form = new FormData();
     const resolvedMime = (mimeType || "image/jpeg").trim().toLowerCase();
@@ -307,12 +305,6 @@ export const slipService = {
     }
 
     form.append("tz_offset", String(Math.trunc(tzOffsetMinutes)));
-    if (tripId && tripId.trim()) {
-      form.append("trip_id", tripId.trim());
-    }
-    if (documentType) {
-      form.append("document_type", documentType);
-    }
     if (tripId && tripId.trim()) {
       form.append("trip_id", tripId.trim());
     }
