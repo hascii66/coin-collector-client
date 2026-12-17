@@ -104,7 +104,7 @@ export function SlipPreviewSheet({
   const lowType = isLowConfidence(analysis?.confidence, "type");
   const analyzedByFooter = t.slipAnalyzedByTemplate.replace(
     "{model}",
-    model || "gemini-2.5-flash-lite",
+    model || "gemini-3.5-flash-lite",
   );
 
   const handleCreateCategory = async () => {
