@@ -12,7 +12,7 @@ import {
 import Feather from "@expo/vector-icons/Feather";
 import { StatusBar } from "expo-status-bar";
 import { LockScreen } from "./src/components/LockScreen";
-import { AppButton } from "./src/components/common";
+import { AppButton, installWebPressFeedback } from "./src/components/common";
 import { PendingRecurringSheet } from "./src/components/PendingRecurringSheet";
 import { PendingInvitesSheet } from "./src/components/PendingInvitesSheet";
 import { PendingTripInviteBanner } from "./src/components/PendingTripInviteBanner";
@@ -228,15 +228,12 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
       rootEl.style.maxHeight = "100dvh";
       rootEl.style.overflow = "hidden";
     }
-    if (!document.getElementById("cc-press-feedback")) {
-      const styleEl = document.createElement("style");
-      styleEl.id = "cc-press-feedback";
-      styleEl.textContent =
-        '[role="button"],button{cursor:pointer;transition:opacity 110ms ease,transform 110ms ease;}' +
-        '[role="button"]:active:not([aria-disabled="true"]),button:active:not(:disabled){opacity:0.72;transform:scale(0.97);}';
-      document.head.appendChild(styleEl);
-    }
   }, [theme.ground, theme.mode]);
+
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    return installWebPressFeedback();
+  }, []);
 
   // Dismiss static pre-JS PWA splash smoothly once auth state resolves.
   useEffect(() => {

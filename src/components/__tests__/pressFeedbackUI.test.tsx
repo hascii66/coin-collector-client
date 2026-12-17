@@ -1,7 +1,7 @@
 import React, { act } from "react";
 import { Animated } from "react-native";
 import { createRoot } from "react-dom/client";
-import { AppButton, AppChip } from "../common";
+import { AppButton, AppChip, installWebPressFeedback } from "../common";
 import { LIGHT_THEME, pressFeedback } from "../../utils/theme";
 
 jest.mock("@expo/vector-icons/Feather", () => {
@@ -68,5 +68,36 @@ describe("Tactile Spring Press Feedback", () => {
     expect(onPress).toHaveBeenCalledTimes(1);
 
     act(() => root.unmount());
+  });
+
+  it("installWebPressFeedback applies cc-pressing immediately on pointerdown, holds on quick release, and cancels on scroll drag", () => {
+    jest.useFakeTimers();
+    const cleanup = installWebPressFeedback();
+
+    const btn = document.createElement("button");
+    document.body.appendChild(btn);
+
+    const down = new Event("pointerdown", { bubbles: true }) as PointerEvent;
+    Object.assign(down, { clientX: 10, clientY: 20 });
+    btn.dispatchEvent(down);
+    expect(btn.classList.contains("cc-pressing")).toBe(true);
+
+    // Quick release holds cc-pressing until minimum visual dip elapses
+    document.dispatchEvent(new Event("pointerup", { bubbles: true }));
+    expect(btn.classList.contains("cc-pressing")).toBe(true);
+    jest.advanceTimersByTime(100);
+    expect(btn.classList.contains("cc-pressing")).toBe(false);
+
+    // Drag > 8px cancels press state immediately
+    btn.dispatchEvent(down);
+    expect(btn.classList.contains("cc-pressing")).toBe(true);
+    const move = new Event("pointermove", { bubbles: true }) as PointerEvent;
+    Object.assign(move, { clientX: 10, clientY: 35 });
+    document.dispatchEvent(move);
+    expect(btn.classList.contains("cc-pressing")).toBe(false);
+
+    cleanup();
+    btn.remove();
+    jest.useRealTimers();
   });
 });

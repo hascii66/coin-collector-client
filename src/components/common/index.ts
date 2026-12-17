@@ -6,3 +6,4 @@ export {
   type BrandCoinBadgeProps,
   type BrandCoinBadgeSize,
 } from "./BrandCoinBadge";
+export { installWebPressFeedback } from "./usePressScale";
