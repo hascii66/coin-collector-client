@@ -87,6 +87,7 @@ interface TransactionFormModalProps {
   editingTripTxn?: TripTransaction | null;
   onSubmitTrip?: (input: UpsertTripTransactionRequest) => Promise<boolean>;
   onLookupTripRate?: (from: string, to: string) => Promise<number | null>;
+  onOpenQuickFx?: (from: string, to: string, amount?: number) => void;
 }
 
 export function TransactionFormModal({
@@ -115,6 +116,7 @@ export function TransactionFormModal({
   editingTripTxn = null,
   onSubmitTrip,
   onLookupTripRate,
+  onOpenQuickFx,
 }: TransactionFormModalProps) {
   const txBase = tripMode ? tripBaseCurrency || baseCurrency : baseCurrency;
   const acceptedMembers = tripMembers.filter(
@@ -802,22 +804,62 @@ export function TransactionFormModal({
                 </Text>
               ) : null}
               {Number(amount) > 0 && Number(exchangeRate) > 0 && (
-                <Text
-                  style={[
-                    styles.helperText,
-                    {
-                      color: theme.textSecondary,
-                      fontVariant: ["tabular-nums"],
-                    },
-                  ]}
-                >
-                  {t.convertedPreviewLabel}: ≈{" "}
-                  {formatCurrency(
-                    Math.round(Number(amount) * Number(exchangeRate) * 100) /
-                      100,
-                    txBase,
+                <View style={styles.fxPreviewRow}>
+                  <Text
+                    style={[
+                      styles.helperText,
+                      {
+                        color: theme.textSecondary,
+                        fontVariant: ["tabular-nums"],
+                      },
+                    ]}
+                  >
+                    {t.convertedPreviewLabel}:
+                  </Text>
+                  {onOpenQuickFx ? (
+                    <AppButton
+                      label={t.approxConvertedTemplate.replace(
+                        "{converted}",
+                        formatCurrency(
+                          Math.round(
+                            Number(amount) * Number(exchangeRate) * 100,
+                          ) / 100,
+                          txBase,
+                        ),
+                      )}
+                      variant="ghost"
+                      size="sm"
+                      theme={theme}
+                      labelStyle={{
+                        color: theme.actionInk,
+                        fontVariant: ["tabular-nums"],
+                      }}
+                      onPress={() =>
+                        onOpenQuickFx(txCurrency, txBase, Number(amount))
+                      }
+                    />
+                  ) : (
+                    <Text
+                      style={[
+                        styles.helperText,
+                        {
+                          color: theme.textSecondary,
+                          fontVariant: ["tabular-nums"],
+                        },
+                      ]}
+                    >
+                      {t.approxConvertedTemplate.replace(
+                        "{converted}",
+                        formatCurrency(
+                          Math.round(
+                            Number(amount) * Number(exchangeRate) * 100,
+                          ) / 100,
+                          txBase,
+                        ),
+                      )}
+                    </Text>
                   )}
-                </Text>
+                </View>
               )}
             </View>
           )}
@@ -1307,6 +1349,12 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   errorText: { fontSize: 13, fontWeight: "600", flex: 1 },
+  fxPreviewRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    flexWrap: "wrap",
+  },
   infoNoteBox: {
     flexDirection: "row",
     alignItems: "center",

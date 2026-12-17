@@ -12,9 +12,12 @@ import {
 import Feather from "@expo/vector-icons/Feather";
 import { StatusBar } from "expo-status-bar";
 import { LockScreen } from "./src/components/LockScreen";
+import { AppButton } from "./src/components/common";
 import { PendingRecurringSheet } from "./src/components/PendingRecurringSheet";
 import { PendingInvitesSheet } from "./src/components/PendingInvitesSheet";
 import { PendingTripInviteBanner } from "./src/components/PendingTripInviteBanner";
+import { QuickFxIcon } from "./src/components/QuickFxIcon";
+import { QuickFxSheet } from "./src/components/QuickFxSheet";
 import { SplashScreen } from "./src/components/SplashScreen";
 import { SyncStatusBar } from "./src/components/SyncStatusBar";
 import { NavigationShell, type AppTab } from "./src/components/TabBar";
@@ -38,6 +41,7 @@ import {
   useRecurringPreview,
 } from "./src/hooks/useRecurringPreview";
 import { useReportsViewModel } from "./src/hooks/useReportsViewModel";
+import { useQuickFx } from "./src/hooks/useQuickFx";
 import { useSearch } from "./src/hooks/useSearch";
 import { useSettingsViewModel } from "./src/hooks/useSettingsViewModel";
 import { useTransactionsViewModel } from "./src/hooks/useTransactionsViewModel";
@@ -90,6 +94,9 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
   const settingsVM = useSettingsViewModel();
   const { theme, t, settings } = settingsVM;
   const authed = Boolean(authVM.user);
+  const quickFxVM = useQuickFx(settings.currency, t, {
+    shortcutEnabled: authed && lockVM.lockState !== "locked",
+  });
 
   const accountsVM = useAccounts(authed);
   const accountFilterVM = useAccountFilter();
@@ -368,6 +375,7 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
               void tripsVM.refresh();
               void txVM.refresh();
             }}
+            onOpenQuickFx={quickFxVM.openWithPrefill}
           />
         ) : (
           <TripsListView
@@ -516,6 +524,7 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
             userEmail={authVM.user.email}
             currency={settings.currency}
             firstDayOfMonth={settings.firstDayOfMonth}
+            onOpenQuickFx={quickFxVM.open}
           />
           <View style={styles.desktopMain}>
             <SyncStatusBar vm={offlineVM} theme={theme} t={t} />
@@ -575,6 +584,16 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
               <Text style={[styles.mobileMeta, { color: theme.textMuted }]}>
                 {settings.currency} · {t.dayPrefix} {settings.firstDayOfMonth}
               </Text>
+              <AppButton
+                label=""
+                iconNode={<QuickFxIcon size={16} color={theme.text} />}
+                variant="outline"
+                size="sm"
+                theme={theme}
+                accessibilityLabel={t.quickFx}
+                onPress={quickFxVM.open}
+                style={styles.mobileQuickFxBtn}
+              />
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t.navSearch}
@@ -645,6 +664,7 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
             userEmail={authVM.user.email}
             currency={settings.currency}
             firstDayOfMonth={settings.firstDayOfMonth}
+            onOpenQuickFx={quickFxVM.open}
           />
         </View>
       )}
@@ -658,6 +678,7 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
         baseCurrency={settings.currency}
         submitError={txVM.error}
         endedTrips={tripsVM.trips}
+        onOpenQuickFx={quickFxVM.openWithPrefill}
         theme={theme}
         t={t}
         onClose={() => setModalOpen(false)}
@@ -702,6 +723,14 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
         onClose={() => setInvitesSheetOpen(false)}
         onAccept={tripsVM.acceptInvite}
         onDecline={tripsVM.declineInvite}
+      />
+
+      <QuickFxSheet
+        vm={quickFxVM}
+        baseCurrency={settings.currency}
+        lang={settings.language}
+        theme={theme}
+        t={t}
       />
 
       {isLocked && (
@@ -756,6 +785,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  mobileQuickFxBtn: { paddingHorizontal: 8, paddingVertical: 8 },
   mobileBody: { flex: 1, minHeight: 0, overflow: "hidden" },
   workspace: { flex: 1, width: "100%", minHeight: 0 },
   workspaceDesktop: { maxWidth: 1120 },

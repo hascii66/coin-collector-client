@@ -168,7 +168,7 @@ describe('services & apiClient', () => {
 
     const r1 = await fetchExchangeRate('JPY', 'USD');
     const r2 = await fetchExchangeRate('JPY', 'USD');
-    expect(r1).toEqual({ rate: 0.00685, source: 'open.er-api.com' });
+    expect(r1).toEqual({ rate: 0.00685, source: 'frankfurter.app' });
     expect(r2).toEqual({ rate: 0.00685, source: 'cache' });
     expect(global.fetch).toHaveBeenCalledTimes(1);
   });

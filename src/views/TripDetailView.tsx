@@ -60,6 +60,7 @@ interface TripDetailViewProps {
   isDesktop: boolean;
   onBack: () => void;
   onTripChanged: () => void;
+  onOpenQuickFx?: (from: string, to: string, amount?: number) => void;
 }
 
 export function TripDetailView({
@@ -73,6 +74,7 @@ export function TripDetailView({
   isDesktop,
   onBack,
   onTripChanged,
+  onOpenQuickFx,
 }: TripDetailViewProps) {
   const [activeTab, setActiveTab] = useState<TripTab>("transactions");
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -1942,6 +1944,7 @@ export function TripDetailView({
             : undefined
         }
         onLookupTripRate={displayVm.getRate}
+        onOpenQuickFx={onOpenQuickFx}
       />
 
       <TransferOwnershipSheet

@@ -8,6 +8,7 @@ import {
   View,
 } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
+import { QuickFxIcon } from "./QuickFxIcon";
 import { AppButton } from "./common";
 import type { Translations } from "../utils/i18n";
 import { pressFeedback, type ThemePalette } from "../utils/theme";
@@ -34,6 +35,7 @@ interface NavigationShellProps {
   userEmail: string;
   currency: string;
   firstDayOfMonth: number;
+  onOpenQuickFx?: () => void;
 }
 
 export function NavigationShell({
@@ -46,6 +48,7 @@ export function NavigationShell({
   userEmail,
   currency,
   firstDayOfMonth,
+  onOpenQuickFx,
 }: NavigationShellProps) {
   const navItems: {
     key: AppTab;
@@ -73,7 +76,7 @@ export function NavigationShell({
         <View>
           <View style={styles.brandBlock}>
             <Image source={APP_ICON} style={styles.brandIcon} />
-            <View>
+            <View style={styles.brandTextWrap}>
               <Text style={[styles.brandTitle, { color: theme.text }]}>
                 {t.appName}
               </Text>
@@ -81,6 +84,18 @@ export function NavigationShell({
                 {t.tagline}
               </Text>
             </View>
+            {onOpenQuickFx ? (
+              <AppButton
+                label=""
+                iconNode={<QuickFxIcon size={16} color={theme.text} />}
+                variant="outline"
+                size="sm"
+                theme={theme}
+                accessibilityLabel={t.quickFx}
+                onPress={onOpenQuickFx}
+                style={styles.quickFxBtn}
+              />
+            ) : null}
           </View>
 
           <AppButton
@@ -260,6 +275,8 @@ const styles = StyleSheet.create({
     height: 38,
     borderRadius: 19,
   },
+  brandTextWrap: { flex: 1, minWidth: 0 },
+  quickFxBtn: { paddingHorizontal: 8, paddingVertical: 8 },
   brandTitle: { fontSize: 18, fontWeight: "800", letterSpacing: -0.3 },
   brandSub: { fontSize: 11, marginTop: 1 },
   desktopAddBtn: {

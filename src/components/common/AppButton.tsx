@@ -28,6 +28,7 @@ export interface AppButtonProps {
   variant?: AppButtonVariant;
   size?: AppButtonSize;
   icon?: React.ComponentProps<typeof Feather>["name"];
+  iconNode?: React.ReactNode;
   disabled?: boolean;
   loading?: boolean;
   fullWidth?: boolean;
@@ -52,6 +53,7 @@ export function AppButton({
   variant = "primary",
   size = "md",
   icon,
+  iconNode,
   disabled = false,
   loading = false,
   fullWidth = false,
@@ -135,18 +137,22 @@ export function AppButton({
         style,
       ]}
     >
-      {icon ? (
+      {iconNode ? (
+        iconNode
+      ) : icon ? (
         <Feather name={icon} size={dims.icon} color={palette.fg} />
       ) : null}
-      <Text
-        style={[
-          styles.label,
-          { color: palette.fg, fontSize: dims.font },
-          labelStyle,
-        ]}
-      >
-        {label}
-      </Text>
+      {label ? (
+        <Text
+          style={[
+            styles.label,
+            { color: palette.fg, fontSize: dims.font },
+            labelStyle,
+          ]}
+        >
+          {label}
+        </Text>
+      ) : null}
     </AnimatedPressable>
   );
 }

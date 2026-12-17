@@ -413,6 +413,27 @@ export interface Translations {
   authPreviewCycleLabel: string;
   authPreviewTripLabel: string;
   authPreviewSyncLabel: string;
+  quickFx: string;
+  convertCurrency: string;
+  fxFrom: string;
+  fxTo: string;
+  fxSwap: string;
+  useMyBaseCurrency: string;
+  fxReverse: string;
+  fxConverted: string;
+  fxRate: string;
+  rateDatedTemplate: string;
+  sourceTemplate: string;
+  cachedOutdatedLabel: string;
+  copyResult: string;
+  copiedLabel: string;
+  currencyNotSupported: string;
+  rateUnavailableRetry: string;
+  rateEquationTemplate: string;
+  approxConvertedTemplate: string;
+  fxAmountLabel: string;
+  enterAnAmount: string;
+  searchCurrenciesPlaceholder: string;
 }
 
 const EN: Translations = {
@@ -850,6 +871,27 @@ const EN: Translations = {
   authPreviewCycleLabel: "This billing cycle",
   authPreviewTripLabel: "Shared trip · 3 members",
   authPreviewSyncLabel: "Offline queue & instant export",
+  quickFx: "Quick FX",
+  convertCurrency: "Convert currency",
+  fxFrom: "From",
+  fxTo: "To",
+  fxSwap: "Swap",
+  useMyBaseCurrency: "Use my base currency",
+  fxReverse: "Reverse",
+  fxConverted: "Converted",
+  fxRate: "Rate",
+  rateDatedTemplate: "rate dated {date}",
+  sourceTemplate: "Source: {source}",
+  cachedOutdatedLabel: "Cached — may be outdated",
+  copyResult: "Copy result",
+  copiedLabel: "Copied",
+  currencyNotSupported: "Currency not supported",
+  rateUnavailableRetry: "Rate unavailable — try again",
+  rateEquationTemplate: "1 {from} = {rate} {to}",
+  approxConvertedTemplate: "≈ {converted}",
+  fxAmountLabel: "Amount",
+  enterAnAmount: "Enter an amount",
+  searchCurrenciesPlaceholder: "Search currencies...",
 };
 
 const TH: Translations = {
@@ -1283,6 +1325,27 @@ const TH: Translations = {
   authPreviewCycleLabel: "รอบเดือนปัจจุบัน",
   authPreviewTripLabel: "ทริปร่วมกัน · 3 คน",
   authPreviewSyncLabel: "คิวออฟไลน์และส่งออกข้อมูลทันที",
+  quickFx: "แปลงสกุลเงินด่วน",
+  convertCurrency: "แปลงสกุลเงิน",
+  fxFrom: "จาก",
+  fxTo: "เป็น",
+  fxSwap: "สลับ",
+  useMyBaseCurrency: "ใช้สกุลเงินหลักของฉัน",
+  fxReverse: "สลับกลับ",
+  fxConverted: "ยอดที่แปลงแล้ว",
+  fxRate: "อัตราแลกเปลี่ยน",
+  rateDatedTemplate: "อัตรา ณ วันที่ {date}",
+  sourceTemplate: "แหล่งข้อมูล: {source}",
+  cachedOutdatedLabel: "ข้อมูลแคช — อาจไม่อัปเดต",
+  copyResult: "คัดลอกผลลัพธ์",
+  copiedLabel: "คัดลอกแล้ว",
+  currencyNotSupported: "ไม่รองรับสกุลเงินนี้",
+  rateUnavailableRetry: "ไม่สามารถดึงอัตราแลกเปลี่ยนได้ — ลองใหม่",
+  rateEquationTemplate: "1 {from} = {rate} {to}",
+  approxConvertedTemplate: "≈ {converted}",
+  fxAmountLabel: "จำนวนเงิน",
+  enterAnAmount: "กรอกจำนวนเงิน",
+  searchCurrenciesPlaceholder: "ค้นหาสกุลเงิน...",
 };
 
 export function getTranslations(lang: AppLanguage): Translations {
