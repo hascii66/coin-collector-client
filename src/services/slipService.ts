@@ -8,7 +8,7 @@ import type {
 } from "../types/slip";
 import { ApiHttpError, apiRequestMultipart } from "./apiClient";
 
-export const MAX_SLIP_EDGE_PX = 1600;
+export const MAX_SLIP_EDGE_PX = 1024;
 export const MAX_SLIP_BYTES = 5 * 1024 * 1024;
 const DOWNSCALE_BYTE_THRESHOLD = 4.5 * 1024 * 1024;
 
