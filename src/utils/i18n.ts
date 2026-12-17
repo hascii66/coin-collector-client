@@ -479,6 +479,11 @@ export interface Translations {
   slipRetryCountdownTemplate: string;
   slipNeedsCheckA11y: string;
   slipPrivacyNoticeLink: string;
+  emailVerifiedSignedInNotice: string;
+  emailVerifiedReadyToSignIn: string;
+  emailVerifyLinkFailed: string;
+  resendVerificationEmail: string;
+  verificationEmailResent: string;
 }
 
 const EN: Translations = {
@@ -990,6 +995,13 @@ const EN: Translations = {
   slipRetryCountdownTemplate: "Try again in {time}",
   slipNeedsCheckA11y: "needs check",
   slipPrivacyNoticeLink: "Privacy notice",
+  emailVerifiedSignedInNotice: "Email verified! Welcome to CoinCollector.",
+  emailVerifiedReadyToSignIn: "Email verified! You can sign in now.",
+  emailVerifyLinkFailed:
+    "Verification link expired or invalid. Sign in or request a new link below.",
+  resendVerificationEmail: "Resend verification email",
+  verificationEmailResent:
+    "Verification email sent. Check your inbox and spam folder.",
 };
 
 const TH: Translations = {
@@ -1496,6 +1508,13 @@ const TH: Translations = {
   slipRetryCountdownTemplate: "ลองใหม่อีกครั้งใน {time}",
   slipNeedsCheckA11y: "ต้องตรวจสอบ",
   slipPrivacyNoticeLink: "ประกาศความเป็นส่วนตัว",
+  emailVerifiedSignedInNotice: "ยืนยันอีเมลสำเร็จ! ยินดีต้อนรับสู่ CoinCollector",
+  emailVerifiedReadyToSignIn: "ยืนยันอีเมลสำเร็จแล้ว! สามารถเข้าสู่ระบบได้เลย",
+  emailVerifyLinkFailed:
+    "ลิงก์ยืนยันอีเมลหมดอายุหรือไม่ถูกต้อง กรุณาเข้าสู่ระบบหรือส่งลิงก์ใหม่",
+  resendVerificationEmail: "ส่งอีเมลยืนยันอีกครั้ง",
+  verificationEmailResent:
+    "ส่งอีเมลยืนยันใหม่แล้ว กรุณาตรวจสอบกล่องข้อความหรือสแปม",
 };
 
 export function getTranslations(lang: AppLanguage): Translations {

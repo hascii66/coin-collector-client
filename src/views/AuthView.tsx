@@ -48,7 +48,11 @@ export function AuthView({
   const { width } = useWindowDimensions();
   const isWide = width >= 860;
 
-  const [step, setStep] = useState<AuthStep>("landing");
+  const [step, setStep] = useState<AuthStep>(() =>
+    vm.verificationStatus && vm.verificationStatus !== "idle"
+      ? "signin"
+      : "landing",
+  );
   const [activeSlide, setActiveSlide] = useState(0);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [email, setEmail] = useState("");
@@ -66,6 +70,12 @@ export function AuthView({
   const showcaseEnter = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(1)).current;
   const formEnter = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (vm.verificationStatus && vm.verificationStatus !== "idle") {
+      setStep("signin");
+    }
+  }, [vm.verificationStatus]);
 
   useEffect(() => {
     let mounted = true;
@@ -717,20 +727,41 @@ export function AuthView({
               >
                 <Feather name="alert-circle" size={15} color={theme.expense} />
                 <Text style={[styles.bannerText, { color: theme.expense }]}>
-                  {localErr ?? vm.error}
+                  {localErr ??
+                    (vm.verificationStatus === "error"
+                      ? `${t.emailVerifyLinkFailed} (${vm.error})`
+                      : vm.error)}
                 </Text>
               </View>
             )}
 
-            {vm.notice && (
+            {(vm.notice || vm.verificationStatus === "verified") && (
               <View
                 style={[styles.banner, { backgroundColor: theme.incomeSoft }]}
               >
                 <Feather name="check-circle" size={15} color={theme.income} />
                 <Text style={[styles.bannerText, { color: theme.income }]}>
-                  {vm.notice}
+                  {vm.verificationStatus === "verified"
+                    ? t.emailVerifiedReadyToSignIn
+                    : vm.notice}
                 </Text>
               </View>
+            )}
+
+            {vm.canResendVerification && (
+              <AppButton
+                label={t.resendVerificationEmail}
+                variant="soft"
+                size="sm"
+                icon="mail"
+                fullWidth
+                disabled={vm.submitting}
+                theme={theme}
+                onPress={() => {
+                  setLocalErr(null);
+                  void vm.resendVerification(email);
+                }}
+              />
             )}
 
             <AppButton

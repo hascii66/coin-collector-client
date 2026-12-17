@@ -1,6 +1,11 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Platform } from "react-native";
 import { createClient } from "@supabase/supabase-js";
+import { captureInitialAuthCallback } from "../utils/authCallback";
+
+if (Platform.OS === "web") {
+  captureInitialAuthCallback();
+}
 
 // Client ONLY uses public URL and anon/publishable key. Never embed a secret key here.
 const supabaseUrl =
@@ -17,6 +22,7 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     storage: AsyncStorage,
     autoRefreshToken: true,
     persistSession: true,
+    flowType: "implicit",
     detectSessionInUrl: Platform.OS === "web",
   },
 });

@@ -543,6 +543,32 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
           />
           <View style={styles.desktopMain}>
             <SyncStatusBar vm={offlineVM} theme={theme} t={t} />
+            {authVM.verificationStatus === "verified" && (
+              <View
+                style={[
+                  styles.defaultToastBar,
+                  {
+                    backgroundColor: theme.incomeSoft,
+                    borderBottomColor: theme.border,
+                  },
+                ]}
+              >
+                <Feather name="check-circle" size={15} color={theme.income} />
+                <Text
+                  style={[styles.defaultToastText, { color: theme.income }]}
+                >
+                  {t.emailVerifiedSignedInNotice}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t.cancel}
+                  onPress={authVM.dismissVerification}
+                  hitSlop={8}
+                >
+                  <Feather name="x" size={15} color={theme.income} />
+                </Pressable>
+              </View>
+            )}
             {accountsVM.showDefaultAccountToast && (
               <View
                 style={[
@@ -635,6 +661,30 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
           </View>
 
           <SyncStatusBar vm={offlineVM} theme={theme} t={t} />
+          {authVM.verificationStatus === "verified" && (
+            <View
+              style={[
+                styles.defaultToastBar,
+                {
+                  backgroundColor: theme.incomeSoft,
+                  borderBottomColor: theme.border,
+                },
+              ]}
+            >
+              <Feather name="check-circle" size={15} color={theme.income} />
+              <Text style={[styles.defaultToastText, { color: theme.income }]}>
+                {t.emailVerifiedSignedInNotice}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t.cancel}
+                onPress={authVM.dismissVerification}
+                hitSlop={8}
+              >
+                <Feather name="x" size={15} color={theme.income} />
+              </Pressable>
+            </View>
+          )}
           {accountsVM.showDefaultAccountToast && (
             <View
               style={[

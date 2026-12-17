@@ -19,9 +19,13 @@ function makeAuthVm(overrides: Partial<AuthViewModel> = {}): AuthViewModel {
     submitting: false,
     error: null,
     notice: null,
+    verificationStatus: "idle",
+    canResendVerification: false,
     isConfigured: true,
     signIn: jest.fn(async () => {}),
     signUp: jest.fn(async () => {}),
+    resendVerification: jest.fn(async () => {}),
+    dismissVerification: jest.fn(),
     signOut: jest.fn(async () => {}),
     clearMessages: jest.fn(),
     ...overrides,
@@ -133,6 +137,59 @@ describe("AuthView Landing -> Sign In / Create Account flow", () => {
 
     const th = getTranslations("th");
     expect(Object.keys(th).sort()).toEqual(Object.keys(t).sort());
+    act(() => root.unmount());
+  });
+
+  it("opens directly to Sign In with Email Verified banner on verified callback, and supports Resend on expired link", () => {
+    const resendVerification = jest.fn(async () => {});
+    const container = document.createElement("div");
+    const root = createRoot(container);
+
+    act(() => {
+      root.render(
+        React.createElement(AuthView, {
+          vm: makeAuthVm({ verificationStatus: "verified" }),
+          theme: LIGHT_THEME,
+          t,
+          language: "en",
+          onToggleLanguage: jest.fn(),
+          onToggleTheme: jest.fn(),
+        }),
+      );
+    });
+    expect(container.textContent).toContain(t.authWelcomeTitle);
+    expect(container.textContent).toContain(t.emailVerifiedReadyToSignIn);
+
+    act(() => {
+      root.render(
+        React.createElement(AuthView, {
+          vm: makeAuthVm({
+            verificationStatus: "error",
+            error: "Email link is invalid or has expired",
+            canResendVerification: true,
+            resendVerification,
+          }),
+          theme: LIGHT_THEME,
+          t,
+          language: "en",
+          onToggleLanguage: jest.fn(),
+          onToggleTheme: jest.fn(),
+        }),
+      );
+    });
+    expect(container.textContent).toContain(t.emailVerifyLinkFailed);
+    const emailInput = container.querySelector(
+      `input[placeholder="${t.emailPlaceholder}"]`,
+    ) as HTMLInputElement;
+    act(() => {
+      setInputValue(emailInput, "retry@example.com");
+    });
+    const resendBtn = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent?.includes(t.resendVerificationEmail),
+    );
+    expect(resendBtn).toBeDefined();
+    act(() => resendBtn?.click());
+    expect(resendVerification).toHaveBeenCalledWith("retry@example.com");
     act(() => root.unmount());
   });
 });

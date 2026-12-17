@@ -3,6 +3,11 @@ import { AppState, Platform } from "react-native";
 import { clearOfflineData } from "../services/apiClient";
 import { lockService } from "../services/lockService";
 import { isSupabaseConfigured, supabase } from "../services/supabase";
+import {
+  buildEmailRedirectTo,
+  consumeInitialAuthCallback,
+  type AuthVerificationStatus,
+} from "../utils/authCallback";
 import { clearComparisonCache } from "./useComparison";
 import { clearRecurringPreviewCache } from "./useRecurringPreview";
 import type { AuthCredentialsDTO, AuthUserDTO } from "../types/auth";
@@ -13,9 +18,13 @@ export interface AuthViewModel {
   submitting: boolean;
   error: string | null;
   notice: string | null;
+  verificationStatus: AuthVerificationStatus;
+  canResendVerification: boolean;
   isConfigured: boolean;
   signIn: (creds: AuthCredentialsDTO) => Promise<void>;
   signUp: (creds: AuthCredentialsDTO) => Promise<void>;
+  resendVerification: (email: string) => Promise<void>;
+  dismissVerification: () => void;
   signOut: () => Promise<void>;
   clearMessages: () => void;
 }
@@ -26,11 +35,31 @@ export function useAuthViewModel(): AuthViewModel {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [verificationStatus, setVerificationStatus] =
+    useState<AuthVerificationStatus>("idle");
+  const [canResendVerification, setCanResendVerification] = useState(false);
 
   useEffect(() => {
     let mounted = true;
-    supabase.auth.getSession().then(({ data }) => {
+    const initialCb =
+      Platform.OS === "web" ? consumeInitialAuthCallback() : null;
+    if (initialCb?.status === "verified") {
+      setVerificationStatus("verified");
+      setNotice("Email verified! You can sign in now.");
+    } else if (initialCb?.status === "error") {
+      setVerificationStatus("error");
+      setCanResendVerification(true);
+      setError(
+        initialCb.errorDescription ||
+          "Verification link expired or invalid. Please resend below.",
+      );
+    }
+
+    supabase.auth.getSession().then(({ data, error: sessionErr }) => {
       if (!mounted) return;
+      if (sessionErr && !error) {
+        setError(sessionErr.message);
+      }
       const u = data.session?.user;
       setUser(u ? { id: u.id, email: u.email ?? "" } : null);
       setLoading(false);
@@ -87,13 +116,18 @@ export function useAuthViewModel(): AuthViewModel {
       setError(null);
       setNotice(null);
       try {
+        setCanResendVerification(false);
         const { error: authErr } = await supabase.auth.signInWithPassword({
           email: email.trim(),
           password,
         });
         if (authErr) throw authErr;
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Sign in failed");
+        const msg = e instanceof Error ? e.message : "Sign in failed";
+        if (/not confirmed|confirm your email/i.test(msg)) {
+          setCanResendVerification(true);
+        }
+        setError(msg);
       } finally {
         setSubmitting(false);
       }
@@ -108,9 +142,7 @@ export function useAuthViewModel(): AuthViewModel {
       setNotice(null);
       try {
         const emailRedirectTo =
-          Platform.OS === "web" && typeof window !== "undefined"
-            ? `${window.location.origin}${window.location.pathname}`
-            : undefined;
+          Platform.OS === "web" ? buildEmailRedirectTo() : undefined;
         const { data, error: authErr } = await supabase.auth.signUp({
           email: email.trim(),
           password,
@@ -118,6 +150,7 @@ export function useAuthViewModel(): AuthViewModel {
         });
         if (authErr) throw authErr;
         if (!data.session) {
+          setCanResendVerification(true);
           setNotice(
             "Account created. Check your email to confirm, then sign in.",
           );
@@ -130,6 +163,38 @@ export function useAuthViewModel(): AuthViewModel {
     },
     [],
   );
+
+  const resendVerification = useCallback(async (rawEmail: string) => {
+    const trimmed = rawEmail.trim();
+    if (!trimmed || !trimmed.includes("@")) {
+      setError("Please enter your email address first.");
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const emailRedirectTo =
+        Platform.OS === "web" ? buildEmailRedirectTo() : undefined;
+      const { error: resendErr } = await supabase.auth.resend({
+        type: "signup",
+        email: trimmed,
+        options: emailRedirectTo ? { emailRedirectTo } : undefined,
+      });
+      if (resendErr) throw resendErr;
+      setNotice("Verification email sent. Check your inbox and spam folder.");
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "Failed to resend verification email",
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }, []);
+
+  const dismissVerification = useCallback(() => {
+    setVerificationStatus("idle");
+  }, []);
 
   const signOut = useCallback(async () => {
     setError(null);
@@ -144,6 +209,7 @@ export function useAuthViewModel(): AuthViewModel {
   const clearMessages = useCallback(() => {
     setError(null);
     setNotice(null);
+    setVerificationStatus("idle");
   }, []);
 
   return {
@@ -152,9 +218,13 @@ export function useAuthViewModel(): AuthViewModel {
     submitting,
     error,
     notice,
+    verificationStatus,
+    canResendVerification,
     isConfigured: isSupabaseConfigured,
     signIn,
     signUp,
+    resendVerification,
+    dismissVerification,
     signOut,
     clearMessages,
   };

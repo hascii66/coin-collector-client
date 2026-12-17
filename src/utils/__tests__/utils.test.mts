@@ -26,6 +26,7 @@ import {
 } from '../offlineQueueEngine.ts';
 import { resolveTheme } from '../theme.ts';
 import { getTranslations, formatMonthDisplay } from '../i18n.ts';
+import { buildEmailRedirectTo, parseAuthCallbackFromUrl } from '../authCallback.ts';
 import type { TransactionDTO } from '../../types/transaction.ts';
 
 test('mapTransactionToUpsertDTO strips extra fields and trims strings', () => {
@@ -488,4 +489,29 @@ test('offlineQueue scopes optimistic tx cache by date range and clearAll wipes s
   assert.equal(engine.getQueue().length, 0);
   assert.equal(await storage.getItem(OFFLINE_QUEUE_KEY), null);
   assert.equal(await engine.getReadCache('/api/v1/transactions?month=2026-12&first_day=1'), null);
+});
+
+test('authCallback parses Supabase verify success/error params and normalizes redirect URL', () => {
+  const verified = parseAuthCallbackFromUrl(
+    'https://user.github.io/coin-collector-client/#access_token=abc&refresh_token=def&type=signup',
+  );
+  assert.equal(verified.status, 'verified');
+  assert.equal(verified.type, 'signup');
+  assert.equal(verified.hasTokens, true);
+
+  const expired = parseAuthCallbackFromUrl(
+    'https://user.github.io/coin-collector-client/#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired',
+  );
+  assert.equal(expired.status, 'error');
+  assert.equal(expired.errorCode, 'otp_expired');
+  assert.equal(expired.errorDescription, 'Email link is invalid or has expired');
+
+  assert.equal(
+    buildEmailRedirectTo({ origin: 'https://user.github.io', pathname: '/coin-collector-client' }),
+    'https://user.github.io/coin-collector-client/',
+  );
+  assert.equal(
+    buildEmailRedirectTo({ origin: 'http://localhost:8081', pathname: '/' }),
+    'http://localhost:8081/',
+  );
 });
