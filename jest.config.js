@@ -21,6 +21,8 @@ module.exports = {
     '^@react-native-community/netinfo$': '<rootDir>/src/test/mocks/netInfoMock.ts',
     '^expo-crypto$': '<rootDir>/src/test/mocks/expoCryptoMock.ts',
     '^expo-document-picker$': '<rootDir>/src/test/mocks/expoDocumentPickerMock.ts',
+    '^expo-image-picker$': '<rootDir>/src/test/mocks/expoImagePickerMock.ts',
+    '^expo-image-manipulator$': '<rootDir>/src/test/mocks/expoImageManipulatorMock.ts',
     '^expo-local-authentication$': '<rootDir>/src/test/mocks/expoLocalAuthMock.ts',
     '^expo-secure-store$': '<rootDir>/src/test/mocks/expoSecureStoreMock.ts',
     '\\.(png|jpg|jpeg|gif|webp|svg)$': '<rootDir>/src/test/mocks/assetMock.ts',

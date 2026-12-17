@@ -215,11 +215,29 @@ async function rawExecute(
 
 export class ApiHttpError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  retryAfterSeconds?: number;
+  constructor(status: number, message: string, retryAfterSeconds?: number) {
     super(message);
     this.name = "ApiHttpError";
     this.status = status;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
+}
+
+function parseRetryAfterHeader(raw: string | null): number | undefined {
+  if (!raw) return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (/^\d+$/.test(trimmed)) {
+    const secs = Number(trimmed);
+    return Number.isFinite(secs) && secs > 0 ? secs : undefined;
+  }
+  const dateMs = Date.parse(trimmed);
+  if (Number.isFinite(dateMs)) {
+    const diff = Math.ceil((dateMs - Date.now()) / 1000);
+    return diff > 0 ? diff : undefined;
+  }
+  return undefined;
 }
 
 export async function apiRequestRaw(
@@ -238,11 +256,26 @@ export async function apiRequestRaw(
     throw new ApiHttpError(401, "Not authenticated");
   }
 
-  let res = await fetchWithToken(path, init, token);
+  let res: Response;
+  try {
+    res = await fetchWithToken(path, init, token);
+  } catch (e) {
+    if (isLikelyNetworkError(e)) {
+      throw new ApiHttpError(0, "Offline — connection lost");
+    }
+    throw e;
+  }
   if (res.status === 401 && networkOnline) {
     const refreshed = await refreshAccessToken();
     if (refreshed) {
-      res = await fetchWithToken(path, init, refreshed);
+      try {
+        res = await fetchWithToken(path, init, refreshed);
+      } catch (e) {
+        if (isLikelyNetworkError(e)) {
+          throw new ApiHttpError(0, "Offline — connection lost");
+        }
+        throw e;
+      }
     } else {
       throw new ApiHttpError(401, "Session expired. Please sign in again.");
     }
@@ -274,7 +307,10 @@ export async function apiRequestRaw(
         errMsg = trimmed;
       }
     }
-    throw new ApiHttpError(res.status, errMsg);
+    const retryAfter = parseRetryAfterHeader(
+      res.headers?.get?.("retry-after") ?? null,
+    );
+    throw new ApiHttpError(res.status, errMsg, retryAfter);
   }
 
   return {

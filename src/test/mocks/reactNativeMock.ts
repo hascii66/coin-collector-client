@@ -39,15 +39,18 @@ function flattenStyle(style: unknown): Record<string, unknown> | undefined {
 function domProps(rest: Record<string, any>): Record<string, any> {
   const {
     numberOfLines: _nol,
-    accessibilityRole: _ar,
-    accessibilityLabel: _al,
+    accessibilityRole,
+    accessibilityLabel,
     accessibilityState: _as,
+    accessibilityViewIsModal: _avm,
     keyboardType: _kt,
     placeholderTextColor: _ptc,
     hitSlop: _hs,
     style,
     ...clean
   } = rest;
+  if (accessibilityRole) clean.role = accessibilityRole;
+  if (accessibilityLabel) clean["aria-label"] = accessibilityLabel;
   const flat = flattenStyle(style);
   if (flat) clean.style = flat;
   return clean;

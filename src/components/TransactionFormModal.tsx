@@ -17,6 +17,7 @@ import { formatCurrency } from "../utils/format";
 import { SUPPORTED_CURRENCIES } from "../types/settings";
 import type { AccountDTO } from "../types/account";
 import type { CategoryDTO } from "../types/category";
+import type { SlipTransactionDraft } from "../types/slip";
 import type {
   TransactionDTO,
   TransactionType,
@@ -88,6 +89,10 @@ interface TransactionFormModalProps {
   onSubmitTrip?: (input: UpsertTripTransactionRequest) => Promise<boolean>;
   onLookupTripRate?: (from: string, to: string) => Promise<number | null>;
   onOpenQuickFx?: (from: string, to: string, amount?: number) => void;
+  slipDraft?: SlipTransactionDraft | null;
+  slipDeclinedNotice?: boolean;
+  onScanSlip?: () => void;
+  onEnableSlipAi?: () => void;
 }
 
 export function TransactionFormModal({
@@ -117,6 +122,10 @@ export function TransactionFormModal({
   onSubmitTrip,
   onLookupTripRate,
   onOpenQuickFx,
+  slipDraft = null,
+  slipDeclinedNotice = false,
+  onScanSlip,
+  onEnableSlipAi,
 }: TransactionFormModalProps) {
   const txBase = tripMode ? tripBaseCurrency || baseCurrency : baseCurrency;
   const acceptedMembers = tripMembers.filter(
@@ -150,6 +159,8 @@ export function TransactionFormModal({
     defaultAccountId,
     editing,
     txBase,
+    slipDraft,
+    categories,
   );
   const datePicker = useDatePicker(date, setDate);
   const endDatePicker = useDatePicker(endDate, setEndDate);
@@ -274,16 +285,18 @@ export function TransactionFormModal({
       const initId =
         defaultAccountId ?? txAccountForm.activeAccounts[0]?.id ?? null;
       const initAcc = accounts.find((a) => a.id === initId);
-      const initCurr = initAcc?.currency || txBase;
-      setType("expense");
-      setAmount("");
+      const draft = txAccountForm.resolvedSlip;
+      const initCurr = draft?.currency || initAcc?.currency || txBase;
+      setType(draft?.type ?? "expense");
+      setAmount(draft?.amount ?? "");
       setTxCurrency(initCurr);
       setShowCurrencyPicker(false);
       setShowCustomCategory(false);
       setExchangeRate("1");
-      setCategory("");
-      setDate(getTodayISO());
-      setNote("");
+      setCategory(draft?.matchedCategory?.name ?? "");
+      setSelectedCategoryId(draft?.matchedCategory?.id ?? "");
+      setDate(draft?.date || getTodayISO());
+      setNote(draft?.note ?? "");
       txAccountForm.setAccountId(initId);
       fx.clearError();
       if (initCurr !== txBase) {
@@ -301,6 +314,7 @@ export function TransactionFormModal({
     editingTripTxn,
     txBase,
     recorderUserId,
+    slipDraft,
   ]);
 
   const handleSelectCurrency = async (code: string) => {
@@ -593,6 +607,50 @@ export function TransactionFormModal({
           <Text style={[styles.tripBannerSub, { color: theme.textSecondary }]}>
             {t.tripFormContextNote}
           </Text>
+          <Text style={[styles.tripBannerSub, { color: theme.textMuted }]}>
+            {t.slipPersonalOnlyNote}
+          </Text>
+        </View>
+      )}
+
+      {!recurringMode && !tripMode && !editing && onScanSlip && (
+        <View style={styles.slipEntryRow}>
+          <AppButton
+            label={t.scanSlip}
+            icon="camera"
+            variant="soft"
+            size="md"
+            fullWidth
+            theme={theme}
+            onPress={onScanSlip}
+          />
+        </View>
+      )}
+
+      {!recurringMode && !tripMode && slipDeclinedNotice && (
+        <View
+          style={[
+            styles.infoNoteBox,
+            {
+              backgroundColor: theme.surface,
+              borderColor: theme.border,
+              marginBottom: 12,
+            },
+          ]}
+        >
+          <Feather name="info" size={14} color={theme.textMuted} />
+          <Text style={[styles.infoNoteText, { color: theme.textSecondary }]}>
+            {t.slipOffManualNote}
+          </Text>
+          {onEnableSlipAi ? (
+            <AppButton
+              label={t.enableSlipAi}
+              variant="ghost"
+              size="sm"
+              theme={theme}
+              onPress={onEnableSlipAi}
+            />
+          ) : null}
         </View>
       )}
 
@@ -758,87 +816,55 @@ export function TransactionFormModal({
       {!recurringMode &&
         ((tripMode && (showCurrencyPicker || txCurrency !== txBase)) ||
           txCurrency !== txBase) && (
-        <View style={styles.fieldGroup}>
-          {tripMode && (
-            <View style={styles.chips}>
-              {SUPPORTED_CURRENCIES.map((code) => (
-                <AppChip
-                  key={code}
-                  label={code}
-                  active={txCurrency === code}
-                  theme={theme}
-                  onPress={() => void handleSelectCurrency(code)}
-                />
-              ))}
-            </View>
-          )}
+          <View style={styles.fieldGroup}>
+            {tripMode && (
+              <View style={styles.chips}>
+                {SUPPORTED_CURRENCIES.map((code) => (
+                  <AppChip
+                    key={code}
+                    label={code}
+                    active={txCurrency === code}
+                    theme={theme}
+                    onPress={() => void handleSelectCurrency(code)}
+                  />
+                ))}
+              </View>
+            )}
 
-          {txCurrency !== txBase && (
-            <View style={styles.fxBlock}>
-              <View style={styles.fxHeader}>
-                <Text
-                  style={[styles.fieldLabel, { color: theme.textSecondary }]}
-                >
-                  {t.exchangeRateLabel} (1 {txCurrency} → {txBase})
-                </Text>
-                {fx.loading ? (
-                  <Text style={[styles.helperText, { color: theme.actionInk }]}>
-                    {t.fetchingRate}
+            {txCurrency !== txBase && (
+              <View style={styles.fxBlock}>
+                <View style={styles.fxHeader}>
+                  <Text
+                    style={[styles.fieldLabel, { color: theme.textSecondary }]}
+                  >
+                    {t.exchangeRateLabel} (1 {txCurrency} → {txBase})
+                  </Text>
+                  {fx.loading ? (
+                    <Text
+                      style={[styles.helperText, { color: theme.actionInk }]}
+                    >
+                      {t.fetchingRate}
+                    </Text>
+                  ) : null}
+                </View>
+                <TextInput
+                  style={[
+                    ...inputStyle("rate"),
+                    { fontVariant: ["tabular-nums"] },
+                  ]}
+                  keyboardType="decimal-pad"
+                  value={exchangeRate}
+                  onChangeText={setExchangeRate}
+                  onFocus={() => setFocusedField("rate")}
+                  onBlur={() => setFocusedField(null)}
+                />
+                {fx.error ? (
+                  <Text style={[styles.helperText, { color: theme.expense }]}>
+                    {t.rateFetchFailed}
                   </Text>
                 ) : null}
-              </View>
-              <TextInput
-                style={[
-                  ...inputStyle("rate"),
-                  { fontVariant: ["tabular-nums"] },
-                ]}
-                keyboardType="decimal-pad"
-                value={exchangeRate}
-                onChangeText={setExchangeRate}
-                onFocus={() => setFocusedField("rate")}
-                onBlur={() => setFocusedField(null)}
-              />
-              {fx.error ? (
-                <Text style={[styles.helperText, { color: theme.expense }]}>
-                  {t.rateFetchFailed}
-                </Text>
-              ) : null}
-              {Number(amount) > 0 && Number(exchangeRate) > 0 && (
-                <View style={styles.fxPreviewRow}>
-                  <Text
-                    style={[
-                      styles.helperText,
-                      {
-                        color: theme.textSecondary,
-                        fontVariant: ["tabular-nums"],
-                      },
-                    ]}
-                  >
-                    {t.convertedPreviewLabel}:
-                  </Text>
-                  {onOpenQuickFx ? (
-                    <AppButton
-                      label={t.approxConvertedTemplate.replace(
-                        "{converted}",
-                        formatCurrency(
-                          Math.round(
-                            Number(amount) * Number(exchangeRate) * 100,
-                          ) / 100,
-                          txBase,
-                        ),
-                      )}
-                      variant="ghost"
-                      size="sm"
-                      theme={theme}
-                      labelStyle={{
-                        color: theme.actionInk,
-                        fontVariant: ["tabular-nums"],
-                      }}
-                      onPress={() =>
-                        onOpenQuickFx(txCurrency, txBase, Number(amount))
-                      }
-                    />
-                  ) : (
+                {Number(amount) > 0 && Number(exchangeRate) > 0 && (
+                  <View style={styles.fxPreviewRow}>
                     <Text
                       style={[
                         styles.helperText,
@@ -848,23 +874,57 @@ export function TransactionFormModal({
                         },
                       ]}
                     >
-                      {t.approxConvertedTemplate.replace(
-                        "{converted}",
-                        formatCurrency(
-                          Math.round(
-                            Number(amount) * Number(exchangeRate) * 100,
-                          ) / 100,
-                          txBase,
-                        ),
-                      )}
+                      {t.convertedPreviewLabel}:
                     </Text>
-                  )}
-                </View>
-              )}
-            </View>
-          )}
-        </View>
-      )}
+                    {onOpenQuickFx ? (
+                      <AppButton
+                        label={t.approxConvertedTemplate.replace(
+                          "{converted}",
+                          formatCurrency(
+                            Math.round(
+                              Number(amount) * Number(exchangeRate) * 100,
+                            ) / 100,
+                            txBase,
+                          ),
+                        )}
+                        variant="ghost"
+                        size="sm"
+                        theme={theme}
+                        labelStyle={{
+                          color: theme.actionInk,
+                          fontVariant: ["tabular-nums"],
+                        }}
+                        onPress={() =>
+                          onOpenQuickFx(txCurrency, txBase, Number(amount))
+                        }
+                      />
+                    ) : (
+                      <Text
+                        style={[
+                          styles.helperText,
+                          {
+                            color: theme.textSecondary,
+                            fontVariant: ["tabular-nums"],
+                          },
+                        ]}
+                      >
+                        {t.approxConvertedTemplate.replace(
+                          "{converted}",
+                          formatCurrency(
+                            Math.round(
+                              Number(amount) * Number(exchangeRate) * 100,
+                            ) / 100,
+                            txBase,
+                          ),
+                        )}
+                      </Text>
+                    )}
+                  </View>
+                )}
+              </View>
+            )}
+          </View>
+        )}
 
       {tripMode && acceptedMembers.length > 0 && (
         <View style={styles.fieldGroup}>
@@ -920,6 +980,26 @@ export function TransactionFormModal({
               onBlur={() => setFocusedField(null)}
             />
           )}
+        {!recurringMode &&
+        !tripMode &&
+        txAccountForm.resolvedSlip?.unmatchedSuggestion ? (
+          <View style={styles.chips}>
+            <AppChip
+              label={txAccountForm.resolvedSlip.unmatchedSuggestion}
+              active={
+                category.trim().toLowerCase() ===
+                txAccountForm.resolvedSlip.unmatchedSuggestion.toLowerCase()
+              }
+              theme={theme}
+              onPress={() => {
+                setCategory(
+                  txAccountForm.resolvedSlip?.unmatchedSuggestion ?? "",
+                );
+                setShowCustomCategory(true);
+              }}
+            />
+          </View>
+        ) : null}
         {filteredCategories.length > 0 ? (
           <View style={styles.catGrid}>
             {filteredCategories.map((c) => {
@@ -1354,6 +1434,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 4,
     flexWrap: "wrap",
+  },
+  slipEntryRow: {
+    marginBottom: 12,
   },
   infoNoteBox: {
     flexDirection: "row",

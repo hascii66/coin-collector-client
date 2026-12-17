@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
@@ -32,6 +32,51 @@ export function BottomSheet({
   children,
 }: BottomSheetProps) {
   const resolvedCloseLabel = closeLabel ?? title;
+  const sheetRef = useRef<React.ComponentRef<typeof View> | null>(null);
+
+  // Move focus into the sheet on Web open and trap Tab navigation inside it.
+  useEffect(() => {
+    if (!visible || Platform.OS !== "web" || typeof document === "undefined") {
+      return;
+    }
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const node = sheetRef.current as unknown as HTMLElement | null;
+    if (node && typeof node.focus === "function") {
+      node.focus();
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+        return;
+      }
+      if (e.key !== "Tab" || !node || typeof node.querySelectorAll !== "function") {
+        return;
+      }
+      const focusable = Array.from(
+        node.querySelectorAll<HTMLElement>(
+          'button:not([disabled]),[role="button"]:not([aria-disabled="true"]),input:not([disabled]),[tabindex]:not([tabindex="-1"])',
+        ),
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      if (previouslyFocused && typeof previouslyFocused.focus === "function") {
+        previouslyFocused.focus();
+      }
+    };
+  }, [onClose, visible]);
+
   return (
     <Modal
       visible={visible}
@@ -62,6 +107,9 @@ export function BottomSheet({
         />
 
         <View
+          ref={sheetRef}
+          accessibilityViewIsModal
+          {...(Platform.OS === "web" ? ({ tabIndex: -1 } as object) : null)}
           style={[
             styles.sheet,
             Platform.OS === "web" &&
@@ -78,7 +126,12 @@ export function BottomSheet({
           </View>
 
           <View style={[styles.header, { borderColor: theme.border }]}>
-            <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
+            <Text
+              accessibilityRole="header"
+              style={[styles.title, { color: theme.text }]}
+            >
+              {title}
+            </Text>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={resolvedCloseLabel}

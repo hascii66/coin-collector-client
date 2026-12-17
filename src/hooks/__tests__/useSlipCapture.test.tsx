@@ -1,0 +1,395 @@
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as apiClient from "../../services/apiClient";
+import { ApiHttpError } from "../../services/apiClient";
+import {
+  SLIP_CONSENT_STORAGE_KEY,
+  SLIP_CONSENT_VERSION,
+  SLIP_RATE_LIMIT_STORAGE_KEY,
+  slipConsentService,
+} from "../../services/slipConsentService";
+import { SlipApiError, slipService } from "../../services/slipService";
+import type { SlipAnalyzeResponseDTO, SlipImageAsset } from "../../types/slip";
+import { getTranslations } from "../../utils/i18n";
+import {
+  useSlipCapture,
+  type SlipCaptureViewModel,
+  type UseSlipCaptureOptions,
+} from "../useSlipCapture";
+import { resolveSlipDraft } from "../useTransactionForm";
+
+const SAMPLE_IMAGE: SlipImageAsset = {
+  name: "kbank-slip.jpg",
+  mimeType: "image/jpeg",
+  size: 12000,
+  uri: "file:///tmp/kbank-slip.jpg",
+  width: 800,
+  height: 1200,
+};
+
+const SAMPLE_RESPONSE: SlipAnalyzeResponseDTO = {
+  analysis: {
+    amount: 245.5,
+    currency: "THB",
+    date: "2026-12-17",
+    merchant: "CHONGDEE TEAHOUSE",
+    type: "expense",
+    category_suggestion: "Food",
+    confidence: {
+      amount: 0.96,
+      date: 0.91,
+      merchant: 0.88,
+      type: 0.99,
+    },
+    raw_text: "KBank 245.50 THB CHONGDEE TEAHOUSE",
+    warnings: [],
+  },
+  provider: "gemini",
+  model: "gemini-3.8-flash",
+  cached: false,
+};
+
+function mountSlipHook(options: UseSlipCaptureOptions = {}) {
+  const t = getTranslations("en");
+  let latest!: SlipCaptureViewModel;
+
+  function Harness(props: { opts: UseSlipCaptureOptions }) {
+    latest = useSlipCapture(t, props.opts);
+    return null;
+  }
+
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  act(() => {
+    root.render(React.createElement(Harness, { opts: options }));
+  });
+
+  return {
+    get: () => latest,
+    t,
+    unmount: () => act(() => root.unmount()),
+  };
+}
+
+describe("slipConsentService, slipService & useSlipCapture", () => {
+  beforeEach(async () => {
+    window.localStorage.clear();
+    await AsyncStorage.clear();
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it("persists consent with version and returns unset on version mismatch", async () => {
+    expect(await slipConsentService.getConsent()).toBe("unset");
+
+    await slipConsentService.setConsent("accepted");
+    expect(await slipConsentService.getConsent()).toBe("accepted");
+
+    await slipConsentService.setConsent("declined");
+    expect(await slipConsentService.getConsent()).toBe("declined");
+
+    // Simulate older notice version -> must return unset to re-prompt
+    window.localStorage.setItem(
+      SLIP_CONSENT_STORAGE_KEY,
+      JSON.stringify({
+        state: "accepted",
+        version: SLIP_CONSENT_VERSION - 1,
+        updatedAt: "2025-01-01T00:00:00Z",
+      }),
+    );
+    expect(await slipConsentService.getConsent()).toBe("unset");
+
+    await slipConsentService.clearConsent();
+    expect(await slipConsentService.getConsent()).toBe("unset");
+  });
+
+  it("sends only image + tz_offset in multipart form and maps 400/429/502/503/offline errors", async () => {
+    let capturedForm: FormData | null = null;
+    const multipartSpy = jest
+      .spyOn(apiClient, "apiRequestMultipart")
+      .mockImplementation(async (_path, form) => {
+        capturedForm = form;
+        return SAMPLE_RESPONSE;
+      });
+
+    const blob = new Blob(["jpeg-bytes"], { type: "image/jpeg" });
+    const res = await slipService.analyzeSlip(
+      { name: "slip.jpg", mimeType: "image/jpeg", file: blob },
+      "image/jpeg",
+      420,
+    );
+    expect(res.analysis.amount).toBe(245.5);
+    expect(multipartSpy).toHaveBeenCalledWith(
+      "/api/v1/slips/analyze",
+      expect.any(FormData),
+    );
+    const keys = Array.from(
+      (capturedForm as unknown as FormData).keys(),
+    ).sort();
+    expect(keys).toEqual(["image", "tz_offset"]);
+    expect((capturedForm as unknown as FormData).get("tz_offset")).toBe("420");
+
+    for (const [status, expectedCode] of [
+      [400, "invalid_image"],
+      [429, "rate_limited"],
+      [502, "unavailable"],
+      [503, "disabled"],
+      [0, "offline"],
+    ] as const) {
+      multipartSpy.mockRejectedValueOnce(new ApiHttpError(status, "err"));
+      await expect(
+        slipService.analyzeSlip(
+          { name: "slip.jpg", mimeType: "image/jpeg", file: blob },
+          "image/jpeg",
+          0,
+        ),
+      ).rejects.toMatchObject({ name: "SlipApiError", code: expectedCode });
+    }
+  });
+
+  it("drives consent unset -> consent -> accept -> analyze -> preview -> apply without auto-submitting", async () => {
+    const downscaleSpy = jest
+      .spyOn(slipService, "downscaleImage")
+      .mockResolvedValue(SAMPLE_IMAGE);
+    const analyzeSpy = jest
+      .spyOn(slipService, "analyzeSlip")
+      .mockResolvedValue(SAMPLE_RESPONSE);
+
+    const h = mountSlipHook({ online: true });
+    await act(async () => {
+      await h.get().openCapture();
+    });
+    expect(h.get().step).toBe("picking");
+
+    // First analyze when consent is unset opens consent sheet and does NOT call service yet.
+    await act(async () => {
+      await h.get().analyze(SAMPLE_IMAGE);
+    });
+    expect(h.get().step).toBe("consent");
+    expect(h.get().consentSheetOpen).toBe(true);
+    expect(analyzeSpy).not.toHaveBeenCalled();
+
+    // Accepting consent persists consent and runs analysis on pending image.
+    await act(async () => {
+      await h.get().acceptConsent();
+    });
+    expect(h.get().consentState).toBe("accepted");
+    expect(downscaleSpy).toHaveBeenCalledWith(SAMPLE_IMAGE);
+    expect(analyzeSpy).toHaveBeenCalledTimes(1);
+    expect(h.get().step).toBe("preview");
+    expect(h.get().result?.analysis.merchant).toBe("CHONGDEE TEAHOUSE");
+
+    // Retry re-analyzes the same image.
+    await act(async () => {
+      await h.get().retry();
+    });
+    expect(analyzeSpy).toHaveBeenCalledTimes(2);
+
+    // Apply returns transaction draft and marks step done.
+    let draft: ReturnType<SlipCaptureViewModel["applyToTransactionForm"]> =
+      null;
+    act(() => {
+      draft = h.get().applyToTransactionForm();
+    });
+    expect(draft).toMatchObject({
+      amount: 245.5,
+      currency: "THB",
+      date: "2026-12-17",
+      merchantAsNote: "CHONGDEE TEAHOUSE",
+      type: "expense",
+      categorySuggestion: "Food",
+    });
+    expect(h.get().step).toBe("done");
+    h.unmount();
+  });
+
+  it("routes declined consent straight to manual fallback and never calls slipService", async () => {
+    const analyzeSpy = jest.spyOn(slipService, "analyzeSlip");
+    const onFallback = jest.fn();
+
+    const h = mountSlipHook({ online: true, onFallbackToManual: onFallback });
+    await act(async () => {
+      await h.get().openCapture();
+      await h.get().analyze(SAMPLE_IMAGE);
+    });
+    expect(h.get().step).toBe("consent");
+
+    await act(async () => {
+      await h.get().declineConsent();
+    });
+    expect(h.get().consentState).toBe("declined");
+    expect(h.get().declinedManualNotice).toBe(true);
+    expect(h.get().step).toBe("idle");
+    expect(onFallback).toHaveBeenCalledWith("declined");
+    expect(analyzeSpy).not.toHaveBeenCalled();
+
+    // Subsequent openCapture immediately routes to manual while declined.
+    onFallback.mockClear();
+    await act(async () => {
+      await h.get().openCapture();
+    });
+    expect(onFallback).toHaveBeenCalledWith("declined");
+    expect(analyzeSpy).not.toHaveBeenCalled();
+    h.unmount();
+  });
+
+  it("blocks analyze offline and maps 429 / 502 / 503 errors to user-facing copy", async () => {
+    await slipConsentService.setConsent("accepted");
+    const analyzeSpy = jest.spyOn(slipService, "analyzeSlip");
+    jest.spyOn(slipService, "downscaleImage").mockResolvedValue(SAMPLE_IMAGE);
+
+    const hOffline = mountSlipHook({ online: false });
+    await act(async () => {
+      await hOffline.get().analyze(SAMPLE_IMAGE);
+    });
+    expect(hOffline.get().step).toBe("error");
+    expect(hOffline.get().error).toBe(hOffline.t.slipNeedsConnection);
+    expect(analyzeSpy).not.toHaveBeenCalled();
+    hOffline.unmount();
+
+    const hOnline = mountSlipHook({ online: true });
+    analyzeSpy.mockRejectedValueOnce(new SlipApiError("unavailable", 502));
+    await act(async () => {
+      await hOnline.get().analyze(SAMPLE_IMAGE);
+    });
+    expect(hOnline.get().error).toBe(hOnline.t.slipUnavailableManual);
+
+    analyzeSpy.mockRejectedValueOnce(new SlipApiError("disabled", 503));
+    await act(async () => {
+      await hOnline.get().analyze(SAMPLE_IMAGE);
+    });
+    expect(hOnline.get().error).toBe(hOnline.t.slipUnavailableManual);
+
+    analyzeSpy.mockRejectedValueOnce(new SlipApiError("rate_limited", 429, "limit", 60));
+    await act(async () => {
+      await hOnline.get().analyze(SAMPLE_IMAGE);
+    });
+    expect(hOnline.get().error).toBe(hOnline.t.slipRateLimited);
+    hOnline.unmount();
+  });
+
+  it("resolves slip draft category fuzzy match (EN->TH) or leaves unmatched suggestion", () => {
+    const draft = {
+      amount: 120,
+      currency: "THB",
+      date: "2026-12-17",
+      merchantAsNote: "Cafe Amazon",
+      type: "expense" as const,
+      categorySuggestion: "Food",
+      confidence: { amount: 0.9 },
+      rawText: "Cafe Amazon 120",
+    };
+
+    const matched = resolveSlipDraft(draft, [
+      {
+        id: "c1",
+        user_id: "u1",
+        name: "อาหาร",
+        type: "expense",
+        icon: "coffee",
+      },
+    ]);
+    expect(matched?.matchedCategory?.id).toBe("c1");
+    expect(matched?.unmatchedSuggestion).toBe("");
+
+    const unmatched = resolveSlipDraft(
+      { ...draft, categorySuggestion: "Pet Care" },
+      [
+        {
+          id: "c1",
+          user_id: "u1",
+          name: "Transport",
+          type: "expense",
+          icon: "truck",
+        },
+      ],
+    );
+    expect(unmatched?.matchedCategory).toBeNull();
+    expect(unmatched?.unmatchedSuggestion).toBe("Pet Care");
+  });
+
+  it("persists 429 Retry-After countdown at cc_slip_rate_limit_v1 across reopen and clears when expired", async () => {
+    jest.useFakeTimers();
+    await slipConsentService.setConsent("accepted");
+    jest.spyOn(slipService, "downscaleImage").mockResolvedValue(SAMPLE_IMAGE);
+    jest
+      .spyOn(slipService, "analyzeSlip")
+      .mockRejectedValueOnce(
+        new SlipApiError("rate_limited", 429, "limit", 120),
+      );
+
+    const h1 = mountSlipHook({ online: true, userId: "user-rl-1" });
+    await act(async () => {
+      await h1.get().analyze(SAMPLE_IMAGE);
+    });
+    expect(h1.get().rateLimitRemainingSec).toBe(120);
+    expect(window.localStorage.getItem(SLIP_RATE_LIMIT_STORAGE_KEY)).toContain(
+      "user-rl-1",
+    );
+    h1.unmount();
+
+    const h2 = mountSlipHook({ online: true, userId: "user-rl-1" });
+    await act(async () => {
+      await h2.get().openCapture();
+    });
+    expect(h2.get().rateLimitRemainingSec).toBeGreaterThan(100);
+
+    await act(async () => {
+      jest.advanceTimersByTime(125_000);
+      await Promise.resolve();
+    });
+    expect(h2.get().rateLimitRemainingSec).toBe(0);
+    h2.unmount();
+    jest.useRealTimers();
+  });
+
+  it("reuses downscaled image on mid-upload offline drop, never enqueues to cc_offline_queue, and flags 503 disabled", async () => {
+    await slipConsentService.setConsent("accepted");
+    const preparedImg: SlipImageAsset = {
+      ...SAMPLE_IMAGE,
+      name: "downscaled.jpg",
+      size: 8000,
+    };
+    const downscaleSpy = jest
+      .spyOn(slipService, "downscaleImage")
+      .mockResolvedValue(preparedImg);
+    const analyzeSpy = jest
+      .spyOn(slipService, "analyzeSlip")
+      .mockRejectedValueOnce(new SlipApiError("offline", 0, "dropped"))
+      .mockResolvedValueOnce(SAMPLE_RESPONSE)
+      .mockRejectedValueOnce(
+        new SlipApiError("disabled", 503, "slip_ai_disabled"),
+      );
+
+    const h = mountSlipHook({ online: true, userId: "user-offline-check" });
+    await act(async () => {
+      await h.get().analyze(SAMPLE_IMAGE);
+    });
+    expect(h.get().lastErrorCode).toBe("offline");
+    expect(h.get().error).toBe(h.t.slipNeedsConnection);
+    expect(downscaleSpy).toHaveBeenCalledTimes(1);
+    expect(window.localStorage.getItem("cc_offline_queue")).toBeNull();
+    expect(await AsyncStorage.getItem("cc_offline_queue")).toBeNull();
+
+    await act(async () => {
+      await h.get().retry();
+    });
+    expect(downscaleSpy).toHaveBeenCalledTimes(1);
+    expect(analyzeSpy).toHaveBeenLastCalledWith(
+      preparedImg,
+      "image/jpeg",
+      expect.any(Number),
+    );
+    expect(h.get().step).toBe("preview");
+
+    await act(async () => {
+      await h.get().analyze(SAMPLE_IMAGE);
+    });
+    expect(h.get().serviceDisabled).toBe(true);
+    expect(h.get().error).toBe(h.t.slipUnavailableManual);
+    h.unmount();
+  });
+});

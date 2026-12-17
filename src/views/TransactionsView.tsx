@@ -51,6 +51,7 @@ interface TransactionsViewProps {
   onAddNew: () => void;
   onEdit: (tx: TransactionDTO) => void;
   onOpenTrips?: () => void;
+  onScanSlip?: () => void;
 }
 
 export function TransactionsView({
@@ -69,6 +70,7 @@ export function TransactionsView({
   onAddNew,
   onEdit,
   onOpenTrips,
+  onScanSlip,
 }: TransactionsViewProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [upcomingOpen, setUpcomingOpen] = useState(false);
@@ -127,8 +129,8 @@ export function TransactionsView({
   );
   const showNativeSummary = Boolean(
     selectedFilterAccount &&
-      selectedFilterAccount.currency !== currency &&
-      displayMode === "native",
+    selectedFilterAccount.currency !== currency &&
+    displayMode === "native",
   );
   const summaryTotals = useMemo(() => {
     if (!showNativeSummary) return vm.totals;
@@ -205,6 +207,16 @@ export function TransactionsView({
         </View>
 
         <View style={styles.headerActions}>
+          {isDesktop && onScanSlip ? (
+            <AppButton
+              label={t.scanSlip}
+              icon="camera"
+              variant="soft"
+              size="sm"
+              theme={theme}
+              onPress={onScanSlip}
+            />
+          ) : null}
           <Pressable
             style={[
               styles.exportBtn,

@@ -18,6 +18,10 @@ import { PendingInvitesSheet } from "./src/components/PendingInvitesSheet";
 import { PendingTripInviteBanner } from "./src/components/PendingTripInviteBanner";
 import { QuickFxIcon } from "./src/components/QuickFxIcon";
 import { QuickFxSheet } from "./src/components/QuickFxSheet";
+import { SlipCaptureSheet } from "./src/components/SlipCaptureSheet";
+import { SlipConsentSheet } from "./src/components/SlipConsentSheet";
+import { SlipPreviewSheet } from "./src/components/SlipPreviewSheet";
+import { SlipPrivacyNoticeSheet } from "./src/components/SlipPrivacyNoticeSheet";
 import { SplashScreen } from "./src/components/SplashScreen";
 import { SyncStatusBar } from "./src/components/SyncStatusBar";
 import { NavigationShell, type AppTab } from "./src/components/TabBar";
@@ -44,6 +48,7 @@ import { useReportsViewModel } from "./src/hooks/useReportsViewModel";
 import { useQuickFx } from "./src/hooks/useQuickFx";
 import { useSearch } from "./src/hooks/useSearch";
 import { useSettingsViewModel } from "./src/hooks/useSettingsViewModel";
+import { useSlipCapture } from "./src/hooks/useSlipCapture";
 import { useTransactionsViewModel } from "./src/hooks/useTransactionsViewModel";
 import { useTrips } from "./src/hooks/useTrips";
 import { AccountsView } from "./src/views/AccountsView";
@@ -57,6 +62,7 @@ import { SettingsView } from "./src/views/SettingsView";
 import { TransactionsView } from "./src/views/TransactionsView";
 import { TripDetailView } from "./src/views/TripDetailView";
 import { TripsListView } from "./src/views/TripsListView";
+import type { SlipTransactionDraft } from "./src/types/slip";
 import type { TransactionDTO } from "./src/types/transaction";
 
 const APP_ICON = require("./assets/icon.png");
@@ -86,6 +92,7 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
   const [showAccounts, setShowAccounts] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<TransactionDTO | null>(null);
+  const [slipDraft, setSlipDraft] = useState<SlipTransactionDraft | null>(null);
 
   const { width } = useWindowDimensions();
   const isDesktop = width >= 768;
@@ -96,6 +103,15 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
   const authed = Boolean(authVM.user);
   const quickFxVM = useQuickFx(settings.currency, t, {
     shortcutEnabled: authed && lockVM.lockState !== "locked",
+  });
+  const slipVM = useSlipCapture(t, {
+    userId: authVM.user?.id,
+    onFallbackToManual: () => {
+      txVM.clearError();
+      setEditingTx(null);
+      setSlipDraft(null);
+      setModalOpen(true);
+    },
   });
 
   const accountsVM = useAccounts(authed);
@@ -330,6 +346,7 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
           isDesktop={isDesktop}
           onAddNew={openQuickAdd}
           onEdit={openEditTx}
+          onScanSlip={() => void slipVM.openCapture()}
           onOpenTrips={() => {
             setSelectedTripId(null);
             setTab("trips");
@@ -470,6 +487,7 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
           <SettingsView
             vm={settingsVM}
             lockVm={lockVM}
+            slipVm={slipVM}
             accounts={accountsVM.accounts}
             defaultAccountId={accountsVM.defaultAccount?.id ?? null}
             userEmail={authVM.user.email}
@@ -676,9 +694,20 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
         submitError={txVM.error}
         endedTrips={tripsVM.trips}
         onOpenQuickFx={quickFxVM.openWithPrefill}
+        slipDraft={slipDraft}
+        slipDeclinedNotice={slipVM.declinedManualNotice}
+        onScanSlip={() => {
+          setModalOpen(false);
+          void slipVM.openCapture();
+        }}
+        onEnableSlipAi={slipVM.openConsentSheet}
         theme={theme}
         t={t}
-        onClose={() => setModalOpen(false)}
+        onClose={() => {
+          setModalOpen(false);
+          setSlipDraft(null);
+          slipVM.clearDeclinedNotice();
+        }}
         onSubmit={async (input) => {
           const ok = editingTx
             ? await txVM.editTransaction(editingTx.id, input)
@@ -728,6 +757,48 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
         lang={settings.language}
         theme={theme}
         t={t}
+      />
+
+      <SlipCaptureSheet vm={slipVM} theme={theme} t={t} />
+
+      <SlipConsentSheet
+        visible={slipVM.consentSheetOpen}
+        theme={theme}
+        t={t}
+        onAccept={() => void slipVM.acceptConsent()}
+        onDecline={() => void slipVM.declineConsent()}
+        onLearnMore={slipVM.openPrivacyNotice}
+        onClose={slipVM.closeConsentSheet}
+      />
+
+      <SlipPrivacyNoticeSheet
+        visible={slipVM.privacyNoticeOpen}
+        theme={theme}
+        t={t}
+        onClose={slipVM.closePrivacyNotice}
+      />
+
+      <SlipPreviewSheet
+        visible={slipVM.step === "preview"}
+        analysis={slipVM.result?.analysis ?? null}
+        model={slipVM.result?.model}
+        cached={slipVM.result?.cached}
+        categories={catVM.categories}
+        theme={theme}
+        t={t}
+        onApply={(draft) => {
+          const applied = slipVM.applyToTransactionForm(draft);
+          txVM.clearError();
+          setEditingTx(null);
+          setSlipDraft(applied);
+          setModalOpen(true);
+        }}
+        onEditManually={slipVM.enterManually}
+        onRetry={() => void slipVM.retry()}
+        onCancel={slipVM.reset}
+        onCreateCategory={async (name, type) =>
+          catVM.addCategory({ name, type, icon: "tag", color: "#85CCD1" })
+        }
       />
 
       {isLocked && (

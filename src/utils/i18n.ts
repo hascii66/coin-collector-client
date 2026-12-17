@@ -434,6 +434,51 @@ export interface Translations {
   fxAmountLabel: string;
   enterAnAmount: string;
   searchCurrenciesPlaceholder: string;
+  scanSlip: string;
+  takePhoto: string;
+  chooseFromGallery: string;
+  chooseSlipImage: string;
+  analyzeLabel: string;
+  analyzingLabel: string;
+  enterManually: string;
+  slipConsentTitle: string;
+  slipConsentAccept: string;
+  slipConsentDecline: string;
+  learnMore: string;
+  slipAi: string;
+  slipStatusOn: string;
+  slipStatusOff: string;
+  slipStatusNotSet: string;
+  slipOffManualNote: string;
+  enableSlipAi: string;
+  checkThis: string;
+  useTheseDetails: string;
+  editManually: string;
+  retryAnalysis: string;
+  slipUnavailableManual: string;
+  slipRateLimited: string;
+  slipNeedsConnection: string;
+  slipPrivacyInlineNotice: string;
+  slipPersonalOnlyNote: string;
+  createCategoryTemplate: string;
+  noAmountDetected: string;
+  slipPrivacyTitle: string;
+  slipPreviewTitle: string;
+  slipConsentPoint1: string;
+  slipConsentPoint2: string;
+  slipConsentPoint3: string;
+  slipConsentPoint4: string;
+  slipPrivacySettingsHint: string;
+  slipGoogleTermsLabel: string;
+  slipManageAction: string;
+  slipWarningsTitle: string;
+  slipMerchantNoteLabel: string;
+  slipAnalyzedByTemplate: string;
+  slipCachedTag: string;
+  slipSettingsPoweredBy: string;
+  slipRetryCountdownTemplate: string;
+  slipNeedsCheckA11y: string;
+  slipPrivacyNoticeLink: string;
 }
 
 const EN: Translations = {
@@ -892,6 +937,59 @@ const EN: Translations = {
   fxAmountLabel: "Amount",
   enterAnAmount: "Enter an amount",
   searchCurrenciesPlaceholder: "Search currencies...",
+  scanSlip: "Scan slip",
+  takePhoto: "Take photo",
+  chooseFromGallery: "Choose from gallery",
+  chooseSlipImage: "Choose slip image",
+  analyzeLabel: "Analyze",
+  analyzingLabel: "Analyzing…",
+  enterManually: "Enter manually",
+  slipConsentTitle: "Enable Slip AI?",
+  slipConsentAccept: "I understand — enable slip AI",
+  slipConsentDecline: "Enter manually instead",
+  learnMore: "Learn more",
+  slipAi: "Slip AI",
+  slipStatusOn: "On",
+  slipStatusOff: "Off",
+  slipStatusNotSet: "Not set",
+  slipOffManualNote: "Slip AI is off — enter manually",
+  enableSlipAi: "Enable slip AI",
+  checkThis: "Check this",
+  useTheseDetails: "Use these details",
+  editManually: "Edit manually",
+  retryAnalysis: "Retry analysis",
+  slipUnavailableManual: "Slip analysis unavailable — enter manually",
+  slipRateLimited:
+    "Too many slip analyses this hour — try again later or enter manually",
+  slipNeedsConnection: "Slip analysis needs a connection",
+  slipPrivacyInlineNotice:
+    "Images are sent to Google Gemini under its Free Tier — see notice",
+  slipPersonalOnlyNote: "Slip AI is personal-only for now",
+  createCategoryTemplate: "Create '{name}' category",
+  noAmountDetected: "No amount detected — please check",
+  slipPrivacyTitle: "Slip AI Privacy Notice",
+  slipPreviewTitle: "Review scanned slip",
+  slipConsentPoint1:
+    "Your captured slip image will be sent to Google Gemini (Free Tier) to extract transaction details.",
+  slipConsentPoint2:
+    "Under Google's Free Tier, submitted images may be used to improve Google services and may be reviewed by human reviewers.",
+  slipConsentPoint3:
+    "CoinCollector strips EXIF metadata before upload, never stores your slip image, and processes each request statelessly.",
+  slipConsentPoint4:
+    "You can always enter transactions manually without using AI.",
+  slipPrivacySettingsHint:
+    "You can turn slip AI off anytime in Settings → Slip AI.",
+  slipGoogleTermsLabel: "Google Generative AI Terms",
+  slipManageAction: "Manage",
+  slipWarningsTitle: "Notes from analysis",
+  slipMerchantNoteLabel: "Merchant / Note",
+  slipAnalyzedByTemplate: "Analyzed by Google Gemini (Free Tier) · {model}",
+  slipCachedTag: "cached",
+  slipSettingsPoweredBy:
+    "Powered by Google Gemini · Free Tier — images may be used to improve Google services",
+  slipRetryCountdownTemplate: "Try again in {time}",
+  slipNeedsCheckA11y: "needs check",
+  slipPrivacyNoticeLink: "Privacy notice",
 };
 
 const TH: Translations = {
@@ -1254,8 +1352,7 @@ const TH: Translations = {
   scopeThisOnly: "เฉพาะครั้งนี้",
   scopeThisAndFuture: "ครั้งนี้และถัดไป",
   scopeRuleOnly: "แก้ไขกฎทั้งหมด",
-  scopeThisDesc:
-    "อัปเดตเฉพาะวันที่เลือกเป็นรายการเดียวโดยไม่แก้ไขกฎหลัก",
+  scopeThisDesc: "อัปเดตเฉพาะวันที่เลือกเป็นรายการเดียวโดยไม่แก้ไขกฎหลัก",
   scopeThisAndFutureDesc:
     "สิ้นสุดกฎเดิมก่อนวันที่นี้ และสร้างกฎที่แยกใหม่ตั้งแต่ครั้งนี้เป็นต้นไป",
   scopeRuleDesc: "อัปเดตข้อมูลของกฎนี้ตลอดช่วงที่ใช้งานอยู่",
@@ -1311,7 +1408,8 @@ const TH: Translations = {
   authWelcomeTitle: "ยินดีต้อนรับกลับ",
   authWelcomeSubtitle: "เข้าสู่ระบบเพื่อดูรายการ งบประมาณ และทริปของคุณ",
   authCreateTitle: "สร้างบัญชีของคุณ",
-  authCreateSubtitle: "เริ่มบันทึกรายรับ-รายจ่ายและทริปร่วมกันได้ในไม่กี่วินาที",
+  authCreateSubtitle:
+    "เริ่มบันทึกรายรับ-รายจ่ายและทริปร่วมกันได้ในไม่กี่วินาที",
   confirmPasswordLabel: "ยืนยันรหัสผ่าน",
   confirmPasswordPlaceholder: "กรอกรหัสผ่านอีกครั้ง",
   authErrPasswordMismatch: "รหัสผ่านทั้งสองช่องไม่ตรงกัน",
@@ -1346,6 +1444,58 @@ const TH: Translations = {
   fxAmountLabel: "จำนวนเงิน",
   enterAnAmount: "กรอกจำนวนเงิน",
   searchCurrenciesPlaceholder: "ค้นหาสกุลเงิน...",
+  scanSlip: "สแกนสลิป",
+  takePhoto: "ถ่ายรูป",
+  chooseFromGallery: "เลือกจากแกลเลอรี",
+  chooseSlipImage: "เลือกรูปสลิป",
+  analyzeLabel: "วิเคราะห์สลิป",
+  analyzingLabel: "กำลังวิเคราะห์…",
+  enterManually: "กรอกเอง",
+  slipConsentTitle: "เปิดใช้งาน AI สแกนสลิป?",
+  slipConsentAccept: "เข้าใจแล้ว — เปิดใช้งาน AI สแกนสลิป",
+  slipConsentDecline: "กรอกเองแทน",
+  learnMore: "ดูรายละเอียดเพิ่มเติม",
+  slipAi: "AI สแกนสลิป",
+  slipStatusOn: "เปิด",
+  slipStatusOff: "ปิด",
+  slipStatusNotSet: "ยังไม่ตั้งค่า",
+  slipOffManualNote: "AI สแกนสลิปปิดอยู่ — กรอกเอง",
+  enableSlipAi: "เปิดใช้งาน AI สแกนสลิป",
+  checkThis: "ตรวจสอบค่านี้",
+  useTheseDetails: "ใช้ข้อมูลนี้",
+  editManually: "แก้ไขเอง",
+  retryAnalysis: "วิเคราะห์อีกครั้ง",
+  slipUnavailableManual: "ไม่สามารถวิเคราะห์สลิปได้ — กรอกเอง",
+  slipRateLimited:
+    "วิเคราะห์สลิปครบโควตาชั่วโมงนี้แล้ว — ลองใหม่ภายหลังหรือกรอกเอง",
+  slipNeedsConnection: "การวิเคราะห์สลิปต้องเชื่อมต่ออินเทอร์เน็ต",
+  slipPrivacyInlineNotice:
+    "รูปภาพจะถูกส่งไปยัง Google Gemini (แพ็กเกจฟรี) — ดูประกาศความเป็นส่วนตัว",
+  slipPersonalOnlyNote: "AI สแกนสลิปใช้ได้เฉพาะรายการส่วนตัวในขณะนี้",
+  createCategoryTemplate: "สร้างหมวดหมู่ '{name}'",
+  noAmountDetected: "ไม่พบจำนวนเงิน — กรุณาตรวจสอบ",
+  slipPrivacyTitle: "ประกาศความเป็นส่วนตัว AI สแกนสลิป",
+  slipPreviewTitle: "ตรวจสอบข้อมูลสลิป",
+  slipConsentPoint1:
+    "รูปสลิปที่คุณเลือกจะถูกส่งไปยัง Google Gemini (แพ็กเกจฟรี) เพื่อดึงข้อมูลรายการ",
+  slipConsentPoint2:
+    "ภายใต้แพ็กเกจฟรีของ Google รูปภาพที่ส่งอาจถูกนำไปใช้พัฒนาบริการของ Google และอาจถูกตรวจสอบโดยเจ้าหน้าที่",
+  slipConsentPoint3:
+    "CoinCollector จะลบข้อมูล EXIF ก่อนส่ง ไม่จัดเก็บรูปสลิป และประมวลผลแบบไม่เก็บสถานะ",
+  slipConsentPoint4: "คุณสามารถกรอกรายการด้วยตนเองได้ตลอดเวลาโดยไม่ใช้ AI",
+  slipPrivacySettingsHint:
+    "คุณสามารถปิด AI สแกนสลิปได้ทุกเมื่อที่ ตั้งค่า → AI สแกนสลิป",
+  slipGoogleTermsLabel: "ข้อกำหนด Google Generative AI",
+  slipManageAction: "จัดการ",
+  slipWarningsTitle: "หมายเหตุจากการวิเคราะห์",
+  slipMerchantNoteLabel: "ร้านค้า / บันทึก",
+  slipAnalyzedByTemplate: "วิเคราะห์โดย Google Gemini (แพ็กเกจฟรี) · {model}",
+  slipCachedTag: "แคช",
+  slipSettingsPoweredBy:
+    "ขับเคลื่อนโดย Google Gemini · แพ็กเกจฟรี — รูปภาพอาจถูกนำไปใช้พัฒนาบริการของ Google",
+  slipRetryCountdownTemplate: "ลองใหม่อีกครั้งใน {time}",
+  slipNeedsCheckA11y: "ต้องตรวจสอบ",
+  slipPrivacyNoticeLink: "ประกาศความเป็นส่วนตัว",
 };
 
 export function getTranslations(lang: AppLanguage): Translations {

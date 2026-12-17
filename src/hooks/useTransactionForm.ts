@@ -1,7 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { AccountDTO } from "../types/account";
+import type { CategoryDTO } from "../types/category";
+import type { SlipTransactionDraft } from "../types/slip";
 import type { TransactionDTO } from "../types/transaction";
 import { isTempId } from "../utils/offlineQueueEngine";
+import { matchCategorySuggestion } from "../utils/slipCategoryMatch";
 
 export function resolveDefaultAccountId(
   accounts: AccountDTO[],
@@ -46,11 +49,54 @@ export function hasSyncedAccountCurrencyMismatch(
   return target.currency.toUpperCase() !== expectedCurrency;
 }
 
+export interface ResolvedSlipDraft {
+  amount: string;
+  currency: string;
+  date: string;
+  note: string;
+  type: "income" | "expense";
+  matchedCategory: CategoryDTO | null;
+  unmatchedSuggestion: string;
+}
+
+export function resolveSlipDraft(
+  slipDraft: SlipTransactionDraft | null | undefined,
+  categories: CategoryDTO[],
+): ResolvedSlipDraft | null {
+  if (!slipDraft) return null;
+  const matchedById = slipDraft.categoryId
+    ? (categories.find((c) => c.id === slipDraft.categoryId) ?? null)
+    : null;
+  const matched =
+    matchedById ??
+    matchCategorySuggestion(
+      slipDraft.categorySuggestion,
+      categories,
+      slipDraft.type,
+    );
+  return {
+    amount:
+      Number.isFinite(slipDraft.amount) && slipDraft.amount > 0
+        ? String(slipDraft.amount)
+        : "",
+    currency: (slipDraft.currency || "THB").trim().toUpperCase(),
+    date: slipDraft.date || "",
+    note: slipDraft.merchantAsNote || "",
+    type: slipDraft.type === "income" ? "income" : "expense",
+    matchedCategory: matched,
+    unmatchedSuggestion: matched
+      ? ""
+      : (slipDraft.categorySuggestion || "").trim(),
+  };
+}
+
 export function useTransactionForm(
   accounts: AccountDTO[],
   defaultAccountId?: string | null,
   editing?: Pick<TransactionDTO, "id" | "account_id"> | null,
   baseCurrency?: string,
+  slipDraft?: SlipTransactionDraft | null,
+  categories: CategoryDTO[] = [],
 ) {
   const [accountId, setAccountId] = useState<string | null>(() =>
     resolveDefaultAccountId(accounts, defaultAccountId, editing),
@@ -59,6 +105,11 @@ export function useTransactionForm(
   useEffect(() => {
     setAccountId(resolveDefaultAccountId(accounts, defaultAccountId, editing));
   }, [accounts, defaultAccountId, editing]);
+
+  const resolvedSlip = useMemo(
+    () => resolveSlipDraft(slipDraft, categories),
+    [slipDraft, categories],
+  );
 
   const activeAccounts = accounts.filter((a) => !a.is_archived);
   const isAccountAllowed = (acc: AccountDTO) =>
@@ -70,6 +121,7 @@ export function useTransactionForm(
     activeAccounts,
     isSingleAccount: activeAccounts.length <= 1,
     isAccountAllowed,
+    resolvedSlip,
     hasCurrencyMismatch: (targetId: string | null | undefined = accountId) =>
       hasSyncedAccountCurrencyMismatch(
         accounts,

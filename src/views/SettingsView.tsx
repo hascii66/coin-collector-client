@@ -16,12 +16,14 @@ import { AppButton, AppCard, AppChip } from "../components/common";
 import type { AppLockViewModel } from "../hooks/useAppLock";
 import { useImport } from "../hooks/useImport";
 import type { SettingsViewModel } from "../hooks/useSettingsViewModel";
+import type { SlipCaptureViewModel } from "../hooks/useSlipCapture";
 import type { LockMode } from "../types/lock";
 import { LOCK_AFTER_OPTIONS } from "../utils/lockConstants";
 
 interface SettingsViewProps {
   vm: SettingsViewModel;
   lockVm?: AppLockViewModel;
+  slipVm?: SlipCaptureViewModel;
   accounts?: AccountDTO[];
   defaultAccountId?: string | null;
   userEmail: string;
@@ -44,6 +46,7 @@ const DAY_ROWS = [
 export function SettingsView({
   vm,
   lockVm,
+  slipVm,
   accounts = [],
   defaultAccountId = null,
   userEmail,
@@ -367,6 +370,75 @@ export function SettingsView({
               </View>
               <Feather name="chevron-right" size={18} color={theme.textMuted} />
             </Pressable>
+
+            {slipVm && (
+              <View
+                style={[
+                  styles.pickerRow,
+                  {
+                    backgroundColor: theme.surface,
+                    borderColor: theme.border,
+                    flexDirection: "column",
+                    alignItems: "stretch",
+                    gap: 8,
+                  },
+                ]}
+              >
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 10,
+                  }}
+                >
+                  <View style={styles.pickerLeft}>
+                    <View
+                      style={[
+                        styles.pickerIcon,
+                        { backgroundColor: theme.actionSoft },
+                      ]}
+                    >
+                      <Feather name="camera" size={16} color={theme.actionInk} />
+                    </View>
+                    <View>
+                      <Text style={[styles.pickerValue, { color: theme.text }]}>
+                        {t.slipAi}
+                      </Text>
+                      <Text
+                        style={[styles.hint, { color: theme.textSecondary }]}
+                      >
+                        {slipVm.consentState === "accepted"
+                          ? t.slipStatusOn
+                          : slipVm.consentState === "declined"
+                            ? t.slipStatusOff
+                            : t.slipStatusNotSet}
+                      </Text>
+                    </View>
+                  </View>
+                  <AppButton
+                    label={t.slipManageAction}
+                    variant="outline"
+                    size="sm"
+                    theme={theme}
+                    onPress={slipVm.openConsentSheet}
+                  />
+                </View>
+                <Text style={[styles.hint, { color: theme.textMuted }]}>
+                  {t.slipSettingsPoweredBy}
+                </Text>
+                <View style={{ flexDirection: "row" }}>
+                  <AppButton
+                    label={t.slipPrivacyNoticeLink}
+                    variant="ghost"
+                    size="sm"
+                    icon="shield"
+                    theme={theme}
+                    onPress={slipVm.openPrivacyNotice}
+                  />
+                </View>
+              </View>
+            )}
           </View>
 
           <View
