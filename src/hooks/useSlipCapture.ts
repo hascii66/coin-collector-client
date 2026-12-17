@@ -5,9 +5,11 @@ import type {
   SlipCaptureResult,
   SlipCaptureStep,
   SlipConsentState,
+  SlipDocumentTypeOption,
   SlipErrorCode,
   SlipImageAsset,
   SlipTransactionDraft,
+  SlipTripContext,
 } from "../types/slip";
 import type { Translations } from "../utils/i18n";
 import { useNetworkStatus } from "./useNetworkStatus";
@@ -15,6 +17,8 @@ import { useNetworkStatus } from "./useNetworkStatus";
 export interface UseSlipCaptureOptions {
   online?: boolean;
   userId?: string;
+  defaultDocumentType?: SlipDocumentTypeOption;
+  tripContext?: SlipTripContext | null;
   onFallbackToManual?: (reason?: "declined" | "manual" | "error") => void;
 }
 
@@ -28,6 +32,7 @@ export interface SlipCaptureViewModel {
   serviceDisabled: boolean;
   rateLimitRemainingSec: number;
   lastErrorCode: SlipErrorCode | null;
+  documentType: SlipDocumentTypeOption;
   selectedImage: SlipImageAsset | null;
   result: SlipCaptureResult | null;
   error: string | null;
@@ -37,6 +42,7 @@ export interface SlipCaptureViewModel {
   openPrivacyNotice: () => void;
   closePrivacyNotice: () => void;
   clearDeclinedNotice: () => void;
+  setDocumentType: (docType: SlipDocumentTypeOption) => void;
   pickFromCamera: () => Promise<SlipImageAsset | null>;
   pickFromGallery: () => Promise<SlipImageAsset | null>;
   setSelectedImage: (image: SlipImageAsset | null) => void;
@@ -69,6 +75,9 @@ export function useSlipCapture(
   const [rateLimitRemainingSec, setRateLimitRemainingSec] = useState(0);
   const [lastErrorCode, setLastErrorCode] = useState<SlipErrorCode | null>(
     null,
+  );
+  const [documentType, setDocumentType] = useState<SlipDocumentTypeOption>(
+    options.defaultDocumentType ?? "auto",
   );
   const [selectedImage, setSelectedImageState] =
     useState<SlipImageAsset | null>(null);
@@ -154,6 +163,8 @@ export function useSlipCapture(
           prepared,
           prepared.mimeType || "image/jpeg",
           tzOffsetMinutes,
+          options.tripContext?.tripId,
+          documentType,
         );
         if (!mountedRef.current) return false;
         setServiceDisabled(false);
@@ -193,6 +204,12 @@ export function useSlipCapture(
               setServiceDisabled(true);
               setError(t.slipUnavailableManual);
               break;
+            case "forbidden":
+              setError(t.notTripMember);
+              break;
+            case "trip_ended":
+              setError(t.tripEndedNoNewTxn);
+              break;
             case "unavailable":
             default:
               setError(t.slipUnavailableManual);
@@ -206,7 +223,14 @@ export function useSlipCapture(
         return false;
       }
     },
-    [isOnline, rateLimitUntilMs, t, userKey],
+    [
+      documentType,
+      isOnline,
+      options.tripContext?.tripId,
+      rateLimitUntilMs,
+      t,
+      userKey,
+    ],
   );
 
   const openCapture = useCallback(async () => {
@@ -392,15 +416,27 @@ export function useSlipCapture(
       if (!result) return null;
       const a = result.analysis;
       const draft: SlipTransactionDraft = {
+        documentType: overrides?.documentType ?? a.document_type ?? "bank_slip",
         amount: overrides?.amount ?? a.amount,
         currency: (overrides?.currency ?? a.currency ?? "THB")
           .trim()
           .toUpperCase(),
         date: overrides?.date ?? a.date,
         merchantAsNote: overrides?.merchantAsNote ?? a.merchant,
-        type: overrides?.type ?? a.type,
+        type:
+          overrides?.type ??
+          (a.document_type === "receipt" ? "expense" : a.type),
         categorySuggestion:
           overrides?.categorySuggestion ?? a.category_suggestion,
+        tripCategorySuggestion:
+          overrides?.tripCategorySuggestion ??
+          a.trip_category_suggestion ??
+          undefined,
+        suggestedPaidByEmail:
+          overrides?.suggestedPaidByEmail ??
+          a.suggested_paid_by_email ??
+          undefined,
+        paidByUserId: overrides?.paidByUserId,
         categoryId: overrides?.categoryId,
         confidence: overrides?.confidence ?? a.confidence,
         rawText: overrides?.rawText ?? a.raw_text,
@@ -421,6 +457,7 @@ export function useSlipCapture(
     serviceDisabled,
     rateLimitRemainingSec,
     lastErrorCode,
+    documentType,
     selectedImage,
     result,
     error,
@@ -430,6 +467,7 @@ export function useSlipCapture(
     openPrivacyNotice,
     closePrivacyNotice,
     clearDeclinedNotice,
+    setDocumentType,
     pickFromCamera,
     pickFromGallery,
     setSelectedImage,

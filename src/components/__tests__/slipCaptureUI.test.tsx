@@ -246,7 +246,7 @@ describe("Slip AI Capture UI components & i18n", () => {
     });
     expect(container.textContent).not.toContain(t.scanSlip);
 
-    // 3. Trip mode -> hides Scan slip and shows personal-only note
+    // 3. Trip mode active -> shows Scan slip (trip); ended trip -> hides Scan slip
     act(() => {
       root.render(
         React.createElement(TransactionFormModal, {
@@ -255,6 +255,7 @@ describe("Slip AI Capture UI components & i18n", () => {
           categories: [],
           baseCurrency: "THB",
           tripMode: true,
+          tripEnded: false,
           tripName: "Kyoto",
           tripBaseCurrency: "JPY",
           theme: LIGHT_THEME,
@@ -265,8 +266,153 @@ describe("Slip AI Capture UI components & i18n", () => {
         }),
       );
     });
-    expect(container.textContent).not.toContain(t.scanSlip);
-    expect(container.textContent).toContain(t.slipPersonalOnlyNote);
+    expect(container.textContent).toContain(t.scanSlipTrip);
+    expect(container.textContent).not.toContain(t.slipPersonalOnlyNote);
+
+    act(() => {
+      root.render(
+        React.createElement(TransactionFormModal, {
+          visible: true,
+          editing: null,
+          categories: [],
+          baseCurrency: "THB",
+          tripMode: true,
+          tripEnded: true,
+          tripName: "Kyoto",
+          tripBaseCurrency: "JPY",
+          theme: LIGHT_THEME,
+          t,
+          onClose: jest.fn(),
+          onSubmitTrip: jest.fn(async () => true),
+          onScanSlip,
+        }),
+      );
+    });
+    expect(container.textContent).not.toContain(t.scanSlipTrip);
+    act(() => root.unmount());
+  });
+
+  it("SlipPreviewSheet trip mode renders Paid by picker, prefills matching email, and maps trip_category_suggestion", async () => {
+    const onApply = jest.fn();
+    const onCreateCategory = jest.fn(async () => true);
+    const analysis: SlipAnalysis = {
+      amount: 3200,
+      currency: "JPY",
+      date: "2026-12-17",
+      merchant: "Shinkansen",
+      type: "expense",
+      category_suggestion: "Travel",
+      trip_category_suggestion: "Transport",
+      suggested_paid_by_email: "bob@example.com",
+      confidence: {
+        amount: 0.96,
+        date: 0.9,
+        merchant: 0.85,
+        type: 0.99,
+        suggested_paid_by_email: 0.9,
+      },
+      raw_text: "JR 3200 JPY",
+      warnings: [],
+    };
+    const container = document.createElement("div");
+    const root = createRoot(container);
+
+    act(() => {
+      root.render(
+        React.createElement(SlipPreviewSheet, {
+          visible: true,
+          analysis,
+          categories: [
+            {
+              id: "c-tr",
+              user_id: "owner",
+              name: "ขนส่ง",
+              type: "expense",
+              icon: "truck",
+            },
+          ],
+          tripMode: true,
+          tripMembers: [
+            {
+              id: "m1",
+              trip_id: "t1",
+              user_id: "u-alice",
+              role: "owner",
+              status: "accepted",
+              invited_by_user_id: null,
+              invited_email: "alice@example.com",
+              display_name: "Alice",
+              joined_at: "2026-12-01",
+            },
+            {
+              id: "m2",
+              trip_id: "t1",
+              user_id: "u-bob",
+              role: "member",
+              status: "accepted",
+              invited_by_user_id: "u-alice",
+              invited_email: "bob@example.com",
+              display_name: "Bob",
+              joined_at: "2026-12-01",
+            },
+          ],
+          recorderUserId: "u-alice",
+          theme: LIGHT_THEME,
+          t,
+          onApply,
+          onEditManually: jest.fn(),
+          onRetry: jest.fn(),
+          onCancel: jest.fn(),
+          onCreateCategory,
+        }),
+      );
+    });
+
+    const text = container.textContent ?? "";
+    expect(text).toContain(t.paidByLabel);
+    expect(text).toContain(t.suggestedPayerLabel);
+    expect(text).toContain(t.tripCategoryLabel);
+    expect(text).toContain("ขนส่ง");
+    expect(onCreateCategory).not.toHaveBeenCalled();
+
+    const useBtn = Array.from(
+      container.querySelectorAll('button, [role="button"]'),
+    ).find((b) => b.textContent?.includes(t.useTheseDetails)) as HTMLElement;
+    act(() => {
+      useBtn.click();
+    });
+    expect(onApply).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amount: 3200,
+        currency: "JPY",
+        paidByUserId: "u-bob",
+        tripCategorySuggestion: "Transport",
+        categoryId: "c-tr",
+      }),
+    );
+
+    // Unmatched trip_category_suggestion offers explicit Create button (no auto-create)
+    act(() => {
+      root.render(
+        React.createElement(SlipPreviewSheet, {
+          visible: true,
+          analysis: { ...analysis, trip_category_suggestion: "Souvenirs" },
+          categories: [],
+          tripMode: true,
+          tripMembers: [],
+          recorderUserId: "u-alice",
+          theme: LIGHT_THEME,
+          t,
+          onApply,
+          onEditManually: jest.fn(),
+          onRetry: jest.fn(),
+          onCancel: jest.fn(),
+          onCreateCategory,
+        }),
+      );
+    });
+    expect(container.textContent).toContain("Create 'Souvenirs' category");
+    expect(onCreateCategory).not.toHaveBeenCalled();
     act(() => root.unmount());
   });
 
@@ -319,6 +465,44 @@ describe("Slip AI Capture UI components & i18n", () => {
       "slipRetryCountdownTemplate",
       "slipNeedsCheckA11y",
       "slipPrivacyNoticeLink",
+      "scanSlipTrip",
+      "suggestedPayerLabel",
+      "tripCategoryLabel",
+      "slipAvailableInTrips",
+      "docTypeAuto",
+      "docTypeSlip",
+      "docTypeReceipt",
+      "scanSlipOrReceipt",
+      "subtotalLabel",
+      "taxLabel",
+      "taxIncludedBadge",
+      "lineItemsLabel",
+      "lineItemsCountTemplate",
+      "includeItemsInNote",
+      "receiptNumberLabel",
+      "merchantAddressLabel",
+      "documentTypeLabel",
+      "detectedAsReceipt",
+      "detectedAsBankSlip",
+      "scanSlipTrip",
+      "suggestedPayerLabel",
+      "tripCategoryLabel",
+      "slipAvailableInTrips",
+      "docTypeAuto",
+      "docTypeSlip",
+      "docTypeReceipt",
+      "scanSlipOrReceipt",
+      "subtotalLabel",
+      "taxLabel",
+      "taxIncludedBadge",
+      "lineItemsLabel",
+      "lineItemsCountTemplate",
+      "includeItemsInNote",
+      "receiptNumberLabel",
+      "merchantAddressLabel",
+      "documentTypeLabel",
+      "detectedAsReceipt",
+      "detectedAsBankSlip",
     ];
     for (const k of keys) {
       expect(typeof en[k]).toBe("string");
@@ -383,6 +567,7 @@ describe("Slip AI Capture UI components & i18n", () => {
       serviceDisabled: false,
       rateLimitRemainingSec: 125,
       lastErrorCode: "rate_limited",
+      documentType: "auto",
       selectedImage: { name: "slip.jpg", mimeType: "image/jpeg" },
       result: null,
       error: t.slipRateLimited,
@@ -392,6 +577,7 @@ describe("Slip AI Capture UI components & i18n", () => {
       openPrivacyNotice: jest.fn(),
       closePrivacyNotice: jest.fn(),
       clearDeclinedNotice: jest.fn(),
+      setDocumentType: jest.fn(),
       pickFromCamera: jest.fn(async () => null),
       pickFromGallery: jest.fn(async () => null),
       setSelectedImage: jest.fn(),
@@ -439,7 +625,8 @@ describe("Slip AI Capture UI components & i18n", () => {
     expect(container.textContent).toContain(t.enterManually);
 
     // 3. Real BottomSheet renders title with accessibilityRole="header"
-    const { BottomSheet: RealBottomSheet } = jest.requireActual("../BottomSheet");
+    const { BottomSheet: RealBottomSheet } =
+      jest.requireActual("../BottomSheet");
     act(() => {
       root.render(
         React.createElement(
@@ -457,6 +644,394 @@ describe("Slip AI Capture UI components & i18n", () => {
     expect(container.textContent).toContain(t.slipConsentTitle);
     const header = container.querySelector('[role="header"]');
     expect(header?.textContent).toBe(t.slipConsentTitle);
+    act(() => root.unmount());
+  });
+
+  it("renders SlipCaptureSheet document_type chips and SlipPreviewSheet receipt layout (including items-in-note opt-in, truncation, and trip paid_by)", () => {
+    const setDocumentType = jest.fn();
+    const captureVm: SlipCaptureViewModel = {
+      step: "picking",
+      consentState: "accepted",
+      consentSheetOpen: false,
+      privacyNoticeOpen: false,
+      declinedManualNotice: false,
+      isOnline: true,
+      serviceDisabled: false,
+      rateLimitRemainingSec: 0,
+      lastErrorCode: null,
+      documentType: "auto",
+      selectedImage: null,
+      result: null,
+      error: null,
+      openCapture: jest.fn(async () => {}),
+      openConsentSheet: jest.fn(),
+      closeConsentSheet: jest.fn(),
+      openPrivacyNotice: jest.fn(),
+      closePrivacyNotice: jest.fn(),
+      clearDeclinedNotice: jest.fn(),
+      setDocumentType,
+      pickFromCamera: jest.fn(async () => null),
+      pickFromGallery: jest.fn(async () => null),
+      setSelectedImage: jest.fn(),
+      acceptConsent: jest.fn(async () => {}),
+      declineConsent: jest.fn(async () => {}),
+      analyze: jest.fn(async () => false),
+      retry: jest.fn(async () => false),
+      reset: jest.fn(),
+      enterManually: jest.fn(),
+      applyToTransactionForm: jest.fn(() => null),
+    };
+
+    const container = document.createElement("div");
+    const root = createRoot(container);
+
+    act(() => {
+      root.render(
+        React.createElement(SlipCaptureSheet, {
+          vm: captureVm,
+          theme: LIGHT_THEME,
+          t,
+        }),
+      );
+    });
+    expect(container.textContent).toContain(t.scanSlipOrReceipt);
+    expect(container.textContent).toContain(t.docTypeAuto);
+    expect(container.textContent).toContain(t.docTypeSlip);
+    expect(container.textContent).toContain(t.docTypeReceipt);
+
+    const receiptChip = Array.from(
+      container.querySelectorAll('button, [role="button"]'),
+    ).find((b) => b.textContent?.trim() === t.docTypeReceipt) as HTMLElement;
+    act(() => {
+      receiptChip.click();
+    });
+    expect(setDocumentType).toHaveBeenCalledWith("receipt");
+
+    // Receipt preview with subtotal, tax_included, items, low confidence, and trip paid_by
+    const longItem = "Artisan Cold Brew Coffee Seasonal Blend";
+    const receiptAnalysis: SlipAnalysis = {
+      document_type: "receipt",
+      amount: 642.0,
+      currency: "THB",
+      date: "2026-12-17",
+      merchant: "Roast BKK",
+      type: "expense",
+      category_suggestion: "Food",
+      trip_category_suggestion: "Food",
+      suggested_paid_by_email: "bob@example.com",
+      confidence: {
+        amount: 0.62,
+        date: 0.95,
+        merchant: 0.9,
+        type: 0.99,
+      },
+      raw_text: "ROAST BKK 642.00",
+      warnings: [],
+      receipt: {
+        subtotal: 600.0,
+        tax: 42.0,
+        tax_included: true,
+        line_items: [
+          { name: `${longItem} #1`, qty: 2, unit_price: 150, line_total: 300 },
+          { name: `${longItem} #2`, qty: 1, unit_price: 150, line_total: 150 },
+          { name: `${longItem} #3`, qty: 1, unit_price: 150, line_total: 150 },
+          { name: `${longItem} #4`, qty: 1, unit_price: 42, line_total: 42 },
+        ],
+        merchant_address: "The Commons Thonglor",
+        receipt_number: "INV-2026-77",
+      },
+    };
+
+    const onApply = jest.fn();
+    act(() => {
+      root.render(
+        React.createElement(SlipPreviewSheet, {
+          visible: true,
+          analysis: receiptAnalysis,
+          model: "gemini-3.5-flash-lite",
+          categories: [
+            {
+              id: "c1",
+              user_id: "u1",
+              name: "Food",
+              type: "expense",
+              icon: "coffee",
+            },
+          ],
+          tripMode: true,
+          tripMembers: [
+            {
+              id: "m1",
+              trip_id: "t1",
+              user_id: "u-alice",
+              role: "owner",
+              status: "accepted",
+              invited_by_user_id: null,
+              invited_email: "alice@example.com",
+              display_name: "Alice",
+              joined_at: "2026-12-01",
+            },
+            {
+              id: "m2",
+              trip_id: "t1",
+              user_id: "u-bob",
+              role: "member",
+              status: "accepted",
+              invited_by_user_id: "u-alice",
+              invited_email: "bob@example.com",
+              display_name: "Bob",
+              joined_at: "2026-12-01",
+            },
+          ],
+          recorderUserId: "u-alice",
+          theme: LIGHT_THEME,
+          t,
+          onApply,
+          onEditManually: jest.fn(),
+          onRetry: jest.fn(),
+          onCancel: jest.fn(),
+        }),
+      );
+    });
+
+    const text = container.textContent ?? "";
+    expect(text).toContain(t.detectedAsReceipt);
+    expect(text).toContain(t.subtotalLabel);
+    expect(text).toContain(t.taxLabel);
+    expect(text).toContain(t.taxIncludedBadge);
+    expect(text).toContain("INV-2026-77");
+    expect(text).toContain("The Commons Thonglor");
+    expect(text).toContain(t.checkThis);
+    expect(text).toContain("4 items");
+    expect(text).toContain(`${longItem} #1`);
+    expect(onApply).not.toHaveBeenCalled();
+
+    // Default apply -> Include items in note is OFF -> note is merchant only, type expense, paid_by Bob
+    const findBtn = (needle: string) =>
+      Array.from(container.querySelectorAll('button, [role="button"]')).find(
+        (b) => b.textContent?.includes(needle),
+      ) as HTMLElement;
+
+    act(() => {
+      findBtn(t.useTheseDetails).click();
+    });
+    expect(onApply).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        documentType: "receipt",
+        amount: 642,
+        type: "expense",
+        merchantAsNote: "Roast BKK",
+        paidByUserId: "u-bob",
+        categoryId: "c1",
+      }),
+    );
+
+    // Toggle "Include items in note" ON -> truncates long summary with …
+    act(() => {
+      findBtn(t.includeItemsInNote).click();
+    });
+    act(() => {
+      findBtn(t.useTheseDetails).click();
+    });
+    const lastApplied = onApply.mock.calls[1][0];
+    expect(lastApplied.merchantAsNote).toContain("Roast BKK:");
+    expect(lastApplied.merchantAsNote.endsWith("…")).toBe(true);
+    expect(lastApplied.merchantAsNote.length).toBeLessThanOrEqual(180);
+    expect(window.localStorage.getItem("cc_offline_queue")).toBeNull();
+    act(() => root.unmount());
+  });
+
+  it("renders SlipCaptureSheet document_type chips and SlipPreviewSheet receipt layout (including items-in-note opt-in, truncation, and trip paid_by)", () => {
+    const setDocumentType = jest.fn();
+    const captureVm: SlipCaptureViewModel = {
+      step: "picking",
+      consentState: "accepted",
+      consentSheetOpen: false,
+      privacyNoticeOpen: false,
+      declinedManualNotice: false,
+      isOnline: true,
+      serviceDisabled: false,
+      rateLimitRemainingSec: 0,
+      lastErrorCode: null,
+      documentType: "auto",
+      selectedImage: null,
+      result: null,
+      error: null,
+      openCapture: jest.fn(async () => {}),
+      openConsentSheet: jest.fn(),
+      closeConsentSheet: jest.fn(),
+      openPrivacyNotice: jest.fn(),
+      closePrivacyNotice: jest.fn(),
+      clearDeclinedNotice: jest.fn(),
+      setDocumentType,
+      pickFromCamera: jest.fn(async () => null),
+      pickFromGallery: jest.fn(async () => null),
+      setSelectedImage: jest.fn(),
+      acceptConsent: jest.fn(async () => {}),
+      declineConsent: jest.fn(async () => {}),
+      analyze: jest.fn(async () => false),
+      retry: jest.fn(async () => false),
+      reset: jest.fn(),
+      enterManually: jest.fn(),
+      applyToTransactionForm: jest.fn(() => null),
+    };
+
+    const container = document.createElement("div");
+    const root = createRoot(container);
+
+    act(() => {
+      root.render(
+        React.createElement(SlipCaptureSheet, {
+          vm: captureVm,
+          theme: LIGHT_THEME,
+          t,
+        }),
+      );
+    });
+    expect(container.textContent).toContain(t.scanSlipOrReceipt);
+    expect(container.textContent).toContain(t.docTypeAuto);
+    expect(container.textContent).toContain(t.docTypeSlip);
+    expect(container.textContent).toContain(t.docTypeReceipt);
+
+    const receiptChip = Array.from(
+      container.querySelectorAll('button, [role="button"]'),
+    ).find((b) => b.textContent?.trim() === t.docTypeReceipt) as HTMLElement;
+    act(() => {
+      receiptChip.click();
+    });
+    expect(setDocumentType).toHaveBeenCalledWith("receipt");
+
+    // Receipt preview with subtotal, tax_included, items, low confidence, and trip paid_by
+    const longItem = "Artisan Cold Brew Coffee Seasonal Blend";
+    const receiptAnalysis: SlipAnalysis = {
+      document_type: "receipt",
+      amount: 642.0,
+      currency: "THB",
+      date: "2026-12-17",
+      merchant: "Roast BKK",
+      type: "expense",
+      category_suggestion: "Food",
+      trip_category_suggestion: "Food",
+      suggested_paid_by_email: "bob@example.com",
+      confidence: {
+        amount: 0.62,
+        date: 0.95,
+        merchant: 0.9,
+        type: 0.99,
+      },
+      raw_text: "ROAST BKK 642.00",
+      warnings: [],
+      receipt: {
+        subtotal: 600.0,
+        tax: 42.0,
+        tax_included: true,
+        line_items: [
+          { name: `${longItem} #1`, qty: 2, unit_price: 150, line_total: 300 },
+          { name: `${longItem} #2`, qty: 1, unit_price: 150, line_total: 150 },
+          { name: `${longItem} #3`, qty: 1, unit_price: 150, line_total: 150 },
+          { name: `${longItem} #4`, qty: 1, unit_price: 42, line_total: 42 },
+        ],
+        merchant_address: "The Commons Thonglor",
+        receipt_number: "INV-2026-77",
+      },
+    };
+
+    const onApply = jest.fn();
+    act(() => {
+      root.render(
+        React.createElement(SlipPreviewSheet, {
+          visible: true,
+          analysis: receiptAnalysis,
+          model: "gemini-3.5-flash-lite",
+          categories: [
+            {
+              id: "c1",
+              user_id: "u1",
+              name: "Food",
+              type: "expense",
+              icon: "coffee",
+            },
+          ],
+          tripMode: true,
+          tripMembers: [
+            {
+              id: "m1",
+              trip_id: "t1",
+              user_id: "u-alice",
+              role: "owner",
+              status: "accepted",
+              invited_by_user_id: null,
+              invited_email: "alice@example.com",
+              display_name: "Alice",
+              joined_at: "2026-12-01",
+            },
+            {
+              id: "m2",
+              trip_id: "t1",
+              user_id: "u-bob",
+              role: "member",
+              status: "accepted",
+              invited_by_user_id: "u-alice",
+              invited_email: "bob@example.com",
+              display_name: "Bob",
+              joined_at: "2026-12-01",
+            },
+          ],
+          recorderUserId: "u-alice",
+          theme: LIGHT_THEME,
+          t,
+          onApply,
+          onEditManually: jest.fn(),
+          onRetry: jest.fn(),
+          onCancel: jest.fn(),
+        }),
+      );
+    });
+
+    const text = container.textContent ?? "";
+    expect(text).toContain(t.detectedAsReceipt);
+    expect(text).toContain(t.subtotalLabel);
+    expect(text).toContain(t.taxLabel);
+    expect(text).toContain(t.taxIncludedBadge);
+    expect(text).toContain("INV-2026-77");
+    expect(text).toContain("The Commons Thonglor");
+    expect(text).toContain(t.checkThis);
+    expect(text).toContain("4 items");
+    expect(text).toContain(`${longItem} #1`);
+    expect(onApply).not.toHaveBeenCalled();
+
+    // Default apply -> Include items in note is OFF -> note is merchant only, type expense, paid_by Bob
+    const findBtn = (needle: string) =>
+      Array.from(container.querySelectorAll('button, [role="button"]')).find(
+        (b) => b.textContent?.includes(needle),
+      ) as HTMLElement;
+
+    act(() => {
+      findBtn(t.useTheseDetails).click();
+    });
+    expect(onApply).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        documentType: "receipt",
+        amount: 642,
+        type: "expense",
+        merchantAsNote: "Roast BKK",
+        paidByUserId: "u-bob",
+        categoryId: "c1",
+      }),
+    );
+
+    // Toggle "Include items in note" ON -> truncates long summary with …
+    act(() => {
+      findBtn(t.includeItemsInNote).click();
+    });
+    act(() => {
+      findBtn(t.useTheseDetails).click();
+    });
+    const lastApplied = onApply.mock.calls[1][0];
+    expect(lastApplied.merchantAsNote).toContain("Roast BKK:");
+    expect(lastApplied.merchantAsNote.endsWith("…")).toBe(true);
+    expect(lastApplied.merchantAsNote.length).toBeLessThanOrEqual(180);
+    expect(window.localStorage.getItem("cc_offline_queue")).toBeNull();
     act(() => root.unmount());
   });
 });

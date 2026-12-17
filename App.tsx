@@ -390,6 +390,7 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
               void txVM.refresh();
             }}
             onOpenQuickFx={quickFxVM.openWithPrefill}
+            onCreateCategory={catVM.addCategory}
           />
         ) : (
           <TripsListView

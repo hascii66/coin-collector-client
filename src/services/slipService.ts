@@ -3,6 +3,7 @@ import * as ImagePicker from "expo-image-picker";
 import { Platform } from "react-native";
 import type {
   SlipAnalyzeResponseDTO,
+  SlipDocumentTypeOption,
   SlipErrorCode,
   SlipImageAsset,
 } from "../types/slip";
@@ -271,6 +272,10 @@ export const slipService = {
     image: SlipImageAsset | string,
     mimeType: string,
     tzOffsetMinutes: number,
+    tripId?: string,
+    documentType?: SlipDocumentTypeOption,
+    tripId?: string,
+    documentType?: SlipDocumentTypeOption,
   ): Promise<SlipAnalyzeResponseDTO> {
     const form = new FormData();
     const resolvedMime = (mimeType || "image/jpeg").trim().toLowerCase();
@@ -302,6 +307,18 @@ export const slipService = {
     }
 
     form.append("tz_offset", String(Math.trunc(tzOffsetMinutes)));
+    if (tripId && tripId.trim()) {
+      form.append("trip_id", tripId.trim());
+    }
+    if (documentType) {
+      form.append("document_type", documentType);
+    }
+    if (tripId && tripId.trim()) {
+      form.append("trip_id", tripId.trim());
+    }
+    if (documentType) {
+      form.append("document_type", documentType);
+    }
 
     try {
       return await apiRequestMultipart<SlipAnalyzeResponseDTO>(
@@ -315,6 +332,12 @@ export const slipService = {
         }
         if (e.status === 400) {
           throw new SlipApiError("invalid_image", 400, e.message);
+        }
+        if (e.status === 403) {
+          throw new SlipApiError("forbidden", 403, e.message);
+        }
+        if (e.status === 409) {
+          throw new SlipApiError("trip_ended", 409, e.message);
         }
         if (e.status === 429) {
           throw new SlipApiError(
@@ -331,7 +354,8 @@ export const slipService = {
       }
       if (
         e instanceof TypeError ||
-        (e instanceof Error && /network|failed to fetch|offline/i.test(e.message))
+        (e instanceof Error &&
+          /network|failed to fetch|offline/i.test(e.message))
       ) {
         throw new SlipApiError("offline", 0, e.message);
       }

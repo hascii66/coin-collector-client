@@ -484,6 +484,25 @@ export interface Translations {
   emailVerifyLinkFailed: string;
   resendVerificationEmail: string;
   verificationEmailResent: string;
+  scanSlipTrip: string;
+  suggestedPayerLabel: string;
+  tripCategoryLabel: string;
+  slipAvailableInTrips: string;
+  docTypeAuto: string;
+  docTypeSlip: string;
+  docTypeReceipt: string;
+  scanSlipOrReceipt: string;
+  subtotalLabel: string;
+  taxLabel: string;
+  taxIncludedBadge: string;
+  lineItemsLabel: string;
+  lineItemsCountTemplate: string;
+  includeItemsInNote: string;
+  receiptNumberLabel: string;
+  merchantAddressLabel: string;
+  documentTypeLabel: string;
+  detectedAsReceipt: string;
+  detectedAsBankSlip: string;
 }
 
 const EN: Translations = {
@@ -968,18 +987,18 @@ const EN: Translations = {
     "Too many slip analyses this hour — try again later or enter manually",
   slipNeedsConnection: "Slip analysis needs a connection",
   slipPrivacyInlineNotice:
-    "Images are sent to Google Gemini under its Free Tier — see notice",
+    "Slips & receipts are sent to Google Gemini under its Free Tier — see notice",
   slipPersonalOnlyNote: "Slip AI is personal-only for now",
   createCategoryTemplate: "Create '{name}' category",
   noAmountDetected: "No amount detected — please check",
   slipPrivacyTitle: "Slip AI Privacy Notice",
-  slipPreviewTitle: "Review scanned slip",
+  slipPreviewTitle: "Review scanned document",
   slipConsentPoint1:
-    "Your captured slip image will be sent to Google Gemini (Free Tier) to extract transaction details.",
+    "Your captured bank slip or receipt image (personal or shared trip) will be sent to Google Gemini (Free Tier) to extract transaction details.",
   slipConsentPoint2:
     "Under Google's Free Tier, submitted images may be used to improve Google services and may be reviewed by human reviewers.",
   slipConsentPoint3:
-    "CoinCollector strips EXIF metadata before upload, never stores your slip image, and processes each request statelessly.",
+    "CoinCollector strips EXIF metadata before upload, never stores your slip or receipt image, and processes both personal and trip requests statelessly.",
   slipConsentPoint4:
     "You can always enter transactions manually without using AI.",
   slipPrivacySettingsHint:
@@ -1002,6 +1021,25 @@ const EN: Translations = {
   resendVerificationEmail: "Resend verification email",
   verificationEmailResent:
     "Verification email sent. Check your inbox and spam folder.",
+  scanSlipTrip: "Scan slip (trip)",
+  suggestedPayerLabel: "Suggested payer",
+  tripCategoryLabel: "Trip category",
+  slipAvailableInTrips: "Slip AI is available in trips too",
+  docTypeAuto: "Auto",
+  docTypeSlip: "Slip",
+  docTypeReceipt: "Receipt",
+  scanSlipOrReceipt: "Scan slip or receipt",
+  subtotalLabel: "Subtotal",
+  taxLabel: "Tax",
+  taxIncludedBadge: "Tax included",
+  lineItemsLabel: "Line items",
+  lineItemsCountTemplate: "{n} items",
+  includeItemsInNote: "Include items in note",
+  receiptNumberLabel: "Receipt number",
+  merchantAddressLabel: "Merchant address",
+  documentTypeLabel: "Document type",
+  detectedAsReceipt: "Detected as receipt",
+  detectedAsBankSlip: "Detected as bank slip",
 };
 
 const TH: Translations = {
@@ -1482,18 +1520,18 @@ const TH: Translations = {
     "วิเคราะห์สลิปครบโควตาชั่วโมงนี้แล้ว — ลองใหม่ภายหลังหรือกรอกเอง",
   slipNeedsConnection: "การวิเคราะห์สลิปต้องเชื่อมต่ออินเทอร์เน็ต",
   slipPrivacyInlineNotice:
-    "รูปภาพจะถูกส่งไปยัง Google Gemini (แพ็กเกจฟรี) — ดูประกาศความเป็นส่วนตัว",
+    "รูปสลิปและใบเสร็จจะถูกส่งไปยัง Google Gemini (แพ็กเกจฟรี) — ดูประกาศความเป็นส่วนตัว",
   slipPersonalOnlyNote: "AI สแกนสลิปใช้ได้เฉพาะรายการส่วนตัวในขณะนี้",
   createCategoryTemplate: "สร้างหมวดหมู่ '{name}'",
   noAmountDetected: "ไม่พบจำนวนเงิน — กรุณาตรวจสอบ",
   slipPrivacyTitle: "ประกาศความเป็นส่วนตัว AI สแกนสลิป",
-  slipPreviewTitle: "ตรวจสอบข้อมูลสลิป",
+  slipPreviewTitle: "ตรวจสอบข้อมูลที่สแกน",
   slipConsentPoint1:
-    "รูปสลิปที่คุณเลือกจะถูกส่งไปยัง Google Gemini (แพ็กเกจฟรี) เพื่อดึงข้อมูลรายการ",
+    "รูปสลิปโอนเงินหรือใบเสร็จที่คุณเลือก (ทั้งรายการส่วนตัวและทริป) จะถูกส่งไปยัง Google Gemini (แพ็กเกจฟรี) เพื่อดึงข้อมูลรายการ",
   slipConsentPoint2:
     "ภายใต้แพ็กเกจฟรีของ Google รูปภาพที่ส่งอาจถูกนำไปใช้พัฒนาบริการของ Google และอาจถูกตรวจสอบโดยเจ้าหน้าที่",
   slipConsentPoint3:
-    "CoinCollector จะลบข้อมูล EXIF ก่อนส่ง ไม่จัดเก็บรูปสลิป และประมวลผลแบบไม่เก็บสถานะ",
+    "CoinCollector จะลบข้อมูล EXIF ก่อนส่ง ไม่จัดเก็บรูปสลิปหรือใบเสร็จ และประมวลผลทั้งรายการส่วนตัวและทริปแบบไม่เก็บสถานะ",
   slipConsentPoint4: "คุณสามารถกรอกรายการด้วยตนเองได้ตลอดเวลาโดยไม่ใช้ AI",
   slipPrivacySettingsHint:
     "คุณสามารถปิด AI สแกนสลิปได้ทุกเมื่อที่ ตั้งค่า → AI สแกนสลิป",
@@ -1515,6 +1553,25 @@ const TH: Translations = {
   resendVerificationEmail: "ส่งอีเมลยืนยันอีกครั้ง",
   verificationEmailResent:
     "ส่งอีเมลยืนยันใหม่แล้ว กรุณาตรวจสอบกล่องข้อความหรือสแปม",
+  scanSlipTrip: "สแกนสลิป (ทริป)",
+  suggestedPayerLabel: "ผู้จ่ายที่แนะนำ",
+  tripCategoryLabel: "หมวดหมู่ทริป",
+  slipAvailableInTrips: "AI สแกนสลิปใช้งานในทริปได้แล้ว",
+  docTypeAuto: "อัตโนมัติ",
+  docTypeSlip: "สลิป",
+  docTypeReceipt: "ใบเสร็จ",
+  scanSlipOrReceipt: "สแกนสลิปหรือใบเสร็จ",
+  subtotalLabel: "ยอดก่อนภาษี",
+  taxLabel: "ภาษี",
+  taxIncludedBadge: "รวมภาษีแล้ว",
+  lineItemsLabel: "รายการสินค้า",
+  lineItemsCountTemplate: "{n} รายการ",
+  includeItemsInNote: "แนบรายการในบันทึก",
+  receiptNumberLabel: "เลขที่ใบเสร็จ",
+  merchantAddressLabel: "ที่อยู่ร้านค้า",
+  documentTypeLabel: "ประเภทเอกสาร",
+  detectedAsReceipt: "ตรวจพบเป็นใบเสร็จ",
+  detectedAsBankSlip: "ตรวจพบเป็นสลิปโอนเงิน",
 };
 
 export function getTranslations(lang: AppLanguage): Translations {

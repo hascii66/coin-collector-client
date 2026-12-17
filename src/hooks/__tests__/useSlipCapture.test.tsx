@@ -263,7 +263,9 @@ describe("slipConsentService, slipService & useSlipCapture", () => {
     });
     expect(hOnline.get().error).toBe(hOnline.t.slipUnavailableManual);
 
-    analyzeSpy.mockRejectedValueOnce(new SlipApiError("rate_limited", 429, "limit", 60));
+    analyzeSpy.mockRejectedValueOnce(
+      new SlipApiError("rate_limited", 429, "limit", 60),
+    );
     await act(async () => {
       await hOnline.get().analyze(SAMPLE_IMAGE);
     });
@@ -382,6 +384,10 @@ describe("slipConsentService, slipService & useSlipCapture", () => {
       preparedImg,
       "image/jpeg",
       expect.any(Number),
+      undefined,
+      "auto",
+      undefined,
+      "auto",
     );
     expect(h.get().step).toBe("preview");
 
@@ -390,6 +396,245 @@ describe("slipConsentService, slipService & useSlipCapture", () => {
     });
     expect(h.get().serviceDisabled).toBe(true);
     expect(h.get().error).toBe(h.t.slipUnavailableManual);
+    h.unmount();
+  });
+
+  it("supports tripContext by sending trip_id, mapping 403/409 errors, and forwarding suggested payer/category into applyToTransactionForm", async () => {
+    await slipConsentService.setConsent("accepted");
+    jest.spyOn(slipService, "downscaleImage").mockResolvedValue(SAMPLE_IMAGE);
+    const tripResp: SlipAnalyzeResponseDTO = {
+      ...SAMPLE_RESPONSE,
+      analysis: {
+        ...SAMPLE_RESPONSE.analysis,
+        currency: "JPY",
+        category_suggestion: "Food",
+        trip_category_suggestion: "Dining",
+        suggested_paid_by_email: "alice@example.com",
+      },
+    };
+    const analyzeSpy = jest
+      .spyOn(slipService, "analyzeSlip")
+      .mockResolvedValueOnce(tripResp)
+      .mockRejectedValueOnce(new SlipApiError("forbidden", 403, "not member"))
+      .mockRejectedValueOnce(new SlipApiError("trip_ended", 409, "trip ended"));
+
+    const h = mountSlipHook({
+      online: true,
+      userId: "user-alice",
+      tripContext: {
+        tripId: "trip-kyoto",
+        tripBaseCurrency: "JPY",
+        tripCategoryNames: ["Dining", "Transport"],
+        acceptedMemberEmails: ["alice@example.com", "bob@example.com"],
+      },
+    });
+
+    await act(async () => {
+      await h.get().analyze(SAMPLE_IMAGE);
+    });
+    expect(analyzeSpy).toHaveBeenCalledWith(
+      SAMPLE_IMAGE,
+      "image/jpeg",
+      expect.any(Number),
+      "trip-kyoto",
+      "auto",
+    );
+    expect(h.get().step).toBe("preview");
+
+    let draft: ReturnType<SlipCaptureViewModel["applyToTransactionForm"]> =
+      null;
+    act(() => {
+      draft = h.get().applyToTransactionForm({ paidByUserId: "user-alice" });
+    });
+    expect(draft).toMatchObject({
+      currency: "JPY",
+      tripCategorySuggestion: "Dining",
+      suggestedPaidByEmail: "alice@example.com",
+      paidByUserId: "user-alice",
+    });
+
+    await act(async () => {
+      await h.get().analyze(SAMPLE_IMAGE);
+    });
+    expect(h.get().error).toBe(h.t.notTripMember);
+
+    await act(async () => {
+      await h.get().analyze(SAMPLE_IMAGE);
+    });
+    expect(h.get().error).toBe(h.t.tripEndedNoNewTxn);
+    expect(window.localStorage.getItem("cc_offline_queue")).toBeNull();
+    h.unmount();
+  });
+
+  it("passes documentType (auto/slip/receipt) through useSlipCapture and slipService FormData", async () => {
+    await slipConsentService.setConsent("accepted");
+    jest.spyOn(slipService, "downscaleImage").mockResolvedValue(SAMPLE_IMAGE);
+    let capturedForm: FormData | null = null;
+    const multipartSpy = jest
+      .spyOn(apiClient, "apiRequestMultipart")
+      .mockImplementation(async (_path, form) => {
+        capturedForm = form;
+        return {
+          ...SAMPLE_RESPONSE,
+          analysis: {
+            ...SAMPLE_RESPONSE.analysis,
+            document_type: "receipt",
+            type: "expense",
+            receipt: {
+              subtotal: 200,
+              tax: 14,
+              tax_included: false,
+              line_items: [
+                { name: "Matcha", qty: 2, unit_price: 100, line_total: 200 },
+              ],
+              merchant_address: "123 Sukhumvit",
+              receipt_number: "R-001",
+            },
+          },
+        };
+      });
+
+    const h = mountSlipHook({ online: true, userId: "u-doc-type" });
+    expect(h.get().documentType).toBe("auto");
+
+    act(() => {
+      h.get().setDocumentType("receipt");
+    });
+    expect(h.get().documentType).toBe("receipt");
+
+    const blob = new Blob(["jpg"], { type: "image/jpeg" });
+    await act(async () => {
+      await h.get().analyze({
+        ...SAMPLE_IMAGE,
+        file: blob,
+      });
+    });
+
+    expect(multipartSpy).toHaveBeenCalledTimes(1);
+    expect((capturedForm as unknown as FormData).get("document_type")).toBe(
+      "receipt",
+    );
+    expect(h.get().result?.analysis.document_type).toBe("receipt");
+    expect(window.localStorage.getItem("cc_offline_queue")).toBeNull();
+    h.unmount();
+  });
+
+  it("supports tripContext by sending trip_id, mapping 403/409 errors, and forwarding suggested payer/category into applyToTransactionForm", async () => {
+    await slipConsentService.setConsent("accepted");
+    jest.spyOn(slipService, "downscaleImage").mockResolvedValue(SAMPLE_IMAGE);
+    const tripResp: SlipAnalyzeResponseDTO = {
+      ...SAMPLE_RESPONSE,
+      analysis: {
+        ...SAMPLE_RESPONSE.analysis,
+        currency: "JPY",
+        category_suggestion: "Food",
+        trip_category_suggestion: "Dining",
+        suggested_paid_by_email: "alice@example.com",
+      },
+    };
+    const analyzeSpy = jest
+      .spyOn(slipService, "analyzeSlip")
+      .mockResolvedValueOnce(tripResp)
+      .mockRejectedValueOnce(new SlipApiError("forbidden", 403, "not member"))
+      .mockRejectedValueOnce(new SlipApiError("trip_ended", 409, "trip ended"));
+
+    const h = mountSlipHook({
+      online: true,
+      userId: "user-alice",
+      tripContext: {
+        tripId: "trip-kyoto",
+        tripBaseCurrency: "JPY",
+        tripCategoryNames: ["Dining", "Transport"],
+        acceptedMemberEmails: ["alice@example.com", "bob@example.com"],
+      },
+    });
+
+    await act(async () => {
+      await h.get().analyze(SAMPLE_IMAGE);
+    });
+    expect(analyzeSpy).toHaveBeenCalledWith(
+      SAMPLE_IMAGE,
+      "image/jpeg",
+      expect.any(Number),
+      "trip-kyoto",
+    );
+    expect(h.get().step).toBe("preview");
+
+    let draft: ReturnType<SlipCaptureViewModel["applyToTransactionForm"]> =
+      null;
+    act(() => {
+      draft = h.get().applyToTransactionForm({ paidByUserId: "user-alice" });
+    });
+    expect(draft).toMatchObject({
+      currency: "JPY",
+      tripCategorySuggestion: "Dining",
+      suggestedPaidByEmail: "alice@example.com",
+      paidByUserId: "user-alice",
+    });
+
+    await act(async () => {
+      await h.get().analyze(SAMPLE_IMAGE);
+    });
+    expect(h.get().error).toBe(h.t.notTripMember);
+
+    await act(async () => {
+      await h.get().analyze(SAMPLE_IMAGE);
+    });
+    expect(h.get().error).toBe(h.t.tripEndedNoNewTxn);
+    expect(window.localStorage.getItem("cc_offline_queue")).toBeNull();
+    h.unmount();
+  });
+
+  it("passes documentType (auto/slip/receipt) through useSlipCapture and slipService FormData", async () => {
+    await slipConsentService.setConsent("accepted");
+    jest.spyOn(slipService, "downscaleImage").mockResolvedValue(SAMPLE_IMAGE);
+    let capturedForm: FormData | null = null;
+    const multipartSpy = jest
+      .spyOn(apiClient, "apiRequestMultipart")
+      .mockImplementation(async (_path, form) => {
+        capturedForm = form;
+        return {
+          ...SAMPLE_RESPONSE,
+          analysis: {
+            ...SAMPLE_RESPONSE.analysis,
+            document_type: "receipt",
+            type: "expense",
+            receipt: {
+              subtotal: 200,
+              tax: 14,
+              tax_included: false,
+              line_items: [
+                { name: "Matcha", qty: 2, unit_price: 100, line_total: 200 },
+              ],
+              merchant_address: "123 Sukhumvit",
+              receipt_number: "R-001",
+            },
+          },
+        };
+      });
+
+    const h = mountSlipHook({ online: true, userId: "u-doc-type" });
+    expect(h.get().documentType).toBe("auto");
+
+    act(() => {
+      h.get().setDocumentType("receipt");
+    });
+    expect(h.get().documentType).toBe("receipt");
+
+    const blob = new Blob(["jpg"], { type: "image/jpeg" });
+    await act(async () => {
+      await h.get().analyze({
+        ...SAMPLE_IMAGE,
+        file: blob,
+      });
+    });
+
+    expect(multipartSpy).toHaveBeenCalledTimes(1);
+    expect((capturedForm as unknown as FormData).get("document_type")).toBe(
+      "receipt",
+    );
+    expect(h.get().result?.analysis.document_type).toBe("receipt");
+    expect(window.localStorage.getItem("cc_offline_queue")).toBeNull();
     h.unmount();
   });
 });

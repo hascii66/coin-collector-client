@@ -14,6 +14,10 @@ import { DatePickerField } from "../components/DatePickerField";
 import { ImportSheet } from "../components/ImportSheet";
 import { InviteMemberSheet } from "../components/InviteMemberSheet";
 import { SkeletonRows } from "../components/SkeletonRows";
+import { SlipCaptureSheet } from "../components/SlipCaptureSheet";
+import { SlipConsentSheet } from "../components/SlipConsentSheet";
+import { SlipPreviewSheet } from "../components/SlipPreviewSheet";
+import { SlipPrivacyNoticeSheet } from "../components/SlipPrivacyNoticeSheet";
 import { TransactionFormModal } from "../components/TransactionFormModal";
 import { TransferOwnershipSheet } from "../components/TransferOwnershipSheet";
 import { TripBudgetFormSheet } from "../components/TripBudgetFormSheet";
@@ -26,12 +30,14 @@ import { useTripBudgets } from "../hooks/useTripBudgets";
 import { useDatePicker } from "../hooks/useDatePicker";
 import { useTripDetail } from "../hooks/useTripDetail";
 import { useImport } from "../hooks/useImport";
+import { useSlipCapture } from "../hooks/useSlipCapture";
 import { useTripExport } from "../hooks/useTripExport";
 import { useTripMembers } from "../hooks/useTripMembers";
 import { useTripOwnership } from "../hooks/useTripOwnership";
 import { useTripTransactions } from "../hooks/useTripTransactions";
 import { SUPPORTED_CURRENCIES, type AppLanguage } from "../types/settings";
-import type { CategoryDTO } from "../types/category";
+import type { CategoryDTO, UpsertCategoryRequestDTO } from "../types/category";
+import type { SlipTransactionDraft, SlipTripContext } from "../types/slip";
 import type {
   TripBudget,
   TripTransaction,
@@ -61,6 +67,7 @@ interface TripDetailViewProps {
   onBack: () => void;
   onTripChanged: () => void;
   onOpenQuickFx?: (from: string, to: string, amount?: number) => void;
+  onCreateCategory?: (input: UpsertCategoryRequestDTO) => Promise<boolean>;
 }
 
 export function TripDetailView({
@@ -75,6 +82,7 @@ export function TripDetailView({
   onBack,
   onTripChanged,
   onOpenQuickFx,
+  onCreateCategory,
 }: TripDetailViewProps) {
   const [activeTab, setActiveTab] = useState<TripTab>("transactions");
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -87,6 +95,7 @@ export function TripDetailView({
   const [confirmDeleteTrip, setConfirmDeleteTrip] = useState(false);
   const [txnModalOpen, setTxnModalOpen] = useState(false);
   const [editingTxn, setEditingTxn] = useState<TripTransaction | null>(null);
+  const [slipDraft, setSlipDraft] = useState<SlipTransactionDraft | null>(null);
   const [selectedTxn, setSelectedTxn] = useState<TripTransaction | null>(null);
   const [showCurrencyMenu, setShowCurrencyMenu] = useState(false);
 
@@ -109,6 +118,37 @@ export function TripDetailView({
 
   const trip = detailVm.detail;
   const isOwner = Boolean(trip && trip.owner_user_id === currentUserId);
+  const slipTripContext: SlipTripContext | null = React.useMemo(() => {
+    if (!trip) return null;
+    const catNames: string[] = [];
+    const seenCat = new Set<string>();
+    for (const c of categories) {
+      const name = c.name.trim();
+      const key = name.toLowerCase();
+      if (name && !seenCat.has(key)) {
+        seenCat.add(key);
+        catNames.push(name);
+      }
+    }
+    const acceptedEmails = (trip.members || [])
+      .filter((m) => m.status === "accepted" && !m.left_at && m.invited_email)
+      .map((m) => String(m.invited_email).trim());
+    return {
+      tripId: trip.id,
+      tripBaseCurrency: trip.base_currency,
+      tripCategoryNames: catNames,
+      acceptedMemberEmails: acceptedEmails,
+    };
+  }, [categories, trip]);
+  const slipVm = useSlipCapture(t, {
+    userId: currentUserId,
+    tripContext: slipTripContext,
+    onFallbackToManual: () => {
+      setEditingTxn(null);
+      setSlipDraft(null);
+      setTxnModalOpen(true);
+    },
+  });
   const exportVm = useTripExport(tripId, t, trip?.start_date);
   const importVm = useImport({ tripId }, t, {
     onSuccess: handleMutated,
@@ -647,17 +687,30 @@ export function TripDetailView({
                   <Feather name="x" size={16} color={theme.textSecondary} />
                 </Pressable>
               )}
-              {isDesktop && detailVm.canAddTransactions && (
-                <AppButton
-                  label={t.newTransaction}
-                  icon="plus"
-                  size="sm"
-                  theme={theme}
-                  onPress={() => {
-                    setEditingTxn(null);
-                    setTxnModalOpen(true);
-                  }}
-                />
+              {detailVm.canAddTransactions && (
+                <View style={styles.tripTxnHeaderActions}>
+                  <AppButton
+                    label={t.scanSlipTrip}
+                    icon="camera"
+                    variant="soft"
+                    size="sm"
+                    theme={theme}
+                    onPress={() => void slipVm.openCapture()}
+                  />
+                  {isDesktop && (
+                    <AppButton
+                      label={t.newTransaction}
+                      icon="plus"
+                      size="sm"
+                      theme={theme}
+                      onPress={() => {
+                        setEditingTxn(null);
+                        setSlipDraft(null);
+                        setTxnModalOpen(true);
+                      }}
+                    />
+                  )}
+                </View>
               )}
             </View>
 
@@ -1927,6 +1980,8 @@ export function TripDetailView({
         onClose={() => {
           setTxnModalOpen(false);
           setEditingTxn(null);
+          setSlipDraft(null);
+          slipVm.clearDeclinedNotice();
         }}
         tripMode
         tripEnded={!detailVm.canAddTransactions}
@@ -1935,6 +1990,13 @@ export function TripDetailView({
         tripMembers={activeMembers}
         recorderUserId={currentUserId}
         editingTripTxn={editingTxn}
+        slipDraft={slipDraft}
+        slipDeclinedNotice={slipVm.declinedManualNotice}
+        onScanSlip={() => {
+          setTxnModalOpen(false);
+          void slipVm.openCapture();
+        }}
+        onEnableSlipAi={slipVm.openConsentSheet}
         onSubmitTrip={handleSubmitTxn}
         onDelete={
           editingTxn
@@ -1963,6 +2025,59 @@ export function TripDetailView({
           Boolean(await ownershipVm.transferOwnership(newOwnerId))
         }
       />
+
+      {detailVm.canAddTransactions && (
+        <>
+          <SlipCaptureSheet vm={slipVm} theme={theme} t={t} />
+          <SlipConsentSheet
+            visible={slipVm.consentSheetOpen}
+            theme={theme}
+            t={t}
+            onAccept={() => void slipVm.acceptConsent()}
+            onDecline={() => void slipVm.declineConsent()}
+            onLearnMore={slipVm.openPrivacyNotice}
+            onClose={slipVm.closeConsentSheet}
+          />
+          <SlipPrivacyNoticeSheet
+            visible={slipVm.privacyNoticeOpen}
+            theme={theme}
+            t={t}
+            onClose={slipVm.closePrivacyNotice}
+          />
+          <SlipPreviewSheet
+            visible={slipVm.step === "preview"}
+            analysis={slipVm.result?.analysis ?? null}
+            model={slipVm.result?.model}
+            cached={slipVm.result?.cached}
+            categories={categories}
+            tripMode
+            tripMembers={acceptedMembers}
+            recorderUserId={currentUserId}
+            theme={theme}
+            t={t}
+            onApply={(draft) => {
+              const applied = slipVm.applyToTransactionForm(draft);
+              setEditingTxn(null);
+              setSlipDraft(applied);
+              setTxnModalOpen(true);
+            }}
+            onEditManually={slipVm.enterManually}
+            onRetry={() => void slipVm.retry()}
+            onCancel={slipVm.reset}
+            onCreateCategory={
+              onCreateCategory
+                ? (name, type) =>
+                    onCreateCategory({
+                      name,
+                      type,
+                      icon: "tag",
+                      color: "#85CCD1",
+                    })
+                : undefined
+            }
+          />
+        </>
+      )}
 
       <TripBudgetFormSheet
         visible={budgetSheetOpen}
@@ -2284,6 +2399,11 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   settleAmt: { fontSize: 13, fontWeight: "700" },
+  tripTxnHeaderActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
   fab: {
     position: "absolute",
     right: 18,

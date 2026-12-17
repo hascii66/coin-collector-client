@@ -4,7 +4,8 @@ import type { SlipConsentState } from "../types/slip";
 
 export const SLIP_CONSENT_STORAGE_KEY = "cc_slip_ai_consent_v1";
 export const SLIP_RATE_LIMIT_STORAGE_KEY = "cc_slip_rate_limit_v1";
-export const SLIP_CONSENT_VERSION = 1;
+// Bumped to 2 when notice expanded from personal-only to cover both personal and shared trips.
+export const SLIP_CONSENT_VERSION = 2;
 
 interface StoredSlipConsent {
   state: "accepted" | "declined";

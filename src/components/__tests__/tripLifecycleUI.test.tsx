@@ -210,6 +210,7 @@ describe("Phase A Trip Lifecycle UI", () => {
     expect(text).toContain(t.tripEndedBadge);
     expect(text).toContain(t.tripEndedNoNewTxn);
     expect(text).not.toContain(t.inviteMember);
+    expect(text).not.toContain(t.scanSlipTrip);
 
     const fab = container.querySelector(
       'button:has([data-icon="plus"])',

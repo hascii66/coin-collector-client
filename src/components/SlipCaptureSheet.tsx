@@ -9,10 +9,11 @@ import {
 } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 import type { SlipCaptureViewModel } from "../hooks/useSlipCapture";
+import type { SlipDocumentTypeOption } from "../types/slip";
 import type { Translations } from "../utils/i18n";
 import type { ThemePalette } from "../utils/theme";
 import { BottomSheet } from "./BottomSheet";
-import { AppButton, AppCard } from "./common";
+import { AppButton, AppCard, AppChip } from "./common";
 
 interface SlipCaptureSheetProps {
   vm: SlipCaptureViewModel;
@@ -42,10 +43,16 @@ export function SlipCaptureSheet({ vm, theme, t }: SlipCaptureSheetProps) {
   const pickDisabled = !vm.isOnline || vm.serviceDisabled;
   const analyzeDisabled = !vm.isOnline || rateLimited;
 
+  const docTypeOptions: { value: SlipDocumentTypeOption; label: string }[] = [
+    { value: "auto", label: t.docTypeAuto },
+    { value: "slip", label: t.docTypeSlip },
+    { value: "receipt", label: t.docTypeReceipt },
+  ];
+
   return (
     <BottomSheet
       visible={visible}
-      title={t.scanSlip}
+      title={t.scanSlipOrReceipt}
       closeLabel={t.cancel}
       theme={theme}
       onClose={vm.reset}
@@ -106,6 +113,23 @@ export function SlipCaptureSheet({ vm, theme, t }: SlipCaptureSheetProps) {
         </View>
       ) : (
         <View style={styles.body}>
+          <View style={styles.docTypeSection}>
+            <Text style={[styles.docTypeLabel, { color: theme.textSecondary }]}>
+              {t.documentTypeLabel}
+            </Text>
+            <View style={styles.docTypeChips}>
+              {docTypeOptions.map((opt) => (
+                <AppChip
+                  key={opt.value}
+                  label={opt.label}
+                  active={vm.documentType === opt.value}
+                  theme={theme}
+                  onPress={() => vm.setDocumentType(opt.value)}
+                />
+              ))}
+            </View>
+          </View>
+
           {vm.selectedImage ? (
             <AppCard theme={theme} style={styles.thumbCard}>
               {vm.selectedImage.previewUrl ? (
@@ -257,6 +281,18 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   pickerButtons: {
+    gap: 8,
+  },
+  docTypeSection: {
+    gap: 6,
+  },
+  docTypeLabel: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  docTypeChips: {
+    flexDirection: "row",
+    flexWrap: "wrap",
     gap: 8,
   },
   privacyLink: {

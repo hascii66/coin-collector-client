@@ -234,18 +234,33 @@ export function TransactionFormModal({
         setNote(editingTripTxn.note);
         fx.clearError();
       } else {
-        setType("expense");
-        setAmount("");
-        setTxCurrency(txBase);
-        setShowCurrencyPicker(false);
+        const draft = txAccountForm.resolvedSlip;
+        const initCurr = draft?.currency || txBase;
+        setType(draft?.type ?? "expense");
+        setAmount(draft?.amount ?? "");
+        setTxCurrency(initCurr);
+        setShowCurrencyPicker(initCurr !== txBase);
         setShowCustomCategory(false);
         setExchangeRate("1");
-        setSelectedCategoryId("");
-        setCategory("");
-        setPaidByUserId(recorderUserId || acceptedMembers[0]?.user_id || "");
-        setDate(getTodayISO());
-        setNote("");
+        setSelectedCategoryId(draft?.matchedCategory?.id ?? "");
+        setCategory(draft?.matchedCategory?.name ?? "");
+        setPaidByUserId(
+          slipDraft?.paidByUserId ||
+            recorderUserId ||
+            acceptedMembers[0]?.user_id ||
+            "",
+        );
+        setDate(draft?.date || getTodayISO());
+        setNote(draft?.note ?? "");
         fx.clearError();
+        if (initCurr !== txBase) {
+          const lookupFn = onLookupTripRate
+            ? onLookupTripRate(initCurr, txBase)
+            : fx.lookup(initCurr, txBase);
+          void lookupFn.then((r) => {
+            if (r !== null) setExchangeRate(String(Number(r.toFixed(6))));
+          });
+        }
       }
       return;
     }
@@ -607,27 +622,26 @@ export function TransactionFormModal({
           <Text style={[styles.tripBannerSub, { color: theme.textSecondary }]}>
             {t.tripFormContextNote}
           </Text>
-          <Text style={[styles.tripBannerSub, { color: theme.textMuted }]}>
-            {t.slipPersonalOnlyNote}
-          </Text>
         </View>
       )}
 
-      {!recurringMode && !tripMode && !editing && onScanSlip && (
-        <View style={styles.slipEntryRow}>
-          <AppButton
-            label={t.scanSlip}
-            icon="camera"
-            variant="soft"
-            size="md"
-            fullWidth
-            theme={theme}
-            onPress={onScanSlip}
-          />
-        </View>
-      )}
+      {!recurringMode &&
+        ((!tripMode && !editing) || (tripMode && !tripEnded && !editingTripTxn)) &&
+        onScanSlip && (
+          <View style={styles.slipEntryRow}>
+            <AppButton
+              label={tripMode ? t.scanSlipTrip : t.scanSlip}
+              icon="camera"
+              variant="soft"
+              size="md"
+              fullWidth
+              theme={theme}
+              onPress={onScanSlip}
+            />
+          </View>
+        )}
 
-      {!recurringMode && !tripMode && slipDeclinedNotice && (
+      {!recurringMode && (!tripMode || !tripEnded) && slipDeclinedNotice && (
         <View
           style={[
             styles.infoNoteBox,
