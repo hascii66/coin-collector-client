@@ -99,5 +99,16 @@ export function resolveTheme(
   return systemScheme === "dark" ? DARK_THEME : LIGHT_THEME;
 }
 
-export const pressFeedback = (pressed: boolean) =>
-  pressed ? ({ opacity: 0.72, transform: [{ scale: 0.97 }] } as const) : null;
+const IS_WEB = typeof window !== "undefined" && typeof document !== "undefined";
+
+export const pressFeedback = (pressed: boolean) => ({
+  opacity: pressed ? 0.8 : 1,
+  transform: [{ scale: pressed ? 0.94 : 1 }],
+  ...(IS_WEB
+    ? ({
+        transitionProperty: "transform, opacity, background-color, border-color",
+        transitionDuration: "160ms",
+        transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
+      } as const)
+    : null),
+});

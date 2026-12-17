@@ -1,12 +1,12 @@
 import React from "react";
 import {
-  Pressable,
   StyleSheet,
   Text,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
-import { pressFeedback, type ThemePalette } from "../../utils/theme";
+import type { ThemePalette } from "../../utils/theme";
+import { AnimatedPressable, usePressScale } from "./usePressScale";
 
 export interface AppChipProps {
   label: string;
@@ -25,20 +25,26 @@ export function AppChip({
   disabled = false,
   style,
 }: AppChipProps) {
+  const { pressed, scale, onPressIn, onPressOut } = usePressScale(
+    disabled,
+    0.94,
+  );
   return (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      style={[
         styles.chip,
         {
           backgroundColor: active ? theme.actionSoft : theme.surface,
           borderColor: active ? theme.actionInk : theme.border,
-          opacity: disabled ? 0.6 : 1,
+          opacity: disabled ? 0.6 : pressed ? 0.85 : 1,
+          transform: [{ scale }],
         },
-        !disabled && pressFeedback(pressed),
         style,
       ]}
     >
@@ -50,7 +56,7 @@ export function AppChip({
       >
         {label}
       </Text>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 

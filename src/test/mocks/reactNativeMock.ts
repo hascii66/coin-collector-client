@@ -68,6 +68,8 @@ export const Pressable = ({
   children,
   onPress,
   onLongPress,
+  onPressIn,
+  onPressOut,
   disabled,
   ...rest
 }: any) =>
@@ -77,6 +79,9 @@ export const Pressable = ({
       ...domProps(rest),
       disabled,
       onClick: disabled ? undefined : onPress,
+      onMouseDown: disabled ? undefined : onPressIn,
+      onMouseUp: disabled ? undefined : onPressOut,
+      onMouseLeave: disabled ? undefined : onPressOut,
       onContextMenu: disabled ? undefined : onLongPress,
     },
     typeof children === "function" ? children({ pressed: false }) : children,
@@ -121,6 +126,7 @@ export const Animated = {
   Value: MockAnimatedValue,
   View: ({ children, ...rest }: any) =>
     React.createElement("div", domProps(rest), children),
+  createAnimatedComponent: (Comp: any) => Comp,
   timing: noopAnim,
   spring: noopAnim,
   parallel: noopAnim,

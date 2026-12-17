@@ -1,6 +1,5 @@
 import React from "react";
 import {
-  Pressable,
   StyleSheet,
   Text,
   type StyleProp,
@@ -8,7 +7,8 @@ import {
   type ViewStyle,
 } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
-import { pressFeedback, type ThemePalette } from "../../utils/theme";
+import type { ThemePalette } from "../../utils/theme";
+import { AnimatedPressable, usePressScale } from "./usePressScale";
 
 export type AppButtonVariant =
   | "primary"
@@ -61,6 +61,10 @@ export function AppButton({
 }: AppButtonProps) {
   const isDisabled = disabled || loading;
   const dims = SIZE_STYLES[size];
+  const { pressed, scale, onPressIn, onPressOut } = usePressScale(
+    isDisabled,
+    0.94,
+  );
 
   const palette = (() => {
     switch (variant) {
@@ -98,12 +102,14 @@ export function AppButton({
   })();
 
   return (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       disabled={isDisabled}
       onPress={onPress}
-      style={({ pressed }) => [
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      style={[
         styles.base,
         {
           backgroundColor:
@@ -122,10 +128,10 @@ export function AppButton({
           paddingVertical: dims.pv,
           paddingHorizontal: dims.ph,
           borderRadius: dims.radius,
-          opacity: isDisabled ? 0.6 : 1,
+          opacity: isDisabled ? 0.6 : pressed ? 0.86 : 1,
+          transform: [{ scale }],
         },
         fullWidth && styles.fullWidth,
-        !isDisabled && pressFeedback(pressed),
         style,
       ]}
     >
@@ -141,7 +147,7 @@ export function AppButton({
       >
         {label}
       </Text>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 

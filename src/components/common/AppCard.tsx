@@ -1,12 +1,12 @@
 import React from "react";
 import {
-  Pressable,
   StyleSheet,
   View,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
-import { pressFeedback, type ThemePalette } from "../../utils/theme";
+import type { ThemePalette } from "../../utils/theme";
+import { AnimatedPressable, usePressScale } from "./usePressScale";
 
 export interface AppCardProps {
   children: React.ReactNode;
@@ -25,6 +25,7 @@ export function AppCard({
   accessibilityLabel,
   style,
 }: AppCardProps) {
+  const { pressed, scale, onPressIn, onPressOut } = usePressScale(!onPress, 0.97);
   const baseStyle = [
     styles.card,
     padded && styles.padded,
@@ -34,18 +35,20 @@ export function AppCard({
 
   if (onPress) {
     return (
-      <Pressable
+      <AnimatedPressable
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
         onPress={onPress}
-        style={({ pressed }) => [
+        onPressIn={onPressIn}
+        onPressOut={onPressOut}
+        style={[
           ...baseStyle,
           pressed && { backgroundColor: theme.surface },
-          pressFeedback(pressed),
+          { transform: [{ scale }] },
         ]}
       >
         {children}
-      </Pressable>
+      </AnimatedPressable>
     );
   }
 

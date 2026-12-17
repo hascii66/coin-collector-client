@@ -10,7 +10,7 @@ import {
 import Feather from "@expo/vector-icons/Feather";
 import { AppButton } from "./common";
 import type { Translations } from "../utils/i18n";
-import type { ThemePalette } from "../utils/theme";
+import { pressFeedback, type ThemePalette } from "../utils/theme";
 
 const APP_ICON = require("../../assets/icon.png");
 
@@ -107,6 +107,7 @@ export function NavigationShell({
                     styles.desktopNavItem,
                     isActive && { backgroundColor: theme.actionSoft },
                     pressed && !isActive && { backgroundColor: theme.surface },
+                    pressFeedback(pressed),
                   ]}
                 >
                   <Feather
@@ -170,7 +171,7 @@ export function NavigationShell({
             accessibilityRole="tab"
             accessibilityState={{ selected: isActive }}
             onPress={() => onSelect(item.key)}
-            style={styles.mobileTab}
+            style={({ pressed }) => [styles.mobileTab, pressFeedback(pressed)]}
           >
             <Feather
               name={item.icon}
@@ -200,8 +201,8 @@ export function NavigationShell({
             {
               backgroundColor: theme.lucky,
               shadowColor: "#000000",
-              transform: [{ scale: pressed ? 0.95 : 1 }],
             },
+            pressFeedback(pressed),
           ]}
         >
           <Feather name="plus" size={24} color={theme.luckyText} />
@@ -216,7 +217,7 @@ export function NavigationShell({
             accessibilityRole="tab"
             accessibilityState={{ selected: isActive }}
             onPress={() => onSelect(item.key)}
-            style={styles.mobileTab}
+            style={({ pressed }) => [styles.mobileTab, pressFeedback(pressed)]}
           >
             <Feather
               name={item.icon}
