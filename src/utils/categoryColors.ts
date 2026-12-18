@@ -1,18 +1,26 @@
 import type { TransactionType } from "../types/transaction";
 
 export const CATEGORY_COLOR_PRESETS: string[] = [
-  "#D97706", // Amber — Food & Dining
-  "#059669", // Emerald — Groceries
-  "#2563EB", // Royal Blue — Transport
-  "#E11D48", // Rose — Bills & Utilities
-  "#7C3AED", // Violet — Shopping
-  "#0D9488", // Teal — Housing
-  "#DC2626", // Crimson — Health
-  "#EA580C", // Orange — Entertainment
-  "#157347", // Forest — Salary
-  "#0891B2", // Cyan — Freelance
-  "#DB2777", // Magenta — Gift
-  "#4F46E5", // Indigo — Education / Other
+  "#DC2626", // Crimson
+  "#9E1B32", // Carmine Red
+  "#E11D48", // Rose
+  "#EA580C", // Orange
+  "#D97706", // Amber
+  "#CA8A04", // Gold
+  "#65A30D", // Lime
+  "#157347", // Forest
+  "#059669", // Emerald
+  "#0D9488", // Teal
+  "#1B7A82", // Deep Aqua
+  "#0891B2", // Cyan
+  "#0284C7", // Sky
+  "#2563EB", // Royal Blue
+  "#4F46E5", // Indigo
+  "#7C3AED", // Violet
+  "#9333EA", // Purple
+  "#C026D3", // Fuchsia
+  "#DB2777", // Magenta
+  "#475569", // Slate
 ];
 
 const HEX_RE = /^#[0-9A-Fa-f]{6}$/;
@@ -21,6 +29,7 @@ const ICON_DEFAULT_COLORS: Record<string, string> = {
   utensils: "#D97706",
   coffee: "#D97706",
   "shopping-cart": "#059669",
+  car: "#2563EB",
   navigation: "#2563EB",
   zap: "#E11D48",
   "shopping-bag": "#7C3AED",

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, Text, TextInput, View } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 import {
   ACCOUNT_KINDS,
@@ -10,9 +10,9 @@ import {
 import { SUPPORTED_CURRENCIES } from "../types/settings";
 import { CATEGORY_COLOR_PRESETS } from "../utils/categoryColors";
 import type { Translations } from "../utils/i18n";
-import { pressFeedback, type ThemePalette } from "../utils/theme";
+import type { ThemePalette } from "../utils/theme";
 import { BottomSheet } from "./BottomSheet";
-import { AppButton, AppChip } from "./common";
+import { AppButton, AppChip, ColorPickerRow } from "./common";
 
 interface AccountFormSheetProps {
   visible: boolean;
@@ -224,29 +224,12 @@ export function AccountFormSheet({
           <Text style={[styles.label, { color: theme.textSecondary }]}>
             {t.colorLabel}
           </Text>
-          <View style={styles.colorRow}>
-            {CATEGORY_COLOR_PRESETS.map((hex) => {
-              const active = color.toUpperCase() === hex.toUpperCase();
-              return (
-                <Pressable
-                  key={hex}
-                  accessibilityRole="button"
-                  accessibilityLabel={hex}
-                  onPress={() => setColor(hex)}
-                  style={({ pressed }) => [
-                    styles.swatch,
-                    {
-                      backgroundColor: hex,
-                      borderColor: active ? theme.text : "transparent",
-                    },
-                    pressFeedback(pressed),
-                  ]}
-                >
-                  {active && <Feather name="check" size={14} color="#FFFFFF" />}
-                </Pressable>
-              );
-            })}
-          </View>
+          <ColorPickerRow
+            value={color}
+            onChange={setColor}
+            theme={theme}
+            customLabel={t.customColor}
+          />
         </View>
 
         {(!editing || !editing.is_default) && (
@@ -293,15 +276,6 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  colorRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  swatch: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    borderWidth: 2,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   footerRow: { flexDirection: "row", gap: 10 },
   footerBtn: { flex: 1 },
   errorBox: {

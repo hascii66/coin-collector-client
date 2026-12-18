@@ -166,6 +166,7 @@ export interface Translations {
   syncRetry: string;
   syncDroppedToast: string;
   colorLabel: string;
+  customColor: string;
   insightSavedPrefix: string;
   insightSavedSuffix: string;
   insightOverspentPrefix: string;
@@ -681,6 +682,7 @@ const EN: Translations = {
   syncRetry: "Retry",
   syncDroppedToast: "Dropped invalid offline change",
   colorLabel: "Color",
+  customColor: "Custom color",
   insightSavedPrefix: "Saved",
   insightSavedSuffix: "of income this cycle",
   insightOverspentPrefix: "Over income by",
@@ -1216,6 +1218,7 @@ const TH: Translations = {
   syncRetry: "ลองใหม่",
   syncDroppedToast: "ลบรายการออฟไลน์ที่ไม่ถูกต้องออกแล้ว",
   colorLabel: "สีหมวดหมู่",
+  customColor: "เลือกสีเอง",
   insightSavedPrefix: "ออมได้",
   insightSavedSuffix: "ของรายรับในรอบนี้",
   insightOverspentPrefix: "ใช้จ่ายเกินรายรับ",

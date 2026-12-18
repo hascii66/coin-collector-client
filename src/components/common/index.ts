@@ -6,4 +6,5 @@ export {
   type BrandCoinBadgeProps,
   type BrandCoinBadgeSize,
 } from "./BrandCoinBadge";
+export { ColorPickerRow, type ColorPickerRowProps } from "./ColorPickerRow";
 export { installWebPressFeedback } from "./usePressScale";

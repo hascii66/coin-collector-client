@@ -13,6 +13,7 @@ import {
   CategoryIcon,
   type CategoryIconName,
 } from "../components/CategoryIcon";
+import { ColorPickerRow } from "../components/common";
 import { SkeletonRows } from "../components/SkeletonRows";
 import {
   CATEGORY_COLOR_PRESETS,
@@ -192,28 +193,12 @@ export function CategoriesView({
           <Text style={[styles.smallLabel, { color: theme.textSecondary }]}>
             {t.colorLabel}
           </Text>
-          <View style={styles.colorRow}>
-            {CATEGORY_COLOR_PRESETS.map((hex) => {
-              const active = color.toUpperCase() === hex.toUpperCase();
-              return (
-                <Pressable
-                  key={hex}
-                  accessibilityRole="button"
-                  accessibilityLabel={hex}
-                  onPress={() => setColor(hex)}
-                  style={[
-                    styles.colorSwatch,
-                    {
-                      backgroundColor: hex,
-                      borderColor: active ? theme.text : "transparent",
-                    },
-                  ]}
-                >
-                  {active && <Feather name="check" size={14} color="#FFFFFF" />}
-                </Pressable>
-              );
-            })}
-          </View>
+          <ColorPickerRow
+            value={color}
+            onChange={setColor}
+            theme={theme}
+            customLabel={t.customColor}
+          />
         </View>
 
         <View style={styles.formActions}>

@@ -1,6 +1,12 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
-import { AppButton, AppCard, AppChip } from "../index";
+import { AppButton, AppCard, AppChip, ColorPickerRow } from "../index";
+import {
+  CATEGORY_ICON_PRESETS,
+  CategoryIcon,
+  resolveCategoryIcon,
+} from "../../CategoryIcon";
+import { CATEGORY_COLOR_PRESETS } from "../../../utils/categoryColors";
 import { DARK_THEME, LIGHT_THEME } from "../../../utils/theme";
 
 jest.mock("@expo/vector-icons/Feather", () => {
@@ -134,6 +140,61 @@ describe("Common UI Components (AppButton, AppChip, AppCard)", () => {
       container.querySelector("button")?.click();
     });
     expect(onPress).toHaveBeenCalledTimes(1);
+    act(() => root.unmount());
+  });
+
+  it("CategoryIcon supports car preset SVG and resolves car/fuel names", () => {
+    expect(CATEGORY_ICON_PRESETS).toContain("car");
+    expect(resolveCategoryIcon("car", "", "expense")).toBe("car");
+    expect(resolveCategoryIcon(undefined, "Car Fuel", "expense")).toBe("car");
+    expect(resolveCategoryIcon(undefined, "น้ำมันรถ", "expense")).toBe("car");
+
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    act(() => {
+      root.render(
+        React.createElement(CategoryIcon, {
+          icon: "car",
+          categoryName: "Car",
+          type: "expense",
+          color: "#2563EB",
+        }),
+      );
+    });
+    expect(container.querySelector("svg")).not.toBeNull();
+    expect(container.querySelectorAll("path").length).toBeGreaterThanOrEqual(4);
+    act(() => root.unmount());
+  });
+
+  it("ColorPickerRow renders expanded presets and custom circle color input", () => {
+    expect(CATEGORY_COLOR_PRESETS.length).toBeGreaterThanOrEqual(20);
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    const onChange = jest.fn();
+
+    act(() => {
+      root.render(
+        React.createElement(ColorPickerRow, {
+          value: "#123456",
+          onChange,
+          theme: LIGHT_THEME,
+          customLabel: "Custom color",
+        }),
+      );
+    });
+
+    expect(container.textContent).toContain("#123456");
+    const colorInput = container.querySelector(
+      'input[type="color"]',
+    ) as HTMLInputElement;
+    expect(colorInput).not.toBeNull();
+
+    // Selecting a preset invokes onChange with uppercase hex
+    const firstPresetBtn = container.querySelector("button") as HTMLButtonElement;
+    act(() => {
+      firstPresetBtn.click();
+    });
+    expect(onChange).toHaveBeenCalledWith(CATEGORY_COLOR_PRESETS[0]);
     act(() => root.unmount());
   });
 });
