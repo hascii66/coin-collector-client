@@ -238,6 +238,7 @@ export interface Translations {
   realtimePolling: string;
   realtimeOffline: string;
   aboutSection: string;
+  appVersionLabel: string;
   tripsLimitationsTitle: string;
   tripsLimitationsBody: string;
   newTripTransaction: string;
@@ -755,6 +756,7 @@ const EN: Translations = {
   realtimePolling: "Polling",
   realtimeOffline: "Offline",
   aboutSection: "About",
+  appVersionLabel: "Version",
   tripsLimitationsTitle: "Shared Trips Limitations",
   tripsLimitationsBody:
     "Owners must transfer ownership before leaving when other accepted members remain. Email invites, split/settle-up, and recurring trip rules are out of scope.",
@@ -1290,6 +1292,7 @@ const TH: Translations = {
   realtimePolling: "อัปเดตอัตโนมัติ",
   realtimeOffline: "ออฟไลน์",
   aboutSection: "เกี่ยวกับ",
+  appVersionLabel: "เวอร์ชัน",
   tripsLimitationsTitle: "ข้อจำกัดของทริปร่วมกัน",
   tripsLimitationsBody:
     "เจ้าของทริปต้องโอนสิทธิ์ก่อนออกหากยังมีสมาชิกอื่นอยู่ ยังไม่รองรับการส่งอีเมล การหารบิล/เคลียร์ยอด และรายการเกิดซ้ำในทริป",

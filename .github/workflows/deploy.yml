@@ -46,6 +46,8 @@ jobs:
           EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
           EXPO_PUBLIC_API_BASE_URL: ${{ secrets.EXPO_PUBLIC_API_BASE_URL }}
           EXPO_PUBLIC_BASE_URL: /${{ github.event.repository.name }}
+          EXPO_PUBLIC_APP_BUILD: ${{ github.run_number }}
+          EXPO_PUBLIC_APP_COMMIT: ${{ github.sha }}
         run: |
           npm run export:web
           touch dist/.nojekyll

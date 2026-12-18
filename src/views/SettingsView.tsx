@@ -18,6 +18,7 @@ import { useImport } from "../hooks/useImport";
 import type { SettingsViewModel } from "../hooks/useSettingsViewModel";
 import type { SlipCaptureViewModel } from "../hooks/useSlipCapture";
 import type { LockMode } from "../types/lock";
+import { getAppVersionDisplay } from "../utils/appVersion";
 import { LOCK_AFTER_OPTIONS } from "../utils/lockConstants";
 
 interface SettingsViewProps {
@@ -728,6 +729,21 @@ export function SettingsView({
             <Text style={[styles.sectionTitle, { color: theme.text }]}>
               {t.aboutSection}
             </Text>
+            <View
+              style={[styles.versionRow, { borderBottomColor: theme.border }]}
+            >
+              <Text style={[styles.versionLabel, { color: theme.textSecondary }]}>
+                {t.appVersionLabel}
+              </Text>
+              <Text
+                style={[
+                  styles.versionValue,
+                  { color: theme.text, fontVariant: ["tabular-nums"] },
+                ]}
+              >
+                {getAppVersionDisplay()}
+              </Text>
+            </View>
             <Text style={[styles.pickerValue, { color: theme.text }]}>
               {t.tripsLimitationsTitle}
             </Text>
@@ -975,4 +991,13 @@ const styles = StyleSheet.create({
   },
   signOutText: { fontSize: 14, fontWeight: "700" },
   securityActionsRow: { flexDirection: "row", gap: 8 },
+  versionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+  },
+  versionLabel: { fontSize: 14, fontWeight: "600" },
+  versionValue: { fontSize: 14, fontWeight: "700" },
 });

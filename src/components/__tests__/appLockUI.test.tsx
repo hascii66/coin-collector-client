@@ -5,6 +5,7 @@ import { SettingsView } from "../../views/SettingsView";
 import type { AppLockViewModel } from "../../hooks/useAppLock";
 import type { SettingsViewModel } from "../../hooks/useSettingsViewModel";
 import { DEFAULT_LOCK_SETTINGS } from "../../utils/lockConstants";
+import { formatAppVersion } from "../../utils/appVersion";
 import { getTranslations } from "../../utils/i18n";
 import { LIGHT_THEME } from "../../utils/theme";
 
@@ -186,6 +187,13 @@ describe("Phase 1 App Lock UI (LockScreen + SettingsView Security)", () => {
 
     expect(container.textContent).toContain(t.securitySection);
     expect(container.textContent).toContain(t.lockModeLabel);
+    expect(container.textContent).toContain(t.appVersionLabel);
+    expect(container.textContent).toContain("v1.0.0");
+    expect(formatAppVersion("1.0.0", "319cac49d80dfe1a", "42")).toBe(
+      "v1.0.42 (319cac4)",
+    );
+    expect(formatAppVersion("1.2.0", undefined, "7")).toBe("v1.2.7");
+    expect(formatAppVersion("1.0.0")).toBe("v1.0.0");
 
     // Clicking PIN mode when no PIN hash -> opens PinSetupSheet
     const pinChip = Array.from(container.querySelectorAll("button")).find(
