@@ -33,28 +33,38 @@ export function BottomSheet({
 }: BottomSheetProps) {
   const resolvedCloseLabel = closeLabel ?? title;
   const sheetRef = useRef<React.ComponentRef<typeof View> | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
-  // Move focus into the sheet on Web open and trap Tab navigation inside it.
+  // Move focus into the sheet on Web open only (never on parent re-renders) and trap Tab inside it.
   useEffect(() => {
     if (!visible || Platform.OS !== "web" || typeof document === "undefined") {
       return;
     }
     const previouslyFocused = document.activeElement as HTMLElement | null;
     const node = sheetRef.current as unknown as HTMLElement | null;
-    if (node && typeof node.focus === "function") {
-      node.focus();
+    if (
+      node &&
+      typeof node.focus === "function" &&
+      (!document.activeElement || !node.contains(document.activeElement))
+    ) {
+      node.focus({ preventScroll: true });
     }
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        onClose();
+        onCloseRef.current();
         return;
       }
-      if (e.key !== "Tab" || !node || typeof node.querySelectorAll !== "function") {
+      if (
+        e.key !== "Tab" ||
+        !node ||
+        typeof node.querySelectorAll !== "function"
+      ) {
         return;
       }
       const focusable = Array.from(
         node.querySelectorAll<HTMLElement>(
-          'button:not([disabled]),[role="button"]:not([aria-disabled="true"]),input:not([disabled]),[tabindex]:not([tabindex="-1"])',
+          'button:not([disabled]),[role="button"]:not([aria-disabled="true"]),input:not([disabled]),textarea:not([disabled]),select:not([disabled]),a[href],[tabindex]:not([tabindex="-1"])',
         ),
       );
       if (focusable.length === 0) return;
@@ -71,11 +81,15 @@ export function BottomSheet({
     document.addEventListener("keydown", onKeyDown);
     return () => {
       document.removeEventListener("keydown", onKeyDown);
-      if (previouslyFocused && typeof previouslyFocused.focus === "function") {
-        previouslyFocused.focus();
+      if (
+        previouslyFocused &&
+        previouslyFocused !== document.body &&
+        typeof previouslyFocused.focus === "function"
+      ) {
+        previouslyFocused.focus({ preventScroll: true });
       }
     };
-  }, [onClose, visible]);
+  }, [visible]);
 
   return (
     <Modal

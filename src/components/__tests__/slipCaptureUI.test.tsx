@@ -840,4 +840,73 @@ describe("Slip AI Capture UI components & i18n", () => {
     expect(window.localStorage.getItem("cc_offline_queue")).toBeNull();
     act(() => root.unmount());
   });
+
+  it("Real BottomSheet preserves TextInput focus across parent re-renders with inline onClose (keeps mobile keyboard open) and Escape uses latest onClose", () => {
+    const { BottomSheet: RealBottomSheet } =
+      jest.requireActual("../BottomSheet");
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    const onClose1 = jest.fn();
+    const onClose2 = jest.fn();
+
+    act(() => {
+      root.render(
+        React.createElement(
+          RealBottomSheet,
+          {
+            visible: true,
+            title: t.newTransaction,
+            theme: LIGHT_THEME,
+            onClose: () => onClose1(),
+          },
+          React.createElement("input", {
+            "data-testid": "sheet-amount",
+            defaultValue: "",
+          }),
+        ),
+      );
+    });
+
+    const input = container.querySelector(
+      '[data-testid="sheet-amount"]',
+    ) as HTMLInputElement;
+    expect(input).toBeTruthy();
+
+    act(() => {
+      input.focus();
+    });
+    expect(document.activeElement).toBe(input);
+
+    // Simulate parent re-rendering on focus/typing with a fresh inline onClose
+    act(() => {
+      root.render(
+        React.createElement(
+          RealBottomSheet,
+          {
+            visible: true,
+            title: t.newTransaction,
+            theme: LIGHT_THEME,
+            onClose: () => onClose2(),
+          },
+          React.createElement("input", {
+            "data-testid": "sheet-amount",
+            defaultValue: "120",
+          }),
+        ),
+      );
+    });
+
+    expect(document.activeElement).toBe(input);
+
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    });
+    expect(onClose1).not.toHaveBeenCalled();
+    expect(onClose2).toHaveBeenCalledTimes(1);
+
+    act(() => root.unmount());
+    container.remove();
+  });
 });
