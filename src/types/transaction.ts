@@ -1,3 +1,5 @@
+import type { SourceApp } from "./slip";
+
 export type TransactionType = "income" | "expense";
 
 export interface TransactionDTO {
@@ -14,6 +16,10 @@ export interface TransactionDTO {
   date: string; // YYYY-MM-DD
   note: string;
   trip_transaction_id?: string | null;
+  source_app?: SourceApp | null;
+  screenshot_group_id?: string | null;
+  source_order_id?: string | null;
+  is_group_order?: boolean;
   created_at?: string;
   updated_at?: string;
 }
@@ -29,6 +35,10 @@ export interface UpsertTransactionRequestDTO {
   category: string;
   date: string;
   note: string;
+  source_app?: SourceApp | null;
+  screenshot_group_id?: string | null;
+  source_order_id?: string | null;
+  is_group_order?: boolean;
 }
 
 export interface TransactionTotalsDTO {
@@ -47,6 +57,7 @@ export interface TransactionListResponseDTO {
 
 export interface TransactionSearchParamsDTO {
   account_id?: string;
+  source_app?: string;
   q?: string;
   from?: string;
   to?: string;
@@ -56,6 +67,13 @@ export interface TransactionSearchParamsDTO {
   category_id?: string;
   limit?: number;
   offset?: number;
+}
+
+export interface ScreenshotGroupResponseDTO {
+  screenshot_group_id: string;
+  items: TransactionDTO[];
+  count: number;
+  total_amount: number;
 }
 
 export interface TransactionSearchResponseDTO {

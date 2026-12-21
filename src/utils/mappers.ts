@@ -1,3 +1,4 @@
+import type { SourceApp } from "../types/slip";
 import type {
   UpsertTransactionRequestDTO,
   TransactionType,
@@ -19,12 +20,21 @@ export function mapTransactionToUpsertDTO(input: {
   category: string;
   date: string;
   note?: string;
+  source_app?: SourceApp | null;
+  screenshot_group_id?: string | null;
+  source_order_id?: string | null;
+  is_group_order?: boolean;
 }): UpsertTransactionRequestDTO {
   const original = Number(input.original_amount ?? input.amount);
   const rate = Number(input.exchange_rate ?? 1) || 1;
   const computedBase = round2(original * rate);
   const currency = (input.currency ?? "").trim().toUpperCase();
   const accountId = (input.account_id ?? "").trim();
+  const sourceApp = (input.source_app ?? "").trim().toLowerCase() as
+    | SourceApp
+    | "";
+  const groupId = (input.screenshot_group_id ?? "").trim();
+  const orderId = (input.source_order_id ?? "").trim();
 
   return {
     ...(accountId ? { account_id: accountId } : {}),
@@ -37,6 +47,10 @@ export function mapTransactionToUpsertDTO(input: {
     category: input.category.trim(),
     date: input.date.trim(),
     note: (input.note ?? "").trim(),
+    ...(sourceApp ? { source_app: sourceApp } : {}),
+    ...(groupId ? { screenshot_group_id: groupId } : {}),
+    ...(orderId ? { source_order_id: orderId } : {}),
+    ...(input.is_group_order ? { is_group_order: true } : {}),
   };
 }
 

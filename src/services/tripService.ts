@@ -1,4 +1,8 @@
 import { apiRequest, apiRequestRaw } from "./apiClient";
+import {
+  DuplicateTransactionError,
+  isDuplicateTransactionError,
+} from "./transactionService";
 import { settingsService } from "./settingsService";
 import {
   buildTripExportFilename,
@@ -139,17 +143,37 @@ export const tripService = {
     );
   },
 
-  createTripTransaction(
+  async createTripTransaction(
     tripId: string,
     input: UpsertTripTransactionRequest,
   ): Promise<TripTransaction> {
-    return apiRequest<TripTransaction>(
-      `/api/v1/trips/${encodeURIComponent(tripId)}/transactions`,
-      {
-        method: "POST",
-        body: JSON.stringify(input),
-      },
-    );
+    const body: UpsertTripTransactionRequest = {
+      ...input,
+      ...(input.source_app ? { source_app: input.source_app } : {}),
+      ...(input.screenshot_group_id
+        ? { screenshot_group_id: input.screenshot_group_id }
+        : {}),
+      ...(input.source_order_id
+        ? { source_order_id: input.source_order_id }
+        : {}),
+      ...(input.is_group_order ? { is_group_order: true } : {}),
+    };
+    try {
+      return await apiRequest<TripTransaction>(
+        `/api/v1/trips/${encodeURIComponent(tripId)}/transactions`,
+        {
+          method: "POST",
+          body: JSON.stringify(body),
+        },
+      );
+    } catch (err) {
+      if (isDuplicateTransactionError(err)) {
+        throw new DuplicateTransactionError(
+          err instanceof Error ? err.message : undefined,
+        );
+      }
+      throw err;
+    }
   },
 
   updateTripTransaction(

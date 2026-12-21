@@ -9,9 +9,14 @@ import type {
 } from "../types/report";
 
 export const reportService = {
-  daily(date: string, accountId?: string | null): Promise<DailySummaryDTO> {
+  daily(
+    date: string,
+    accountId?: string | null,
+    sourceApp?: string | null,
+  ): Promise<DailySummaryDTO> {
     const params = new URLSearchParams({ date });
     if (accountId && accountId !== "all") params.set("account_id", accountId);
+    if (sourceApp && sourceApp !== "all") params.set("source_app", sourceApp);
     return apiRequest<DailySummaryDTO>(
       `/api/v1/reports/daily?${params.toString()}`,
     );
@@ -21,17 +26,24 @@ export const reportService = {
     month: string,
     firstDay: number,
     accountId?: string | null,
+    sourceApp?: string | null,
   ): Promise<MonthlySummaryDTO> {
     const params = new URLSearchParams({ month, first_day: String(firstDay) });
     if (accountId && accountId !== "all") params.set("account_id", accountId);
+    if (sourceApp && sourceApp !== "all") params.set("source_app", sourceApp);
     return apiRequest<MonthlySummaryDTO>(
       `/api/v1/reports/monthly?${params.toString()}`,
     );
   },
 
-  yearly(year: number, accountId?: string | null): Promise<YearlySummaryDTO> {
+  yearly(
+    year: number,
+    accountId?: string | null,
+    sourceApp?: string | null,
+  ): Promise<YearlySummaryDTO> {
     const params = new URLSearchParams({ year: String(year) });
     if (accountId && accountId !== "all") params.set("account_id", accountId);
+    if (sourceApp && sourceApp !== "all") params.set("source_app", sourceApp);
     return apiRequest<YearlySummaryDTO>(
       `/api/v1/reports/yearly?${params.toString()}`,
     );

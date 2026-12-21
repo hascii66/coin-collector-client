@@ -3,7 +3,7 @@ import { StyleSheet, Text, TextInput, View } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 import { useDatePicker } from "../hooks/useDatePicker";
 import type { CategoryDTO } from "../types/category";
-import type { SlipAnalysis, SlipTransactionDraft } from "../types/slip";
+import type { SingleSlipAnalysis, SlipTransactionDraft } from "../types/slip";
 import type { TransactionType } from "../types/transaction";
 import type { TripMember } from "../types/trip";
 import type { Translations } from "../utils/i18n";
@@ -20,7 +20,7 @@ const EMPTY_MEMBERS: TripMember[] = [];
 
 interface SlipPreviewSheetProps {
   visible: boolean;
-  analysis: SlipAnalysis | null;
+  analysis: SingleSlipAnalysis | null;
   model?: string;
   cached?: boolean;
   categories: CategoryDTO[];

@@ -1,3 +1,4 @@
+import type { SourceApp } from "./slip";
 import type { TransactionType } from "./transaction";
 
 export type TripMemberRole = "owner" | "member";
@@ -68,6 +69,10 @@ export interface TripTransaction {
   category_id: string | null;
   note: string;
   date: string;
+  source_app?: SourceApp | null;
+  screenshot_group_id?: string | null;
+  source_order_id?: string | null;
+  is_group_order?: boolean;
   created_at?: string;
   updated_at?: string;
 }
@@ -107,6 +112,10 @@ export interface UpsertTripTransactionRequest {
   category_id?: string | null;
   note: string;
   date: string;
+  source_app?: SourceApp | null;
+  screenshot_group_id?: string | null;
+  source_order_id?: string | null;
+  is_group_order?: boolean;
 }
 
 export interface TripFXRateResponse {

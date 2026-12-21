@@ -1,24 +1,42 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ApiHttpError } from "../services/apiClient";
+import { screenshotGroupService } from "../services/screenshotGroupService";
 import { slipConsentService } from "../services/slipConsentService";
 import { SlipApiError, slipService } from "../services/slipService";
-import type {
-  SlipCaptureResult,
-  SlipCaptureStep,
-  SlipConsentState,
-  SlipDocumentTypeOption,
-  SlipErrorCode,
-  SlipImageAsset,
-  SlipTransactionDraft,
-  SlipTripContext,
+import {
+  isDuplicateTransactionError,
+  transactionService,
+} from "../services/transactionService";
+import { tripService } from "../services/tripService";
+import type { CategoryDTO } from "../types/category";
+import {
+  isScreenshotAnalysis,
+  type ScreenshotAnalysis,
+  type ScreenshotEditableItem,
+  type ScreenshotImportResult,
+  type SingleSlipAnalysis,
+  type SlipCaptureResult,
+  type SlipCaptureStep,
+  type SlipConsentState,
+  type SlipDocumentTypeOption,
+  type SlipErrorCode,
+  type SlipImageAsset,
+  type SlipTransactionDraft,
+  type SlipTripContext,
 } from "../types/slip";
 import type { Translations } from "../utils/i18n";
+import { matchCategorySuggestion } from "../utils/slipCategoryMatch";
 import { useNetworkStatus } from "./useNetworkStatus";
 
 export interface UseSlipCaptureOptions {
   online?: boolean;
   userId?: string;
+  defaultAccountId?: string | null;
   defaultDocumentType?: SlipDocumentTypeOption;
   tripContext?: SlipTripContext | null;
+  categories?: CategoryDTO[];
+  baseCurrency?: string;
+  onImported?: () => void | Promise<void>;
   onFallbackToManual?: (reason?: "declined" | "manual" | "error") => void;
 }
 
@@ -35,6 +53,11 @@ export interface SlipCaptureViewModel {
   documentType: SlipDocumentTypeOption;
   selectedImage: SlipImageAsset | null;
   result: SlipCaptureResult | null;
+  singleAnalysis: SingleSlipAnalysis | null;
+  screenshotAnalysis: ScreenshotAnalysis | null;
+  multiItems: ScreenshotEditableItem[];
+  importProgress: { done: number; total: number } | null;
+  importResult: ScreenshotImportResult | null;
   error: string | null;
   openCapture: () => Promise<void>;
   openConsentSheet: () => void;
@@ -55,6 +78,42 @@ export interface SlipCaptureViewModel {
   applyToTransactionForm: (
     overrides?: Partial<SlipTransactionDraft>,
   ) => SlipTransactionDraft | null;
+  toggleTransaction: (index: number) => void;
+  selectAll: () => void;
+  deselectAll: () => void;
+  editTransaction: (
+    index: number,
+    patch: Partial<ScreenshotEditableItem>,
+  ) => void;
+  importSelected: () => Promise<ScreenshotImportResult>;
+  importAllAsTrip: () => Promise<ScreenshotImportResult>;
+}
+
+const EMPTY_CATEGORIES: CategoryDTO[] = [];
+
+function buildMultiItems(
+  analysis: ScreenshotAnalysis,
+  categories: CategoryDTO[],
+  tripMode: boolean,
+  recorderUserId?: string,
+): ScreenshotEditableItem[] {
+  const groupId = analysis.screenshot_group_id || "shot";
+  return analysis.transactions.map((tx, idx) => {
+    const matched = matchCategorySuggestion(
+      tx.category_suggestion || "",
+      categories,
+      tx.type,
+    );
+    return {
+      ...tx,
+      source_app: tx.source_app || analysis.source_app || "other",
+      id: `${groupId}-${idx}`,
+      selected: true,
+      categoryId: matched?.id,
+      paidByUserId: tripMode ? recorderUserId || undefined : undefined,
+      importStatus: "pending",
+    };
+  });
 }
 
 export function useSlipCapture(
@@ -64,6 +123,8 @@ export function useSlipCapture(
   const net = useNetworkStatus();
   const isOnline = options.online ?? net.isOnline;
   const userKey = options.userId || "default";
+  const categories = options.categories ?? EMPTY_CATEGORIES;
+  const tripId = options.tripContext?.tripId;
 
   const [step, setStep] = useState<SlipCaptureStep>("idle");
   const [consentState, setConsentState] = useState<SlipConsentState>("unset");
@@ -82,6 +143,13 @@ export function useSlipCapture(
   const [selectedImage, setSelectedImageState] =
     useState<SlipImageAsset | null>(null);
   const [result, setResult] = useState<SlipCaptureResult | null>(null);
+  const [multiItems, setMultiItems] = useState<ScreenshotEditableItem[]>([]);
+  const [importProgress, setImportProgress] = useState<{
+    done: number;
+    total: number;
+  } | null>(null);
+  const [importResult, setImportResult] =
+    useState<ScreenshotImportResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const pendingAnalyzeRef = useRef<SlipImageAsset | null>(null);
@@ -90,6 +158,17 @@ export function useSlipCapture(
     prepared: SlipImageAsset;
   } | null>(null);
   const mountedRef = useRef(true);
+  const importingRef = useRef(false);
+
+  const singleAnalysis: SingleSlipAnalysis | null = useMemo(() => {
+    if (!result || isScreenshotAnalysis(result.analysis)) return null;
+    return result.analysis;
+  }, [result]);
+
+  const screenshotAnalysis: ScreenshotAnalysis | null = useMemo(() => {
+    if (!result || !isScreenshotAnalysis(result.analysis)) return null;
+    return result.analysis;
+  }, [result]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -168,6 +247,37 @@ export function useSlipCapture(
         );
         if (!mountedRef.current) return false;
         setServiceDisabled(false);
+        setImportResult(null);
+        setImportProgress(null);
+        if (isScreenshotAnalysis(res.analysis)) {
+          if (
+            !res.analysis.transactions ||
+            res.analysis.transactions.length === 0
+          ) {
+            setLastErrorCode("no_transactions");
+            setError(t.noTransactionsDetected);
+            setStep("error");
+            return false;
+          }
+          setResult({
+            analysis: res.analysis,
+            provider: res.provider,
+            model: res.model,
+            cached: res.cached,
+            image: prepared,
+          });
+          setMultiItems(
+            buildMultiItems(
+              res.analysis,
+              categories,
+              Boolean(tripId),
+              options.userId,
+            ),
+          );
+          setStep("preview_multi");
+          return true;
+        }
+        setMultiItems([]);
         setResult({
           analysis: res.analysis,
           provider: res.provider,
@@ -210,6 +320,9 @@ export function useSlipCapture(
             case "trip_ended":
               setError(t.tripEndedNoNewTxn);
               break;
+            case "no_transactions":
+              setError(t.noTransactionsDetected);
+              break;
             case "unavailable":
             default:
               setError(t.slipUnavailableManual);
@@ -224,11 +337,13 @@ export function useSlipCapture(
       }
     },
     [
+      categories,
       documentType,
       isOnline,
-      options.tripContext?.tripId,
+      options.userId,
       rateLimitUntilMs,
       t,
+      tripId,
       userKey,
     ],
   );
@@ -261,6 +376,9 @@ export function useSlipCapture(
     downscaledAssetRef.current = null;
     setSelectedImageState(null);
     setResult(null);
+    setMultiItems([]);
+    setImportProgress(null);
+    setImportResult(null);
     setStep("picking");
   }, [options.onFallbackToManual, userKey]);
 
@@ -376,6 +494,9 @@ export function useSlipCapture(
     pendingAnalyzeRef.current = null;
     setSelectedImageState(null);
     setResult(null);
+    setMultiItems([]);
+    setImportProgress(null);
+    setImportResult(null);
     setError(null);
     setStep("idle");
     setDeclinedManualNotice(true);
@@ -395,6 +516,9 @@ export function useSlipCapture(
     setConsentSheetOpen(false);
     setSelectedImageState(null);
     setResult(null);
+    setMultiItems([]);
+    setImportProgress(null);
+    setImportResult(null);
     setError(null);
     setLastErrorCode(null);
   }, []);
@@ -405,6 +529,9 @@ export function useSlipCapture(
     setConsentSheetOpen(false);
     setSelectedImageState(null);
     setResult(null);
+    setMultiItems([]);
+    setImportProgress(null);
+    setImportResult(null);
     setError(null);
     options.onFallbackToManual?.("manual");
   }, [options.onFallbackToManual]);
@@ -413,7 +540,7 @@ export function useSlipCapture(
     (
       overrides?: Partial<SlipTransactionDraft>,
     ): SlipTransactionDraft | null => {
-      if (!result) return null;
+      if (!result || isScreenshotAnalysis(result.analysis)) return null;
       const a = result.analysis;
       const draft: SlipTransactionDraft = {
         documentType: overrides?.documentType ?? a.document_type ?? "bank_slip",
@@ -447,6 +574,276 @@ export function useSlipCapture(
     [result],
   );
 
+  const toggleTransaction = useCallback((index: number) => {
+    setMultiItems((prev) =>
+      prev.map((item, idx) =>
+        idx === index ? { ...item, selected: !item.selected } : item,
+      ),
+    );
+  }, []);
+
+  const selectAll = useCallback(() => {
+    setMultiItems((prev) => prev.map((item) => ({ ...item, selected: true })));
+  }, []);
+
+  const deselectAll = useCallback(() => {
+    setMultiItems((prev) => prev.map((item) => ({ ...item, selected: false })));
+  }, []);
+
+  const editTransaction = useCallback(
+    (index: number, patch: Partial<ScreenshotEditableItem>) => {
+      setMultiItems((prev) =>
+        prev.map((item, idx) => (idx === index ? { ...item, ...patch } : item)),
+      );
+    },
+    [],
+  );
+
+  const runBulkImport = useCallback(
+    async (asTrip: boolean): Promise<ScreenshotImportResult> => {
+      const empty: ScreenshotImportResult = {
+        imported: 0,
+        duplicates: 0,
+        failed: 0,
+        queued: 0,
+        items: [],
+      };
+      if (importingRef.current || !screenshotAnalysis) return empty;
+      if (asTrip && !tripId) return empty;
+
+      const targetIndices = multiItems
+        .map((item, idx) => ({ item, idx }))
+        .filter(
+          ({ item }) =>
+            item.selected &&
+            item.importStatus !== "imported" &&
+            item.importStatus !== "duplicate",
+        )
+        .map(({ idx }) => idx);
+
+      if (targetIndices.length === 0) return empty;
+
+      importingRef.current = true;
+      setStep("importing");
+      setImportProgress({ done: 0, total: targetIndices.length });
+
+      let imported = 0;
+      let duplicates = 0;
+      let failed = 0;
+      let queued = 0;
+      const itemResults: ScreenshotImportResult["items"] = [];
+      const nextItems = [...multiItems];
+
+      try {
+        for (let i = 0; i < targetIndices.length; i += 1) {
+          const idx = targetIndices[i];
+          const item = nextItems[idx];
+          const resolvedCategory =
+            (item.categoryId
+              ? categories.find((c) => c.id === item.categoryId)?.name
+              : undefined) ||
+            item.category_suggestion?.trim() ||
+            "Other";
+          const noteText = (item.note || item.merchant || "").trim();
+          const amt = Number(item.amount) || 0;
+          const cur = (item.currency || options.baseCurrency || "THB")
+            .trim()
+            .toUpperCase();
+          const groupId = screenshotAnalysis.screenshot_group_id || undefined;
+          const sourceApp =
+            item.source_app || screenshotAnalysis.source_app || "other";
+
+          try {
+            if (asTrip && tripId) {
+              const created = await tripService.createTripTransaction(tripId, {
+                paid_by_user_id: item.paidByUserId || options.userId,
+                type: item.type,
+                currency: cur,
+                original_amount: amt,
+                exchange_rate: 1,
+                base_amount: amt,
+                category_id: item.categoryId || null,
+                note: noteText || item.merchant,
+                date: item.date,
+                source_app: sourceApp,
+                screenshot_group_id: groupId,
+                source_order_id: item.source_order_id ?? undefined,
+                is_group_order: Boolean(item.is_group_order),
+              });
+              const isQueued = created?.user_id === "offline";
+              if (isQueued) queued += 1;
+              else imported += 1;
+              nextItems[idx] = {
+                ...item,
+                importStatus: "imported",
+                importError: isQueued ? t.queuedOfflineStatus : undefined,
+              };
+              itemResults.push({
+                index: idx,
+                status: "imported",
+                error: isQueued ? t.queuedOfflineStatus : undefined,
+              });
+            } else {
+              const created = await transactionService.create({
+                account_id: options.defaultAccountId || undefined,
+                type: item.type,
+                amount: amt,
+                original_amount: amt,
+                exchange_rate: 1,
+                base_amount: amt,
+                currency: cur,
+                category: resolvedCategory,
+                date: item.date,
+                note: noteText || item.merchant,
+                source_app: sourceApp,
+                screenshot_group_id: groupId,
+                source_order_id: item.source_order_id ?? undefined,
+                is_group_order: Boolean(item.is_group_order),
+              });
+              const isQueued = created?.user_id === "offline";
+              if (isQueued) queued += 1;
+              else imported += 1;
+              nextItems[idx] = {
+                ...item,
+                importStatus: "imported",
+                importError: isQueued ? t.queuedOfflineStatus : undefined,
+              };
+              itemResults.push({
+                index: idx,
+                status: "imported",
+                error: isQueued ? t.queuedOfflineStatus : undefined,
+              });
+            }
+          } catch (e) {
+            if (isDuplicateTransactionError(e)) {
+              duplicates += 1;
+              nextItems[idx] = {
+                ...item,
+                importStatus: "duplicate",
+                importError: t.alreadyImportedStatus,
+              };
+              itemResults.push({
+                index: idx,
+                status: "duplicate",
+                error: t.alreadyImportedStatus,
+              });
+            } else if (e instanceof ApiHttpError && e.status === 429) {
+              const secs =
+                e.retryAfterSeconds && e.retryAfterSeconds > 0
+                  ? e.retryAfterSeconds
+                  : 60;
+              const until = Date.now() + secs * 1000;
+              setRateLimitUntilMs(until);
+              setRateLimitRemainingSec(secs);
+              void slipConsentService.setRateLimitUntil(until, userKey);
+              failed += 1;
+              nextItems[idx] = {
+                ...item,
+                importStatus: "failed",
+                importError: t.rateLimitPauseHint,
+              };
+              itemResults.push({
+                index: idx,
+                status: "failed",
+                error: t.rateLimitPauseHint,
+              });
+              if (mountedRef.current) {
+                setMultiItems([...nextItems]);
+                setImportProgress({ done: i + 1, total: targetIndices.length });
+              }
+              break;
+            } else {
+              failed += 1;
+              const msg = e instanceof Error ? e.message : t.failedStatus;
+              nextItems[idx] = {
+                ...item,
+                importStatus: "failed",
+                importError: msg,
+              };
+              itemResults.push({
+                index: idx,
+                status: "failed",
+                error: msg,
+              });
+            }
+          }
+
+          if (mountedRef.current) {
+            setMultiItems([...nextItems]);
+            setImportProgress({ done: i + 1, total: targetIndices.length });
+          }
+        }
+
+        const summary: ScreenshotImportResult = {
+          imported,
+          duplicates,
+          failed,
+          queued,
+          items: itemResults,
+        };
+        if (
+          (imported > 0 || queued > 0) &&
+          !asTrip &&
+          screenshotAnalysis.screenshot_group_id
+        ) {
+          const sumTotal =
+            screenshotAnalysis.summary?.total_amount ??
+            multiItems.reduce((acc, it) => acc + (Number(it.amount) || 0), 0);
+          void screenshotGroupService.save({
+            screenshot_group_id: screenshotAnalysis.screenshot_group_id,
+            source_app: screenshotAnalysis.source_app,
+            summary_total: Math.round(sumTotal * 100) / 100,
+            transaction_count:
+              screenshotAnalysis.summary?.transaction_count ??
+              screenshotAnalysis.transactions.length,
+            currency: (
+              multiItems[0]?.currency ||
+              options.baseCurrency ||
+              "THB"
+            ).toUpperCase(),
+            imported_at: new Date().toISOString(),
+          });
+        }
+        if (imported > 0 || queued > 0) {
+          await options.onImported?.();
+        }
+        if (mountedRef.current) {
+          setImportResult(summary);
+          setImportProgress(null);
+          setStep("done_multi");
+        }
+        return summary;
+      } finally {
+        importingRef.current = false;
+      }
+    },
+    [
+      categories,
+      multiItems,
+      options.baseCurrency,
+      options.defaultAccountId,
+      options.onImported,
+      options.userId,
+      screenshotAnalysis,
+      t.alreadyImportedStatus,
+      t.failedStatus,
+      t.queuedOfflineStatus,
+      t.rateLimitPauseHint,
+      tripId,
+      userKey,
+    ],
+  );
+
+  const importSelected = useCallback(
+    () => runBulkImport(Boolean(tripId)),
+    [runBulkImport, tripId],
+  );
+
+  const importAllAsTrip = useCallback(
+    () => runBulkImport(true),
+    [runBulkImport],
+  );
+
   return {
     step,
     consentState,
@@ -460,6 +857,11 @@ export function useSlipCapture(
     documentType,
     selectedImage,
     result,
+    singleAnalysis,
+    screenshotAnalysis,
+    multiItems,
+    importProgress,
+    importResult,
     error,
     openCapture,
     openConsentSheet,
@@ -478,5 +880,11 @@ export function useSlipCapture(
     reset,
     enterManually,
     applyToTransactionForm,
+    toggleTransaction,
+    selectAll,
+    deselectAll,
+    editTransaction,
+    importSelected,
+    importAllAsTrip,
   };
 }

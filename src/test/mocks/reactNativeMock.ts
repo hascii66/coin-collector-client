@@ -41,7 +41,7 @@ function domProps(rest: Record<string, any>): Record<string, any> {
     numberOfLines: _nol,
     accessibilityRole,
     accessibilityLabel,
-    accessibilityState: _as,
+    accessibilityState,
     accessibilityViewIsModal: _avm,
     keyboardType: _kt,
     placeholderTextColor: _ptc,
@@ -51,6 +51,12 @@ function domProps(rest: Record<string, any>): Record<string, any> {
   } = rest;
   if (accessibilityRole) clean.role = accessibilityRole;
   if (accessibilityLabel) clean["aria-label"] = accessibilityLabel;
+  if (accessibilityState && typeof accessibilityState.checked === "boolean") {
+    clean["aria-checked"] = String(accessibilityState.checked);
+  }
+  if (accessibilityState && typeof accessibilityState.disabled === "boolean") {
+    clean["aria-disabled"] = String(accessibilityState.disabled);
+  }
   const flat = flattenStyle(style);
   if (flat) clean.style = flat;
   return clean;
@@ -121,7 +127,8 @@ class MockAnimatedValue {
 }
 
 const noopAnim = () => ({
-  start: (cb?: (res: { finished: boolean }) => void) => cb?.({ finished: true }),
+  start: (cb?: (res: { finished: boolean }) => void) =>
+    cb?.({ finished: true }),
   stop: () => {},
 });
 

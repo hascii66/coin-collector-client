@@ -9,6 +9,8 @@ import {
 } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 import { AccountFilterChips } from "../components/AccountFilterChips";
+import { SourceAppFilterChips } from "../components/SourceAppFilterChips";
+import type { SourceAppFilterValue } from "../hooks/useSourceAppFilter";
 import { PendingRecurringBanner } from "../components/PendingRecurringBanner";
 import { SkeletonRows, SummaryCardSkeleton } from "../components/SkeletonRows";
 import { SummaryCard } from "../components/SummaryCard";
@@ -41,6 +43,8 @@ interface TransactionsViewProps {
   accounts?: AccountDTO[];
   selectedAccountId?: string;
   onSelectAccount?: (accountId: string | "all") => void;
+  selectedSourceApp?: SourceAppFilterValue;
+  onSelectSourceApp?: (app: SourceAppFilterValue) => void;
   upcomingItems?: RecurringPreviewDTO[];
   pendingVM?: RecurringPendingViewModel;
   currency: string;
@@ -60,6 +64,8 @@ export function TransactionsView({
   accounts = [],
   selectedAccountId = "all",
   onSelectAccount,
+  selectedSourceApp = "all",
+  onSelectSourceApp,
   upcomingItems = [],
   pendingVM,
   currency,
@@ -252,6 +258,15 @@ export function TransactionsView({
           baseCurrency={currency}
           displayMode={displayMode}
           onChangeDisplayMode={(m) => void setDisplayMode(m)}
+          theme={theme}
+          t={t}
+        />
+      )}
+
+      {onSelectSourceApp && (
+        <SourceAppFilterChips
+          selectedApp={selectedSourceApp}
+          onSelect={onSelectSourceApp}
           theme={theme}
           t={t}
         />

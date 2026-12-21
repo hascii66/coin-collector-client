@@ -516,4 +516,225 @@ describe("slipConsentService, slipService & useSlipCapture", () => {
     expect(window.localStorage.getItem("cc_offline_queue")).toBeNull();
     h.unmount();
   });
+
+  it("handles app_screenshot preview_multi flow, toggle/edit, 409 duplicate mapping, single cache invalidation, and offline queue on mid-import drop", async () => {
+    await slipConsentService.setConsent("accepted");
+    const onImported = jest.fn();
+    let capturedForm: FormData | null = null;
+    jest
+      .spyOn(apiClient, "apiRequestMultipart")
+      .mockImplementation(async (_path, form) => {
+        capturedForm = form;
+        return {
+          provider: "gemini",
+          model: "gemini-3.5-flash-lite",
+          cached: false,
+          analysis: {
+            document_type: "app_screenshot",
+            source_app: "grab",
+            screenshot_group_id: "grp-sha256",
+            transactions: [
+              {
+                merchant: "Khao Man Gai",
+                amount: 317,
+                currency: "THB",
+                date: "2026-12-06",
+                type: "expense",
+                category_suggestion: "food",
+                source_app: "grab",
+                source_order_id: "ORD-1",
+                is_group_order: false,
+                item_count: 2,
+                note: "2 items",
+                confidence: {
+                  amount: 0.95,
+                  date: 0.98,
+                  merchant: 0.92,
+                  category_suggestion: 0.85,
+                },
+              },
+              {
+                merchant: "Cafe Amazon",
+                amount: 120,
+                currency: "THB",
+                date: "2026-12-07",
+                type: "expense",
+                category_suggestion: "food",
+                source_app: "grab",
+                source_order_id: "ORD-2",
+                is_group_order: true,
+                note: "1 item",
+                confidence: {
+                  amount: 0.55,
+                  date: 0.9,
+                  merchant: 0.6,
+                  category_suggestion: 0.8,
+                },
+              },
+              {
+                merchant: "Tip to driver",
+                amount: 20,
+                currency: "THB",
+                date: "2026-12-07",
+                type: "expense",
+                category_suggestion: "transport",
+                source_app: "grab",
+                source_order_id: null,
+                is_group_order: false,
+                note: "tip",
+                confidence: {
+                  amount: 0.99,
+                  date: 0.99,
+                  merchant: 0.99,
+                  category_suggestion: 0.9,
+                },
+              },
+            ],
+            summary: {
+              total_amount: 457,
+              transaction_count: 3,
+              date_range: ["2026-12-06", "2026-12-07"],
+              warnings: ["Cafe Amazon partly cut off"],
+            },
+            raw_text: "grab history",
+          },
+        };
+      });
+
+    const apiSpy = jest
+      .spyOn(apiClient, "apiRequest")
+      .mockImplementationOnce(async (_path, init) => {
+        const body = JSON.parse(String(init?.body || "{}"));
+        expect(body.source_app).toBe("grab");
+        expect(body.screenshot_group_id).toBe("grp-sha256");
+        expect(body.source_order_id).toBe("ORD-1");
+        expect(body.amount).toBe(350);
+        return { id: "tx-1", user_id: "u-multi", ...body };
+      })
+      .mockImplementationOnce(async () => {
+        throw new apiClient.ApiHttpError(409, "duplicate transaction");
+      })
+      .mockImplementationOnce(async (_path, init) => {
+        const body = JSON.parse(String(init?.body || "{}"));
+        expect(body.source_app).toBe("grab");
+        expect(body.screenshot_group_id).toBe("grp-sha256");
+        expect(body.is_group_order).toBeUndefined();
+        // Simulate mid-import offline queue return
+        return { id: "-1", user_id: "offline", ...body };
+      });
+
+    const h = mountSlipHook({
+      online: true,
+      userId: "u-multi",
+      onImported,
+      categories: [
+        {
+          id: "cat-food",
+          user_id: "u-multi",
+          name: "อาหาร",
+          type: "expense",
+          icon: "coffee",
+        },
+      ],
+    });
+
+    act(() => {
+      h.get().setDocumentType("app_screenshot");
+    });
+
+    await act(async () => {
+      const ok = await h.get().analyze({
+        ...SAMPLE_IMAGE,
+        file: new Blob(["png"], { type: "image/png" }),
+      });
+      expect(ok).toBe(true);
+    });
+
+    expect((capturedForm as unknown as FormData).get("document_type")).toBe(
+      "app_screenshot",
+    );
+    expect(h.get().step).toBe("preview_multi");
+    expect(h.get().multiItems).toHaveLength(3);
+    expect(h.get().multiItems[0].categoryId).toBe("cat-food");
+    expect(apiSpy).not.toHaveBeenCalled(); // never auto-submits
+
+    act(() => {
+      h.get().editTransaction(0, { amount: 350 });
+      h.get().deselectAll();
+      h.get().selectAll();
+      h.get().toggleTransaction(2); // skip tip
+      h.get().toggleTransaction(2); // re-select tip
+    });
+
+    let summary: any;
+    await act(async () => {
+      summary = await h.get().importSelected();
+    });
+
+    expect(apiSpy).toHaveBeenCalledTimes(3);
+    expect(summary.imported).toBe(1);
+    expect(summary.duplicates).toBe(1);
+    expect(summary.queued).toBe(1);
+    expect(summary.failed).toBe(0);
+    expect(h.get().step).toBe("done_multi");
+    expect(h.get().multiItems[0].importStatus).toBe("imported");
+    expect(h.get().multiItems[1].importStatus).toBe("duplicate");
+    expect(h.get().multiItems[2].importStatus).toBe("imported");
+    expect(onImported).toHaveBeenCalledTimes(1); // invalidated once at end
+    h.unmount();
+  });
+
+  it("maps empty app_screenshot transactions to no_transactions error", async () => {
+    await slipConsentService.setConsent("accepted");
+    jest.spyOn(apiClient, "apiRequestMultipart").mockResolvedValue({
+      provider: "gemini",
+      model: "gemini-3.5-flash-lite",
+      cached: false,
+      analysis: {
+        document_type: "app_screenshot",
+        source_app: "other",
+        screenshot_group_id: "grp-empty",
+        transactions: [],
+        summary: {
+          total_amount: 0,
+          transaction_count: 0,
+          date_range: [],
+          warnings: [],
+        },
+        raw_text: "",
+      },
+    });
+    const h = mountSlipHook({ online: true, userId: "u-empty" });
+    await act(async () => {
+      const ok = await h.get().analyze({
+        ...SAMPLE_IMAGE,
+        file: new Blob(["png"], { type: "image/png" }),
+      });
+      expect(ok).toBe(false);
+    });
+    expect(h.get().step).toBe("error");
+    expect(h.get().lastErrorCode).toBe("no_transactions");
+    expect(h.get().error).toBe(getTranslations("en").noTransactionsDetected);
+    h.unmount();
+  });
+
+  it("maps HTTP 422 from /slips/analyze to no_transactions error", async () => {
+    await slipConsentService.setConsent("accepted");
+    jest
+      .spyOn(apiClient, "apiRequestMultipart")
+      .mockRejectedValue(
+        new apiClient.ApiHttpError(422, "no transactions detected"),
+      );
+    const h = mountSlipHook({ online: true, userId: "u-422" });
+    await act(async () => {
+      const ok = await h.get().analyze({
+        ...SAMPLE_IMAGE,
+        file: new Blob(["png"], { type: "image/png" }),
+      });
+      expect(ok).toBe(false);
+    });
+    expect(h.get().lastErrorCode).toBe("no_transactions");
+    expect(h.get().error).toBe(getTranslations("en").noTransactionsDetected);
+    h.unmount();
+  });
 });

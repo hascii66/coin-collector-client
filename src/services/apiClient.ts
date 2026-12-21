@@ -633,10 +633,20 @@ async function enqueueOfflineWrite<T>(
     const pObj = payload as Record<string, unknown>;
     const cachedAccounts =
       (await offlineEngine.getReadCache<
-        { id?: string; currency?: string; is_default?: boolean; is_archived?: boolean }[]
+        {
+          id?: string;
+          currency?: string;
+          is_default?: boolean;
+          is_archived?: boolean;
+        }[]
       >("/api/v1/accounts?include_archived=true")) ??
       (await offlineEngine.getReadCache<
-        { id?: string; currency?: string; is_default?: boolean; is_archived?: boolean }[]
+        {
+          id?: string;
+          currency?: string;
+          is_default?: boolean;
+          is_archived?: boolean;
+        }[]
       >("/api/v1/accounts"));
     if (Array.isArray(cachedAccounts) && cachedAccounts.length > 0) {
       const requestedAccId =
@@ -645,8 +655,8 @@ async function enqueueOfflineWrite<T>(
           : undefined;
       const targetAcc = requestedAccId
         ? cachedAccounts.find((a) => a.id === requestedAccId)
-        : cachedAccounts.find((a) => a.is_default && !a.is_archived) ??
-          cachedAccounts[0];
+        : (cachedAccounts.find((a) => a.is_default && !a.is_archived) ??
+          cachedAccounts[0]);
       const txCurr =
         typeof pObj.currency === "string" && pObj.currency.trim()
           ? pObj.currency.trim().toUpperCase()
@@ -747,7 +757,10 @@ export async function apiRequest<T>(
       }
       return res.data as T;
     }
-    throw new Error(res.error ?? `Request failed (${res.status})`);
+    throw new ApiHttpError(
+      res.status,
+      res.error ?? `Request failed (${res.status})`,
+    );
   } catch (err) {
     if (isLikelyNetworkError(err)) {
       if (method === "GET") {

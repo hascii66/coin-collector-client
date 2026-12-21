@@ -57,6 +57,7 @@ export function useTransactionsViewModel(
   enabled: boolean,
   firstDayOfMonth: number,
   accountId?: string | null,
+  sourceApp?: string | null,
 ): TransactionsViewModel {
   const [month, setMonth] = useState<string>(() => getCurrentMonthKey());
   const [startDate, setStartDate] = useState("");
@@ -83,6 +84,7 @@ export function useTransactionsViewModel(
         month,
         firstDayOfMonth,
         accountId,
+        sourceApp,
       );
       setStartDate(res.start_date);
       setEndDate(res.end_date);
@@ -94,7 +96,7 @@ export function useTransactionsViewModel(
     } finally {
       setLoading(false);
     }
-  }, [enabled, month, firstDayOfMonth, accountId]);
+  }, [enabled, month, firstDayOfMonth, accountId, sourceApp]);
 
   useEffect(() => {
     void refresh();

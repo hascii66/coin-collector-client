@@ -225,7 +225,7 @@ describe("Slip AI Capture UI components & i18n", () => {
         }),
       );
     });
-    expect(container.textContent).toContain(t.scanSlip);
+    expect(container.textContent).toContain(t.scanSlipReceiptOrScreenshot);
 
     // 2. Recurring mode -> hides Scan slip
     act(() => {
@@ -244,9 +244,9 @@ describe("Slip AI Capture UI components & i18n", () => {
         }),
       );
     });
-    expect(container.textContent).not.toContain(t.scanSlip);
+    expect(container.textContent).not.toContain(t.scanSlipReceiptOrScreenshot);
 
-    // 3. Trip mode active -> shows Scan slip (trip); ended trip -> hides Scan slip
+    // 3. Trip mode active -> shows Scan slip; ended trip -> hides Scan slip
     act(() => {
       root.render(
         React.createElement(TransactionFormModal, {
@@ -266,7 +266,7 @@ describe("Slip AI Capture UI components & i18n", () => {
         }),
       );
     });
-    expect(container.textContent).toContain(t.scanSlipTrip);
+    expect(container.textContent).toContain(t.scanSlipReceiptOrScreenshot);
     expect(container.textContent).not.toContain(t.slipPersonalOnlyNote);
 
     act(() => {
@@ -288,7 +288,7 @@ describe("Slip AI Capture UI components & i18n", () => {
         }),
       );
     });
-    expect(container.textContent).not.toContain(t.scanSlipTrip);
+    expect(container.textContent).not.toContain(t.scanSlipReceiptOrScreenshot);
     act(() => root.unmount());
   });
 
@@ -662,6 +662,11 @@ describe("Slip AI Capture UI components & i18n", () => {
       documentType: "auto",
       selectedImage: null,
       result: null,
+      singleAnalysis: null,
+      screenshotAnalysis: null,
+      multiItems: [],
+      importProgress: null,
+      importResult: null,
       error: null,
       openCapture: jest.fn(async () => {}),
       openConsentSheet: jest.fn(),
@@ -680,6 +685,22 @@ describe("Slip AI Capture UI components & i18n", () => {
       reset: jest.fn(),
       enterManually: jest.fn(),
       applyToTransactionForm: jest.fn(() => null),
+      toggleTransaction: jest.fn(),
+      selectAll: jest.fn(),
+      deselectAll: jest.fn(),
+      editTransaction: jest.fn(),
+      importSelected: jest.fn(async () => ({
+        imported: 0,
+        duplicates: 0,
+        failed: 0,
+        items: [],
+      })),
+      importAllAsTrip: jest.fn(async () => ({
+        imported: 0,
+        duplicates: 0,
+        failed: 0,
+        items: [],
+      })),
     };
 
     const container = document.createElement("div");
@@ -694,10 +715,11 @@ describe("Slip AI Capture UI components & i18n", () => {
         }),
       );
     });
-    expect(container.textContent).toContain(t.scanSlipOrReceipt);
+    expect(container.textContent).toContain(t.scanSlipReceiptOrAppScreenshot);
     expect(container.textContent).toContain(t.docTypeAuto);
     expect(container.textContent).toContain(t.docTypeSlip);
     expect(container.textContent).toContain(t.docTypeReceipt);
+    expect(container.textContent).toContain(t.docTypeAppScreenshot);
 
     const receiptChip = Array.from(
       container.querySelectorAll('button, [role="button"]'),

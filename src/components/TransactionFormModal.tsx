@@ -626,11 +626,12 @@ export function TransactionFormModal({
       )}
 
       {!recurringMode &&
-        ((!tripMode && !editing) || (tripMode && !tripEnded && !editingTripTxn)) &&
+        ((!tripMode && !editing) ||
+          (tripMode && !tripEnded && !editingTripTxn)) &&
         onScanSlip && (
           <View style={styles.slipEntryRow}>
             <AppButton
-              label={tripMode ? t.scanSlipTrip : t.scanSlip}
+              label={t.scanSlipReceiptOrScreenshot}
               icon="camera"
               variant="soft"
               size="md"

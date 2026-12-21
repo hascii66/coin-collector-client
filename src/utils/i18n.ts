@@ -505,6 +505,46 @@ export interface Translations {
   documentTypeLabel: string;
   detectedAsReceipt: string;
   detectedAsBankSlip: string;
+  docTypeAppScreenshot: string;
+  scanSlipReceiptOrScreenshot: string;
+  scanSlipReceiptOrAppScreenshot: string;
+  screenshotPreviewTitle: string;
+  detectedAsAppTemplate: string;
+  screenshotSummaryTemplate: string;
+  selectAll: string;
+  deselectAll: string;
+  importSelectedTemplate: string;
+  importingProgressTemplate: string;
+  importedStatus: string;
+  alreadyImportedStatus: string;
+  failedStatus: string;
+  queuedOfflineStatus: string;
+  onePerMerchantHint: string;
+  sameScreenshotGroupHint: string;
+  tipTag: string;
+  groupOrderTag: string;
+  fromScreenshotGroup: string;
+  sourceAppTemplate: string;
+  noTransactionsDetected: string;
+  partlyCutOffVerify: string;
+  importSummaryToastTemplate: string;
+  importSummaryWithQueuedTemplate: string;
+  totalsInAppTemplate: string;
+  groupReconciled: string;
+  groupMismatch: string;
+  groupMismatchHint: string;
+  groupTotalLabel: string;
+  screenshotGroupsTitle: string;
+  screenshotGroupsEmpty: string;
+  deleteGroupAction: string;
+  deleteGroupConfirmTitle: string;
+  deleteGroupConfirmBody: string;
+  groupTripMirrorBlocked: string;
+  groupDeletedToast: string;
+  bySourceAppTitle: string;
+  partialImportSummaryTemplate: string;
+  retryFailedTemplate: string;
+  rateLimitPauseHint: string;
 }
 
 const EN: Translations = {
@@ -1044,6 +1084,51 @@ const EN: Translations = {
   documentTypeLabel: "Document type",
   detectedAsReceipt: "Detected as receipt",
   detectedAsBankSlip: "Detected as bank slip",
+  docTypeAppScreenshot: "App screenshot",
+  scanSlipReceiptOrScreenshot: "Scan slip, receipt, or screenshot",
+  scanSlipReceiptOrAppScreenshot: "Scan slip, receipt, or app screenshot",
+  screenshotPreviewTitle: "Review extracted transactions",
+  detectedAsAppTemplate: "Detected as {app}",
+  screenshotSummaryTemplate: "{n} transactions · total {amount}",
+  selectAll: "Select all",
+  deselectAll: "Deselect all",
+  importSelectedTemplate: "Import selected ({n})",
+  importingProgressTemplate: "Importing {done}/{total}…",
+  importedStatus: "Imported",
+  alreadyImportedStatus: "Already imported",
+  failedStatus: "Failed",
+  queuedOfflineStatus: "Queued offline",
+  onePerMerchantHint: "Each merchant is saved as its own transaction",
+  sameScreenshotGroupHint: "Same screenshot group",
+  tipTag: "Tip",
+  groupOrderTag: "Group order",
+  fromScreenshotGroup: "From screenshot group",
+  sourceAppTemplate: "Source: {app}",
+  noTransactionsDetected:
+    "No transactions detected — try again or enter manually",
+  partlyCutOffVerify: "Partly cut off — verify",
+  importSummaryToastTemplate:
+    "{imported} imported · {duplicates} already imported · {failed} failed",
+  importSummaryWithQueuedTemplate:
+    "{imported} imported · {queued} queued offline · {duplicates} already imported · {failed} failed",
+  totalsInAppTemplate: "Totals in {app}",
+  groupReconciled: "Reconciled",
+  groupMismatch: "Mismatch",
+  groupMismatchHint: "Group total no longer matches the screenshot — verify",
+  groupTotalLabel: "Group total",
+  screenshotGroupsTitle: "Screenshot groups",
+  screenshotGroupsEmpty: "No screenshot groups imported yet",
+  deleteGroupAction: "Delete group",
+  deleteGroupConfirmTitle: "Delete screenshot group?",
+  deleteGroupConfirmBody:
+    "Deletes all personal transactions in this group. Trip-mirrored rows cannot be deleted here.",
+  groupTripMirrorBlocked: "Part of a trip — delete from the trip",
+  groupDeletedToast: "Deleted {n} transactions from group",
+  bySourceAppTitle: "By source app",
+  partialImportSummaryTemplate:
+    "Imported {imported} · Skipped {skipped} · Failed {failed}",
+  retryFailedTemplate: "Retry failed ({n})",
+  rateLimitPauseHint: "Rate limited — remaining imports paused",
 };
 
 const TH: Translations = {
@@ -1552,7 +1637,8 @@ const TH: Translations = {
   slipRetryCountdownTemplate: "ลองใหม่อีกครั้งใน {time}",
   slipNeedsCheckA11y: "ต้องตรวจสอบ",
   slipPrivacyNoticeLink: "ประกาศความเป็นส่วนตัว",
-  emailVerifiedSignedInNotice: "ยืนยันอีเมลสำเร็จ! ยินดีต้อนรับสู่ CoinCollector",
+  emailVerifiedSignedInNotice:
+    "ยืนยันอีเมลสำเร็จ! ยินดีต้อนรับสู่ CoinCollector",
   emailVerifiedReadyToSignIn: "ยืนยันอีเมลสำเร็จแล้ว! สามารถเข้าสู่ระบบได้เลย",
   emailVerifyLinkFailed:
     "ลิงก์ยืนยันอีเมลหมดอายุหรือไม่ถูกต้อง กรุณาเข้าสู่ระบบหรือส่งลิงก์ใหม่",
@@ -1578,6 +1664,50 @@ const TH: Translations = {
   documentTypeLabel: "ประเภทเอกสาร",
   detectedAsReceipt: "ตรวจพบเป็นใบเสร็จ",
   detectedAsBankSlip: "ตรวจพบเป็นสลิปโอนเงิน",
+  docTypeAppScreenshot: "ภาพหน้าจอแอป",
+  scanSlipReceiptOrScreenshot: "สแกนสลิป ใบเสร็จ หรือภาพหน้าจอ",
+  scanSlipReceiptOrAppScreenshot: "สแกนสลิป ใบเสร็จ หรือภาพหน้าจอแอป",
+  screenshotPreviewTitle: "ตรวจสอบรายการที่ดึงได้",
+  detectedAsAppTemplate: "ตรวจพบจาก {app}",
+  screenshotSummaryTemplate: "{n} รายการ · รวม {amount}",
+  selectAll: "เลือกทั้งหมด",
+  deselectAll: "ยกเลิกทั้งหมด",
+  importSelectedTemplate: "นำเข้าที่เลือก ({n})",
+  importingProgressTemplate: "กำลังนำเข้า {done}/{total}…",
+  importedStatus: "นำเข้าแล้ว",
+  alreadyImportedStatus: "นำเข้าแล้วก่อนหน้านี้",
+  failedStatus: "ไม่สำเร็จ",
+  queuedOfflineStatus: "รอซิงก์ออฟไลน์",
+  onePerMerchantHint: "แต่ละร้านค้าจะถูกบันทึกเป็นคนละรายการ",
+  sameScreenshotGroupHint: "กลุ่มภาพหน้าจอเดียวกัน",
+  tipTag: "ทิป",
+  groupOrderTag: "สั่งแบบกลุ่ม",
+  fromScreenshotGroup: "จากกลุ่มภาพหน้าจอ",
+  sourceAppTemplate: "แหล่งที่มา: {app}",
+  noTransactionsDetected: "ไม่พบรายการ — ลองใหม่หรือกรอกด้วยตนเอง",
+  partlyCutOffVerify: "ข้อมูลอาจขาดบางส่วน — โปรดตรวจสอบ",
+  importSummaryToastTemplate:
+    "นำเข้า {imported} · ซ้ำ {duplicates} · ไม่สำเร็จ {failed}",
+  importSummaryWithQueuedTemplate:
+    "นำเข้า {imported} · รอซิงก์ {queued} · ซ้ำ {duplicates} · ไม่สำเร็จ {failed}",
+  totalsInAppTemplate: "ยอดรวมใน {app}",
+  groupReconciled: "ยอดตรงกัน",
+  groupMismatch: "ยอดไม่ตรง",
+  groupMismatchHint: "ยอดรวมกลุ่มไม่ตรงกับภาพหน้าจอแล้ว — โปรดตรวจสอบ",
+  groupTotalLabel: "ยอดรวมกลุ่ม",
+  screenshotGroupsTitle: "กลุ่มภาพหน้าจอ",
+  screenshotGroupsEmpty: "ยังไม่มีกลุ่มภาพหน้าจอที่นำเข้า",
+  deleteGroupAction: "ลบกลุ่ม",
+  deleteGroupConfirmTitle: "ลบกลุ่มภาพหน้าจอหรือไม่?",
+  deleteGroupConfirmBody:
+    "ลบรายการส่วนตัวทั้งหมดในกลุ่มนี้ รายการที่เชื่อมกับทริปไม่สามารถลบจากที่นี่ได้",
+  groupTripMirrorBlocked: "เป็นส่วนหนึ่งของทริป — ลบได้จากหน้าทริป",
+  groupDeletedToast: "ลบ {n} รายการออกจากกลุ่มแล้ว",
+  bySourceAppTitle: "แยกตามแอป",
+  partialImportSummaryTemplate:
+    "นำเข้า {imported} · ข้าม {skipped} · ไม่สำเร็จ {failed}",
+  retryFailedTemplate: "ลองใหม่ที่พลาด ({n})",
+  rateLimitPauseHint: "เกินจำนวนครั้งที่กำหนด — หยุดรายการที่เหลือชั่วคราว",
 };
 
 export function getTranslations(lang: AppLanguage): Translations {
