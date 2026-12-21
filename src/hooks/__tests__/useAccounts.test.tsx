@@ -254,8 +254,18 @@ describe("Phase 3b Accounts ViewModels", () => {
       await Promise.resolve();
     });
 
-    expect(txListSpy).toHaveBeenCalledWith(expect.any(String), 1, "acc-2");
-    expect(repSpy).toHaveBeenCalledWith(expect.any(String), 1, "acc-2");
+    expect(txListSpy).toHaveBeenCalledWith(
+      expect.any(String),
+      1,
+      "acc-2",
+      undefined,
+    );
+    expect(repSpy).toHaveBeenCalledWith(
+      expect.any(String),
+      1,
+      "acc-2",
+      undefined,
+    );
     expect(budSpy).toHaveBeenCalledWith(expect.any(String), 1, "acc-2");
     expect(searchSpy).toHaveBeenCalledWith(
       expect.objectContaining({ account_id: "acc-2" }),

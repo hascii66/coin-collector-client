@@ -13,6 +13,11 @@ import {
   isForeignCurrencyTx,
 } from "../utils/format";
 import { formatShortDate, type Translations } from "../utils/i18n";
+import {
+  useScreenshotGroupDetail,
+  type ScreenshotGroupDetailState,
+} from "../hooks/useScreenshotGroups";
+import { formatSourceAppLabel } from "../types/slip";
 import type { AppLanguage } from "../types/settings";
 import type { TransactionDTO } from "../types/transaction";
 import type { ThemePalette } from "../utils/theme";
@@ -27,6 +32,7 @@ interface TransactionDetailPanelProps {
   t: Translations;
   isDesktop: boolean;
   linkedTripName?: string | null;
+  groupDetailOverride?: ScreenshotGroupDetailState;
   onOpenTrip?: () => void;
   onClose: () => void;
   onEdit: (tx: TransactionDTO) => void;
@@ -57,6 +63,7 @@ export function TransactionDetailPanel({
   t,
   isDesktop,
   linkedTripName,
+  groupDetailOverride,
   onOpenTrip,
   onClose,
   onEdit,
@@ -64,6 +71,10 @@ export function TransactionDetailPanel({
 }: TransactionDetailPanelProps) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const fetchedGroup = useScreenshotGroupDetail(
+    groupDetailOverride ? null : transaction?.screenshot_group_id,
+  );
+  const groupDetail = groupDetailOverride ?? fetchedGroup;
 
   useEffect(() => {
     setConfirmingDelete(false);
@@ -235,6 +246,26 @@ export function TransactionDetailPanel({
             {formatTimestamp(transaction.created_at, lang)}
           </Text>
         </View>
+        {transaction.source_app || transaction.screenshot_group_id ? (
+          <View
+            style={[
+              styles.metaRow,
+              { borderBottomColor: theme.border, borderBottomWidth: 1 },
+            ]}
+          >
+            <Text style={[styles.metaKey, { color: theme.textMuted }]}>
+              {t.sourceAppTemplate.replace(
+                "{app}",
+                formatSourceAppLabel(transaction.source_app),
+              )}
+            </Text>
+            {transaction.screenshot_group_id ? (
+              <Text style={[styles.metaVal, { color: theme.textSecondary }]}>
+                {t.fromScreenshotGroup}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
         <View style={styles.metaRow}>
           <Text style={[styles.metaKey, { color: theme.textMuted }]}>
             {t.updatedAtLabel}
@@ -247,6 +278,123 @@ export function TransactionDetailPanel({
           </Text>
         </View>
       </View>
+
+      {transaction.screenshot_group_id &&
+      (groupDetail.items.length > 0 || groupDetail.status === "mismatch") ? (
+        <View
+          style={[
+            styles.metaCard,
+            {
+              backgroundColor: theme.ground,
+              borderColor:
+                groupDetail.status === "mismatch"
+                  ? theme.warning
+                  : theme.border,
+              padding: 12,
+              gap: 8,
+            },
+          ]}
+        >
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 8,
+            }}
+          >
+            <Text style={[styles.metaKey, { color: theme.text }]}>
+              {t.fromScreenshotGroup}
+            </Text>
+            {groupDetail.status === "reconciled" ? (
+              <Text
+                style={{ fontSize: 11, fontWeight: "700", color: theme.income }}
+              >
+                {`${t.groupReconciled} ✓`}
+              </Text>
+            ) : groupDetail.status === "mismatch" ? (
+              <Text
+                style={{
+                  fontSize: 11,
+                  fontWeight: "700",
+                  color: theme.warning,
+                }}
+              >
+                {t.groupMismatch}
+              </Text>
+            ) : null}
+          </View>
+          {groupDetail.items.map((sib) => (
+            <View
+              key={sib.id}
+              style={{
+                flexDirection: "row",
+                justifyContent: "space-between",
+                gap: 8,
+              }}
+            >
+              <Text
+                numberOfLines={1}
+                style={{
+                  flex: 1,
+                  fontSize: 12,
+                  color:
+                    sib.id === transaction.id
+                      ? theme.text
+                      : theme.textSecondary,
+                  fontWeight: sib.id === transaction.id ? "700" : "500",
+                }}
+              >
+                {sib.note || sib.category}
+              </Text>
+              <Text
+                style={{
+                  fontSize: 12,
+                  fontWeight: "700",
+                  color: theme.text,
+                  fontVariant: ["tabular-nums"],
+                }}
+              >
+                {formatCurrency(sib.base_amount ?? sib.amount, currency, lang)}
+              </Text>
+            </View>
+          ))}
+          <View
+            style={{
+              flexDirection: "row",
+              justifyContent: "space-between",
+              borderTopWidth: 1,
+              borderTopColor: theme.border,
+              paddingTop: 6,
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 12,
+                fontWeight: "700",
+                color: theme.textMuted,
+              }}
+            >
+              {t.groupTotalLabel}
+            </Text>
+            <Text
+              style={{
+                fontSize: 12,
+                fontWeight: "800",
+                color: theme.text,
+                fontVariant: ["tabular-nums"],
+              }}
+            >
+              {formatCurrency(groupDetail.totalAmount, currency, lang)}
+            </Text>
+          </View>
+          {groupDetail.status === "mismatch" ? (
+            <Text style={{ fontSize: 11, color: theme.warning }}>
+              {t.groupMismatchHint}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
 
       {transaction.trip_transaction_id ? (
         <View

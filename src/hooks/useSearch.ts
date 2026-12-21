@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { transactionService } from '../services/transactionService';
-import { isValidISODate } from '../utils/dateRange';
-import { createLatestRequestGuard } from '../utils/latestRequest';
-import type { TransactionDTO, TransactionType } from '../types/transaction';
+import { useCallback, useEffect, useRef, useState } from "react";
+import { transactionService } from "../services/transactionService";
+import { isValidISODate } from "../utils/dateRange";
+import { createLatestRequestGuard } from "../utils/latestRequest";
+import type { TransactionDTO, TransactionType } from "../types/transaction";
 
-export type SearchTypeFilter = '' | TransactionType;
+export type SearchTypeFilter = "" | TransactionType;
 
 export interface SearchViewModel {
   query: string;
@@ -38,15 +38,16 @@ const PAGE_SIZE = 50;
 export function useSearch(
   enabled: boolean,
   accountId?: string | null,
+  sourceApp?: string | null,
 ): SearchViewModel {
-  const [query, setQuery] = useState('');
-  const [debouncedQuery, setDebouncedQuery] = useState('');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
-  const [type, setType] = useState<SearchTypeFilter>('');
-  const [categoryId, setCategoryId] = useState('');
-  const [minAmount, setMinAmount] = useState('');
-  const [maxAmount, setMaxAmount] = useState('');
+  const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [type, setType] = useState<SearchTypeFilter>("");
+  const [categoryId, setCategoryId] = useState("");
+  const [minAmount, setMinAmount] = useState("");
+  const [maxAmount, setMaxAmount] = useState("");
 
   const [items, setItems] = useState<TransactionDTO[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -62,23 +63,40 @@ export function useSearch(
 
   const buildParams = useCallback(
     (offset: number) => {
-      const parsedMin = minAmount.trim() !== '' ? Number(minAmount) : undefined;
-      const parsedMax = maxAmount.trim() !== '' ? Number(maxAmount) : undefined;
+      const parsedMin = minAmount.trim() !== "" ? Number(minAmount) : undefined;
+      const parsedMax = maxAmount.trim() !== "" ? Number(maxAmount) : undefined;
       return {
-        account_id:
-          accountId && accountId !== 'all' ? accountId : undefined,
+        account_id: accountId && accountId !== "all" ? accountId : undefined,
+        source_app: sourceApp && sourceApp !== "all" ? sourceApp : undefined,
         q: debouncedQuery,
-        from: from.trim() && isValidISODate(from.trim()) ? from.trim() : undefined,
+        from:
+          from.trim() && isValidISODate(from.trim()) ? from.trim() : undefined,
         to: to.trim() && isValidISODate(to.trim()) ? to.trim() : undefined,
         type,
         category_id: categoryId || undefined,
-        min_amount: parsedMin !== undefined && Number.isFinite(parsedMin) ? parsedMin : undefined,
-        max_amount: parsedMax !== undefined && Number.isFinite(parsedMax) ? parsedMax : undefined,
+        min_amount:
+          parsedMin !== undefined && Number.isFinite(parsedMin)
+            ? parsedMin
+            : undefined,
+        max_amount:
+          parsedMax !== undefined && Number.isFinite(parsedMax)
+            ? parsedMax
+            : undefined,
         limit: PAGE_SIZE,
         offset,
       };
     },
-    [accountId, debouncedQuery, from, to, type, categoryId, minAmount, maxAmount]
+    [
+      accountId,
+      sourceApp,
+      debouncedQuery,
+      from,
+      to,
+      type,
+      categoryId,
+      minAmount,
+      maxAmount,
+    ],
   );
 
   const refresh = useCallback(async () => {
@@ -100,7 +118,7 @@ export function useSearch(
       }
     } catch (e) {
       if (guardRef.current.isLatest(reqId)) {
-        setError(e instanceof Error ? e.message : 'Search failed');
+        setError(e instanceof Error ? e.message : "Search failed");
       }
     } finally {
       if (guardRef.current.isLatest(reqId)) {
@@ -114,7 +132,8 @@ export function useSearch(
   }, [refresh]);
 
   const loadMore = useCallback(async () => {
-    if (!enabled || loading || loadingMore || items.length >= totalCount) return;
+    if (!enabled || loading || loadingMore || items.length >= totalCount)
+      return;
     const reqId = guardRef.current.next();
     setLoadingMore(true);
     try {
@@ -125,7 +144,9 @@ export function useSearch(
       }
     } catch (e) {
       if (guardRef.current.isLatest(reqId)) {
-        setError(e instanceof Error ? e.message : 'Failed to load more results');
+        setError(
+          e instanceof Error ? e.message : "Failed to load more results",
+        );
       }
     } finally {
       setLoadingMore(false);
@@ -133,14 +154,14 @@ export function useSearch(
   }, [enabled, loading, loadingMore, items.length, totalCount, buildParams]);
 
   const clearFilters = useCallback(() => {
-    setQuery('');
-    setDebouncedQuery('');
-    setFrom('');
-    setTo('');
-    setType('');
-    setCategoryId('');
-    setMinAmount('');
-    setMaxAmount('');
+    setQuery("");
+    setDebouncedQuery("");
+    setFrom("");
+    setTo("");
+    setType("");
+    setCategoryId("");
+    setMinAmount("");
+    setMaxAmount("");
   }, []);
 
   const deleteTransaction = useCallback(
@@ -150,10 +171,12 @@ export function useSearch(
         await transactionService.remove(id);
         await refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'Failed to delete transaction');
+        setError(
+          e instanceof Error ? e.message : "Failed to delete transaction",
+        );
       }
     },
-    [refresh]
+    [refresh],
   );
 
   return {

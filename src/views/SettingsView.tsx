@@ -15,8 +15,11 @@ import type { AccountDTO } from "../types/account";
 import { AppButton, AppCard, AppChip } from "../components/common";
 import type { AppLockViewModel } from "../hooks/useAppLock";
 import { useImport } from "../hooks/useImport";
+import { useScreenshotGroups } from "../hooks/useScreenshotGroups";
 import type { SettingsViewModel } from "../hooks/useSettingsViewModel";
 import type { SlipCaptureViewModel } from "../hooks/useSlipCapture";
+import { formatSourceAppLabel } from "../types/slip";
+import { formatCurrency } from "../utils/format";
 import type { LockMode } from "../types/lock";
 import { getAppVersionDisplay } from "../utils/appVersion";
 import { LOCK_AFTER_OPTIONS } from "../utils/lockConstants";
@@ -66,6 +69,10 @@ export function SettingsView({
     defaultAccountId,
     onSuccess: onImported,
   });
+  const groupsVm = useScreenshotGroups(onImported);
+  const [confirmDeleteGroupId, setConfirmDeleteGroupId] = useState<
+    string | null
+  >(null);
   const [lockAfterSheetOpen, setLockAfterSheetOpen] = useState(false);
   const [pinSheetOpen, setPinSheetOpen] = useState(false);
   const [pinSheetMode, setPinSheetMode] = useState<PinSetupMode>("set");
@@ -400,7 +407,11 @@ export function SettingsView({
                         { backgroundColor: theme.actionSoft },
                       ]}
                     >
-                      <Feather name="camera" size={16} color={theme.actionInk} />
+                      <Feather
+                        name="camera"
+                        size={16}
+                        color={theme.actionInk}
+                      />
                     </View>
                     <View>
                       <Text style={[styles.pickerValue, { color: theme.text }]}>
@@ -438,6 +449,131 @@ export function SettingsView({
                     onPress={slipVm.openPrivacyNotice}
                   />
                 </View>
+              </View>
+            )}
+          </View>
+
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: theme.card, borderColor: theme.border },
+            ]}
+          >
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>
+              {t.screenshotGroupsTitle}
+            </Text>
+            {groupsVm.error ? (
+              <Text style={[styles.hint, { color: theme.expense }]}>
+                {groupsVm.error}
+              </Text>
+            ) : null}
+            {groupsVm.groups.length === 0 ? (
+              <Text style={[styles.hint, { color: theme.textMuted }]}>
+                {t.screenshotGroupsEmpty}
+              </Text>
+            ) : (
+              <View style={{ gap: 10 }}>
+                {groupsVm.groups.map((grp) => {
+                  const confirming =
+                    confirmDeleteGroupId === grp.screenshot_group_id;
+                  return (
+                    <View
+                      key={grp.screenshot_group_id}
+                      style={{
+                        borderWidth: 1,
+                        borderColor: theme.border,
+                        borderRadius: 12,
+                        padding: 10,
+                        gap: 6,
+                      }}
+                    >
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          gap: 8,
+                        }}
+                      >
+                        <Text
+                          style={[
+                            styles.pickerValue,
+                            { color: theme.text, flex: 1 },
+                          ]}
+                        >
+                          {`${formatSourceAppLabel(grp.source_app)} · ${t.lineItemsCountTemplate.replace("{n}", String(grp.transaction_count))}`}
+                        </Text>
+                        <Text
+                          style={{
+                            fontSize: 13,
+                            fontWeight: "800",
+                            color: theme.text,
+                            fontVariant: ["tabular-nums"],
+                          }}
+                        >
+                          {formatCurrency(
+                            grp.summary_total,
+                            grp.currency || settings.currency,
+                            settings.language,
+                          )}
+                        </Text>
+                      </View>
+                      {confirming ? (
+                        <View style={{ gap: 6 }}>
+                          <Text
+                            style={[
+                              styles.hint,
+                              { color: theme.textSecondary },
+                            ]}
+                          >
+                            {t.deleteGroupConfirmBody}
+                          </Text>
+                          <View style={{ flexDirection: "row", gap: 8 }}>
+                            <AppButton
+                              label={t.cancel}
+                              variant="outline"
+                              size="sm"
+                              theme={theme}
+                              onPress={() => setConfirmDeleteGroupId(null)}
+                            />
+                            <AppButton
+                              label={t.delete}
+                              variant="danger"
+                              size="sm"
+                              loading={
+                                groupsVm.deletingGroupId ===
+                                grp.screenshot_group_id
+                              }
+                              theme={theme}
+                              onPress={() => {
+                                void groupsVm
+                                  .deleteGroup(
+                                    grp.screenshot_group_id,
+                                    t.groupTripMirrorBlocked,
+                                  )
+                                  .then(() => setConfirmDeleteGroupId(null));
+                              }}
+                            />
+                          </View>
+                        </View>
+                      ) : (
+                        <View style={{ flexDirection: "row" }}>
+                          <AppButton
+                            label={t.deleteGroupAction}
+                            variant="dangerSoft"
+                            size="sm"
+                            icon="trash-2"
+                            theme={theme}
+                            onPress={() => {
+                              groupsVm.clearError();
+                              setConfirmDeleteGroupId(grp.screenshot_group_id);
+                            }}
+                          />
+                        </View>
+                      )}
+                    </View>
+                  );
+                })}
               </View>
             )}
           </View>
@@ -732,7 +868,9 @@ export function SettingsView({
             <View
               style={[styles.versionRow, { borderBottomColor: theme.border }]}
             >
-              <Text style={[styles.versionLabel, { color: theme.textSecondary }]}>
+              <Text
+                style={[styles.versionLabel, { color: theme.textSecondary }]}
+              >
                 {t.appVersionLabel}
               </Text>
               <Text

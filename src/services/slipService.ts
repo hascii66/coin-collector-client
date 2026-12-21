@@ -331,6 +331,9 @@ export const slipService = {
         if (e.status === 409) {
           throw new SlipApiError("trip_ended", 409, e.message);
         }
+        if (e.status === 422) {
+          throw new SlipApiError("no_transactions", 422, e.message);
+        }
         if (e.status === 429) {
           throw new SlipApiError(
             "rate_limited",

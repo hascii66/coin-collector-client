@@ -2,6 +2,9 @@ import React, { useMemo } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 import { AccountFilterChips } from "../components/AccountFilterChips";
+import { SourceAppFilterChips } from "../components/SourceAppFilterChips";
+import type { SourceAppFilterValue } from "../hooks/useSourceAppFilter";
+import { formatSourceAppLabel } from "../types/slip";
 import { BarChart, type BarItem } from "../components/BarChart";
 import { BudgetProgressRow } from "../components/BudgetProgressRow";
 import {
@@ -23,7 +26,7 @@ import {
   categoryTintPair,
   resolveCategoryColor,
 } from "../utils/categoryColors";
-import { formatTransactionAmount } from "../utils/format";
+import { formatCurrency, formatTransactionAmount } from "../utils/format";
 import {
   formatMonthDisplay,
   formatShortDate,
@@ -43,6 +46,8 @@ interface ReportsViewProps {
   accounts?: AccountDTO[];
   selectedAccountId?: string;
   onSelectAccount?: (accountId: string | "all") => void;
+  selectedSourceApp?: SourceAppFilterValue;
+  onSelectSourceApp?: (app: SourceAppFilterValue) => void;
   firstDayOfMonth?: number;
   currency: string;
   lang: AppLanguage;
@@ -73,6 +78,8 @@ export function ReportsView({
   accounts = [],
   selectedAccountId = "all",
   onSelectAccount,
+  selectedSourceApp = "all",
+  onSelectSourceApp,
   firstDayOfMonth = 1,
   currency,
   lang,
@@ -319,6 +326,15 @@ export function ReportsView({
         />
       )}
 
+      {onSelectSourceApp && (
+        <SourceAppFilterChips
+          selectedApp={selectedSourceApp}
+          onSelect={onSelectSourceApp}
+          theme={theme}
+          t={t}
+        />
+      )}
+
       {vm.mode === "daily" && (
         <View
           style={[
@@ -541,6 +557,53 @@ export function ReportsView({
             theme={theme}
             t={t}
           />
+
+          {vm.monthly.by_source_app && vm.monthly.by_source_app.length > 0 && (
+            <View
+              style={[
+                styles.card,
+                { backgroundColor: theme.card, borderColor: theme.border },
+              ]}
+            >
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>
+                {t.bySourceAppTitle}
+              </Text>
+              <View style={styles.itemsList}>
+                {vm.monthly.by_source_app.map((row) => (
+                  <View
+                    key={row.source_app}
+                    style={[
+                      styles.itemRow,
+                      {
+                        justifyContent: "space-between",
+                        paddingVertical: 8,
+                        borderBottomWidth: 1,
+                        borderBottomColor: theme.border,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        { fontSize: 13, fontWeight: "700", color: theme.text },
+                      ]}
+                    >
+                      {`${formatSourceAppLabel(row.source_app)} (${row.count})`}
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 13,
+                        fontWeight: "800",
+                        color: theme.text,
+                        fontVariant: ["tabular-nums"],
+                      }}
+                    >
+                      {formatCurrency(row.total, currency, lang)}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          )}
 
           {activeExpenseSlices.length > 0 && (
             <View

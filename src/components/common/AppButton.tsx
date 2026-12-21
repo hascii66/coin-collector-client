@@ -2,6 +2,8 @@ import React from "react";
 import {
   StyleSheet,
   Text,
+  type AccessibilityRole,
+  type AccessibilityState,
   type StyleProp,
   type TextStyle,
   type ViewStyle,
@@ -33,6 +35,8 @@ export interface AppButtonProps {
   loading?: boolean;
   fullWidth?: boolean;
   accessibilityLabel?: string;
+  accessibilityRole?: AccessibilityRole;
+  accessibilityState?: AccessibilityState;
   style?: StyleProp<ViewStyle>;
   labelStyle?: StyleProp<TextStyle>;
 }
@@ -58,6 +62,8 @@ export function AppButton({
   loading = false,
   fullWidth = false,
   accessibilityLabel,
+  accessibilityRole = "button",
+  accessibilityState,
   style,
   labelStyle,
 }: AppButtonProps) {
@@ -105,8 +111,9 @@ export function AppButton({
 
   return (
     <AnimatedPressable
-      accessibilityRole="button"
+      accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={accessibilityState}
       disabled={isDisabled}
       onPress={onPress}
       onPressIn={onPressIn}

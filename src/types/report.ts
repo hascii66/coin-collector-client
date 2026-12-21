@@ -28,6 +28,14 @@ export interface DailySummaryDTO {
   items: DailyReportItemDTO[];
 }
 
+export interface SourceAppTotalDTO {
+  source_app: string;
+  count: number;
+  income: number;
+  expense: number;
+  total: number;
+}
+
 export interface MonthlySummaryDTO {
   month: string;
   start_date: string;
@@ -36,6 +44,7 @@ export interface MonthlySummaryDTO {
   expense: number;
   balance: number;
   by_category: CategoryTotalDTO[];
+  by_source_app?: SourceAppTotalDTO[];
 }
 
 export interface MonthBucketDTO {

@@ -47,12 +47,13 @@ export function SlipCaptureSheet({ vm, theme, t }: SlipCaptureSheetProps) {
     { value: "auto", label: t.docTypeAuto },
     { value: "slip", label: t.docTypeSlip },
     { value: "receipt", label: t.docTypeReceipt },
+    { value: "app_screenshot", label: t.docTypeAppScreenshot },
   ];
 
   return (
     <BottomSheet
       visible={visible}
-      title={t.scanSlipOrReceipt}
+      title={t.scanSlipReceiptOrAppScreenshot}
       closeLabel={t.cancel}
       theme={theme}
       onClose={vm.reset}

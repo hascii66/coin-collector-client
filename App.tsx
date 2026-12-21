@@ -18,6 +18,7 @@ import { PendingInvitesSheet } from "./src/components/PendingInvitesSheet";
 import { PendingTripInviteBanner } from "./src/components/PendingTripInviteBanner";
 import { QuickFxIcon } from "./src/components/QuickFxIcon";
 import { QuickFxSheet } from "./src/components/QuickFxSheet";
+import { ScreenshotPreviewSheet } from "./src/components/ScreenshotPreviewSheet";
 import { SlipCaptureSheet } from "./src/components/SlipCaptureSheet";
 import { SlipConsentSheet } from "./src/components/SlipConsentSheet";
 import { SlipPreviewSheet } from "./src/components/SlipPreviewSheet";
@@ -28,6 +29,7 @@ import { NavigationShell, type AppTab } from "./src/components/TabBar";
 import { TransactionFormModal } from "./src/components/TransactionFormModal";
 import { LockProvider, useAppLock } from "./src/hooks/useAppLock";
 import { useAccountFilter } from "./src/hooks/useAccountFilter";
+import { useSourceAppFilter } from "./src/hooks/useSourceAppFilter";
 import { useAccounts } from "./src/hooks/useAccounts";
 import {
   useAuthViewModel,
@@ -104,18 +106,10 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
   const quickFxVM = useQuickFx(settings.currency, t, {
     shortcutEnabled: authed && lockVM.lockState !== "locked",
   });
-  const slipVM = useSlipCapture(t, {
-    userId: authVM.user?.id,
-    onFallbackToManual: () => {
-      txVM.clearError();
-      setEditingTx(null);
-      setSlipDraft(null);
-      setModalOpen(true);
-    },
-  });
 
   const accountsVM = useAccounts(authed);
   const accountFilterVM = useAccountFilter();
+  const sourceAppFilterVM = useSourceAppFilter();
 
   useEffect(() => {
     if (
@@ -137,11 +131,13 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
     authed,
     settings.firstDayOfMonth,
     accountFilterVM.activeAccountId,
+    sourceAppFilterVM.activeSourceApp,
   );
   const catVM = useCategoriesViewModel(authed);
   const searchVM = useSearch(
     authed && tab === "search",
     accountFilterVM.activeAccountId,
+    sourceAppFilterVM.activeSourceApp,
   );
   const budVM = useBudgets(
     authed && (tab === "budgets" || tab === "reports"),
@@ -152,6 +148,7 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
     authed && tab === "reports",
     settings.firstDayOfMonth,
     accountFilterVM.activeAccountId,
+    sourceAppFilterVM.activeSourceApp,
   );
   const tripsVM = useTrips(authed, authVM.user?.id, authVM.user?.email);
   const recVM = useRecurring(authed && tab === "settings" && showRecurring);
@@ -190,6 +187,20 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
     recVM.refresh,
     preview30VM.refresh,
   ]);
+
+  const slipVM = useSlipCapture(t, {
+    userId: authVM.user?.id,
+    defaultAccountId: accountsVM.defaultAccount?.id ?? null,
+    categories: catVM.categories,
+    baseCurrency: settings.currency,
+    onImported: refreshAllActive,
+    onFallbackToManual: () => {
+      txVM.clearError();
+      setEditingTx(null);
+      setSlipDraft(null);
+      setModalOpen(true);
+    },
+  });
 
   const pendingVM = useRecurringPending(
     authed,
@@ -337,6 +348,8 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
           accounts={accountsVM.accounts}
           selectedAccountId={accountFilterVM.selectedAccountId}
           onSelectAccount={accountFilterVM.setSelectedAccountId}
+          selectedSourceApp={sourceAppFilterVM.selectedSourceApp}
+          onSelectSourceApp={sourceAppFilterVM.setSelectedSourceApp}
           upcomingItems={upcoming7VM.items}
           pendingVM={pendingVM}
           currency={settings.currency}
@@ -360,6 +373,8 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
           accounts={accountsVM.accounts}
           selectedAccountId={accountFilterVM.selectedAccountId}
           onSelectAccount={accountFilterVM.setSelectedAccountId}
+          selectedSourceApp={sourceAppFilterVM.selectedSourceApp}
+          onSelectSourceApp={sourceAppFilterVM.setSelectedSourceApp}
           currency={settings.currency}
           lang={settings.language}
           theme={theme}
@@ -442,6 +457,8 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
           accounts={accountsVM.accounts}
           selectedAccountId={accountFilterVM.selectedAccountId}
           onSelectAccount={accountFilterVM.setSelectedAccountId}
+          selectedSourceApp={sourceAppFilterVM.selectedSourceApp}
+          onSelectSourceApp={sourceAppFilterVM.setSelectedSourceApp}
           firstDayOfMonth={settings.firstDayOfMonth}
           currency={settings.currency}
           lang={settings.language}
@@ -831,7 +848,7 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
 
       <SlipPreviewSheet
         visible={slipVM.step === "preview"}
-        analysis={slipVM.result?.analysis ?? null}
+        analysis={slipVM.singleAnalysis}
         model={slipVM.result?.model}
         cached={slipVM.result?.cached}
         categories={catVM.categories}
@@ -844,6 +861,36 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
           setSlipDraft(applied);
           setModalOpen(true);
         }}
+        onEditManually={slipVM.enterManually}
+        onRetry={() => void slipVM.retry()}
+        onCancel={slipVM.reset}
+        onCreateCategory={async (name, type) =>
+          catVM.addCategory({ name, type, icon: "tag", color: "#85CCD1" })
+        }
+      />
+
+      <ScreenshotPreviewSheet
+        visible={
+          slipVM.step === "preview_multi" ||
+          slipVM.step === "importing" ||
+          slipVM.step === "done_multi"
+        }
+        analysis={slipVM.screenshotAnalysis}
+        items={slipVM.multiItems}
+        importing={slipVM.step === "importing"}
+        importProgress={slipVM.importProgress}
+        importResult={slipVM.importResult}
+        rateLimitRemainingSec={slipVM.rateLimitRemainingSec}
+        model={slipVM.result?.model}
+        cached={slipVM.result?.cached}
+        categories={catVM.categories}
+        theme={theme}
+        t={t}
+        onToggleItem={slipVM.toggleTransaction}
+        onSelectAll={slipVM.selectAll}
+        onDeselectAll={slipVM.deselectAll}
+        onEditItem={slipVM.editTransaction}
+        onImportSelected={() => void slipVM.importSelected()}
         onEditManually={slipVM.enterManually}
         onRetry={() => void slipVM.retry()}
         onCancel={slipVM.reset}

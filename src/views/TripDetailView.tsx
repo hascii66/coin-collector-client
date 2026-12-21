@@ -1,11 +1,5 @@
 import React, { useCallback, useRef, useState } from "react";
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 import { BarChart } from "../components/BarChart";
 import { AppButton, AppCard, AppChip } from "../components/common";
@@ -13,6 +7,7 @@ import { CreateTripSheet } from "../components/CreateTripSheet";
 import { DatePickerField } from "../components/DatePickerField";
 import { ImportSheet } from "../components/ImportSheet";
 import { InviteMemberSheet } from "../components/InviteMemberSheet";
+import { ScreenshotPreviewSheet } from "../components/ScreenshotPreviewSheet";
 import { SkeletonRows } from "../components/SkeletonRows";
 import { SlipCaptureSheet } from "../components/SlipCaptureSheet";
 import { SlipConsentSheet } from "../components/SlipConsentSheet";
@@ -143,6 +138,9 @@ export function TripDetailView({
   const slipVm = useSlipCapture(t, {
     userId: currentUserId,
     tripContext: slipTripContext,
+    categories,
+    baseCurrency: trip?.base_currency,
+    onImported: handleMutated,
     onFallbackToManual: () => {
       setEditingTxn(null);
       setSlipDraft(null);
@@ -772,8 +770,7 @@ export function TripDetailView({
                 {
                   backgroundColor:
                     theme.mode === "dark" ? "#122427" : "#13373B",
-                  borderColor:
-                    theme.mode === "dark" ? "#214046" : "#1E4C52",
+                  borderColor: theme.mode === "dark" ? "#214046" : "#1E4C52",
                 },
               ]}
             >
@@ -988,9 +985,7 @@ export function TripDetailView({
                             style={[
                               styles.memberMeta,
                               {
-                                color: isOver
-                                  ? theme.expense
-                                  : theme.textMuted,
+                                color: isOver ? theme.expense : theme.textMuted,
                                 fontVariant: ["tabular-nums"],
                               },
                             ]}
@@ -1390,7 +1385,9 @@ export function TripDetailView({
                   icon="repeat"
                   variant="soft"
                   fullWidth
-                  disabled={otherAcceptedMembers.length === 0 || ownershipVm.busy}
+                  disabled={
+                    otherAcceptedMembers.length === 0 || ownershipVm.busy
+                  }
                   theme={theme}
                   onPress={() => {
                     ownershipVm.clearError();
@@ -1400,7 +1397,9 @@ export function TripDetailView({
 
                 {ownershipVm.confirming?.type === "end" ? (
                   <View style={styles.confirmRow}>
-                    <Text style={[styles.confirmText, { color: theme.expense }]}>
+                    <Text
+                      style={[styles.confirmText, { color: theme.expense }]}
+                    >
                       {t.confirmEndTrip}
                     </Text>
                     <View style={{ flexDirection: "row", gap: 8 }}>
@@ -1451,7 +1450,9 @@ export function TripDetailView({
                   />
                 ) : (
                   <View style={styles.confirmRow}>
-                    <Text style={[styles.confirmText, { color: theme.expense }]}>
+                    <Text
+                      style={[styles.confirmText, { color: theme.expense }]}
+                    >
                       {t.confirmDelete}
                     </Text>
                     <View style={{ flexDirection: "row", gap: 8 }}>
@@ -1485,8 +1486,7 @@ export function TripDetailView({
                 {
                   backgroundColor:
                     theme.mode === "dark" ? "#122427" : "#13373B",
-                  borderColor:
-                    theme.mode === "dark" ? "#214046" : "#1E4C52",
+                  borderColor: theme.mode === "dark" ? "#214046" : "#1E4C52",
                 },
               ]}
             >
@@ -1701,9 +1701,7 @@ export function TripDetailView({
                             style={[
                               styles.memberMeta,
                               {
-                                color: isOver
-                                  ? theme.expense
-                                  : theme.textMuted,
+                                color: isOver ? theme.expense : theme.textMuted,
                                 fontVariant: ["tabular-nums"],
                               },
                             ]}
@@ -2046,7 +2044,7 @@ export function TripDetailView({
           />
           <SlipPreviewSheet
             visible={slipVm.step === "preview"}
-            analysis={slipVm.result?.analysis ?? null}
+            analysis={slipVm.singleAnalysis}
             model={slipVm.result?.model}
             cached={slipVm.result?.cached}
             categories={categories}
@@ -2061,6 +2059,46 @@ export function TripDetailView({
               setSlipDraft(applied);
               setTxnModalOpen(true);
             }}
+            onEditManually={slipVm.enterManually}
+            onRetry={() => void slipVm.retry()}
+            onCancel={slipVm.reset}
+            onCreateCategory={
+              onCreateCategory
+                ? (name, type) =>
+                    onCreateCategory({
+                      name,
+                      type,
+                      icon: "tag",
+                      color: "#85CCD1",
+                    })
+                : undefined
+            }
+          />
+          <ScreenshotPreviewSheet
+            visible={
+              slipVm.step === "preview_multi" ||
+              slipVm.step === "importing" ||
+              slipVm.step === "done_multi"
+            }
+            analysis={slipVm.screenshotAnalysis}
+            items={slipVm.multiItems}
+            importing={slipVm.step === "importing"}
+            importProgress={slipVm.importProgress}
+            importResult={slipVm.importResult}
+            rateLimitRemainingSec={slipVm.rateLimitRemainingSec}
+            model={slipVm.result?.model}
+            cached={slipVm.result?.cached}
+            categories={categories}
+            tripMode
+            tripMembers={acceptedMembers}
+            recorderUserId={currentUserId}
+            theme={theme}
+            t={t}
+            onToggleItem={slipVm.toggleTransaction}
+            onSelectAll={slipVm.selectAll}
+            onDeselectAll={slipVm.deselectAll}
+            onEditItem={slipVm.editTransaction}
+            onImportSelected={() => void slipVm.importAllAsTrip()}
             onEditManually={slipVm.enterManually}
             onRetry={() => void slipVm.retry()}
             onCancel={slipVm.reset}
@@ -2099,9 +2137,7 @@ export function TripDetailView({
             : budgetsVm.createBudget(input)
         }
         onDelete={
-          editingBudget
-            ? (bid) => budgetsVm.deleteBudget(bid)
-            : undefined
+          editingBudget ? (bid) => budgetsVm.deleteBudget(bid) : undefined
         }
       />
 

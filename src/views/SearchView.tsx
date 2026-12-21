@@ -9,6 +9,8 @@ import {
 } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 import { AccountFilterChips } from "../components/AccountFilterChips";
+import { SourceAppFilterChips } from "../components/SourceAppFilterChips";
+import type { SourceAppFilterValue } from "../hooks/useSourceAppFilter";
 import { DatePickerField } from "../components/DatePickerField";
 import { ShimmerBlock } from "../components/Shimmer";
 import { SkeletonRows } from "../components/SkeletonRows";
@@ -29,6 +31,8 @@ interface SearchViewProps {
   accounts?: AccountDTO[];
   selectedAccountId?: string;
   onSelectAccount?: (accountId: string | "all") => void;
+  selectedSourceApp?: SourceAppFilterValue;
+  onSelectSourceApp?: (app: SourceAppFilterValue) => void;
   currency: string;
   lang: AppLanguage;
   theme: ThemePalette;
@@ -45,6 +49,8 @@ export function SearchView({
   accounts = [],
   selectedAccountId = "all",
   onSelectAccount,
+  selectedSourceApp = "all",
+  onSelectSourceApp,
   currency,
   lang,
   theme,
@@ -133,6 +139,15 @@ export function SearchView({
           selectedId={selectedAccountId}
           onSelect={onSelectAccount}
           baseCurrency={currency}
+          theme={theme}
+          t={t}
+        />
+      )}
+
+      {onSelectSourceApp && (
+        <SourceAppFilterChips
+          selectedApp={selectedSourceApp}
+          onSelect={onSelectSourceApp}
           theme={theme}
           t={t}
         />
