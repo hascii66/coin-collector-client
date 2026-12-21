@@ -25,6 +25,23 @@ export type AppTab =
   | "reports"
   | "settings";
 
+/** Returns true when a mobile route is a pushed sub-page that should render full-screen without the root navbar/bottom tab bar. */
+export function isMobileSubPageRoute(
+  tab: AppTab,
+  selectedTripId: string | null,
+  showAccounts: boolean,
+  showRecurring: boolean,
+): boolean {
+  return (
+    (tab === "trips" && Boolean(selectedTripId)) ||
+    (tab === "settings" && (showAccounts || showRecurring)) ||
+    tab === "categories" ||
+    tab === "budgets" ||
+    tab === "accounts" ||
+    tab === "search"
+  );
+}
+
 interface NavigationShellProps {
   active: AppTab;
   onSelect: (tab: AppTab) => void;

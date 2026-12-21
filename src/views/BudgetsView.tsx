@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 import { AccountFilterChips } from "../components/AccountFilterChips";
-import { AppChip } from "../components/common";
+import { AppButton, AppChip } from "../components/common";
 import { BottomSheet } from "../components/BottomSheet";
 import { BudgetProgressRow } from "../components/BudgetProgressRow";
 import { BudgetsSkeleton } from "../components/SkeletonRows";
@@ -33,6 +33,7 @@ interface BudgetsViewProps {
   theme: ThemePalette;
   t: Translations;
   isDesktop: boolean;
+  onBack?: () => void;
 }
 
 export function BudgetsView({
@@ -46,6 +47,7 @@ export function BudgetsView({
   theme,
   t,
   isDesktop,
+  onBack,
 }: BudgetsViewProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState<BudgetStatusDTO | null>(null);
@@ -144,13 +146,31 @@ export function BudgetsView({
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.headerRow}>
-        <View style={styles.headerText}>
-          <Text style={[styles.title, { color: theme.text }]}>
-            {t.budgetsTitle}
-          </Text>
-          <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-            {cycleSubtitle ?? t.budgetsSubtitle}
-          </Text>
+        <View
+          style={[
+            styles.headerText,
+            { flexDirection: "row", alignItems: "center", gap: 10 },
+          ]}
+        >
+          {!isDesktop && onBack ? (
+            <AppButton
+              label=""
+              icon="arrow-left"
+              variant="outline"
+              size="sm"
+              accessibilityLabel={t.prev}
+              theme={theme}
+              onPress={onBack}
+            />
+          ) : null}
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.title, { color: theme.text }]}>
+              {t.budgetsTitle}
+            </Text>
+            <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+              {cycleSubtitle ?? t.budgetsSubtitle}
+            </Text>
+          </View>
         </View>
 
         <View style={styles.controls}>

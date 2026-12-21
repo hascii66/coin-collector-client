@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 import { BottomSheet } from "../components/BottomSheet";
@@ -47,6 +47,13 @@ const DAY_ROWS = [
   [22, 23, 24, 25, 26, 27, 28],
 ];
 
+// Preserves scroll position across sub-page navigation (Accounts, Recurring, Categories, Budgets).
+let lastSettingsScrollY = 0;
+
+export function resetSettingsScrollPosition(): void {
+  lastSettingsScrollY = 0;
+}
+
 export function SettingsView({
   vm,
   lockVm,
@@ -73,6 +80,95 @@ export function SettingsView({
   const [confirmDeleteGroupId, setConfirmDeleteGroupId] = useState<
     string | null
   >(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const restoredScrollRef = useRef(lastSettingsScrollY <= 0);
+  const restoreAttemptsRef = useRef(0);
+
+  const getDomScrollNode = (): HTMLElement | null => {
+    const raw = scrollRef.current as {
+      getScrollableNode?: () => unknown;
+    } | null;
+    const node = raw?.getScrollableNode?.();
+    if (
+      node &&
+      typeof node === "object" &&
+      "scrollTop" in node &&
+      typeof (node as HTMLElement).scrollTop === "number"
+    ) {
+      return node as HTMLElement;
+    }
+    return null;
+  };
+
+  const captureScrollPosition = () => {
+    const node = getDomScrollNode();
+    if (node) {
+      lastSettingsScrollY = node.scrollTop;
+    }
+  };
+
+  const restoreScrollIfNeeded = () => {
+    if (
+      restoredScrollRef.current ||
+      vm.loading ||
+      lastSettingsScrollY <= 0 ||
+      !scrollRef.current
+    ) {
+      return;
+    }
+    const targetY = lastSettingsScrollY;
+    const node = getDomScrollNode();
+    if (node) {
+      const maxScroll = Math.max(0, node.scrollHeight - node.clientHeight);
+      if (maxScroll < targetY && restoreAttemptsRef.current < 15) {
+        restoreAttemptsRef.current += 1;
+        return;
+      }
+      node.scrollTop = targetY;
+      restoredScrollRef.current =
+        Math.abs(node.scrollTop - targetY) <= 4 ||
+        restoreAttemptsRef.current >= 15;
+      restoreAttemptsRef.current += 1;
+      return;
+    }
+    scrollRef.current.scrollTo?.({ y: targetY, animated: false });
+    restoredScrollRef.current = true;
+  };
+
+  useEffect(() => {
+    if (vm.loading || lastSettingsScrollY <= 0) {
+      restoredScrollRef.current = true;
+      return;
+    }
+    restoredScrollRef.current = false;
+    restoreAttemptsRef.current = 0;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const schedule = () => {
+      restoreScrollIfNeeded();
+      if (!restoredScrollRef.current && restoreAttemptsRef.current < 15) {
+        timers.push(setTimeout(schedule, 30));
+      }
+    };
+    const rafId =
+      typeof requestAnimationFrame === "function"
+        ? requestAnimationFrame(schedule)
+        : null;
+    if (rafId === null) {
+      timers.push(setTimeout(schedule, 0));
+    }
+    return () => {
+      if (rafId !== null && typeof cancelAnimationFrame === "function") {
+        cancelAnimationFrame(rafId);
+      }
+      timers.forEach((tid) => clearTimeout(tid));
+    };
+  }, [vm.loading]);
+
+  const navigateAway = (cb?: () => void) => {
+    if (!cb) return;
+    captureScrollPosition();
+    cb();
+  };
   const [lockAfterSheetOpen, setLockAfterSheetOpen] = useState(false);
   const [pinSheetOpen, setPinSheetOpen] = useState(false);
   const [pinSheetMode, setPinSheetMode] = useState<PinSetupMode>("set");
@@ -149,12 +245,23 @@ export function SettingsView({
 
   return (
     <ScrollView
+      ref={scrollRef}
       style={styles.root}
       contentContainerStyle={[
         styles.content,
         isDesktop && styles.contentDesktop,
       ]}
       showsVerticalScrollIndicator={false}
+      scrollEventThrottle={16}
+      onScroll={(e) => {
+        if (!restoredScrollRef.current) return;
+        const y = e.nativeEvent?.contentOffset?.y;
+        if (typeof y === "number" && Number.isFinite(y)) {
+          lastSettingsScrollY = y;
+        }
+      }}
+      onLayout={restoreScrollIfNeeded}
+      onContentSizeChange={restoreScrollIfNeeded}
     >
       <View style={styles.header}>
         <Text style={[styles.title, { color: theme.text }]}>
@@ -592,7 +699,7 @@ export function SettingsView({
             </Text>
             <Pressable
               accessibilityRole="button"
-              onPress={onOpenRecurring}
+              onPress={() => navigateAway(onOpenRecurring)}
               style={({ pressed }) => [
                 styles.pickerRow,
                 {
@@ -650,7 +757,7 @@ export function SettingsView({
             {!isDesktop && onOpenAccounts ? (
               <Pressable
                 accessibilityRole="button"
-                onPress={onOpenAccounts}
+                onPress={() => navigateAway(onOpenAccounts)}
                 style={({ pressed }) => [
                   styles.pickerRow,
                   {
@@ -689,7 +796,7 @@ export function SettingsView({
             {!isDesktop && onOpenBudgets ? (
               <Pressable
                 accessibilityRole="button"
-                onPress={onOpenBudgets}
+                onPress={() => navigateAway(onOpenBudgets)}
                 style={({ pressed }) => [
                   styles.pickerRow,
                   {
@@ -728,7 +835,7 @@ export function SettingsView({
             {!isDesktop && onOpenCategories ? (
               <Pressable
                 accessibilityRole="button"
-                onPress={onOpenCategories}
+                onPress={() => navigateAway(onOpenCategories)}
                 style={({ pressed }) => [
                   styles.pickerRow,
                   {

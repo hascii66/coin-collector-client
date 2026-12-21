@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 import { AccountFilterChips } from "../components/AccountFilterChips";
+import { AppButton } from "../components/common";
 import { SourceAppFilterChips } from "../components/SourceAppFilterChips";
 import type { SourceAppFilterValue } from "../hooks/useSourceAppFilter";
 import { DatePickerField } from "../components/DatePickerField";
@@ -41,6 +42,7 @@ interface SearchViewProps {
   onEdit: (tx: TransactionDTO) => void;
   onChanged?: () => void;
   onOpenTrips?: () => void;
+  onBack?: () => void;
 }
 
 export function SearchView({
@@ -59,6 +61,7 @@ export function SearchView({
   onEdit,
   onChanged,
   onOpenTrips,
+  onBack,
 }: SearchViewProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [filtersExpanded, setFiltersExpanded] = useState(isDesktop);
@@ -109,13 +112,31 @@ export function SearchView({
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.headerRow}>
-        <View style={styles.headerText}>
-          <Text style={[styles.title, { color: theme.text }]}>
-            {t.searchTitle}
-          </Text>
-          <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-            {t.searchSubtitle}
-          </Text>
+        <View
+          style={[
+            styles.headerText,
+            { flexDirection: "row", alignItems: "center", gap: 10 },
+          ]}
+        >
+          {!isDesktop && onBack ? (
+            <AppButton
+              label=""
+              icon="arrow-left"
+              variant="outline"
+              size="sm"
+              accessibilityLabel={t.prev}
+              theme={theme}
+              onPress={onBack}
+            />
+          ) : null}
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.title, { color: theme.text }]}>
+              {t.searchTitle}
+            </Text>
+            <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+              {t.searchSubtitle}
+            </Text>
+          </View>
         </View>
         {hasFilters && (
           <Pressable
