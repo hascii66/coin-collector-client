@@ -13,7 +13,7 @@ import {
   CategoryIcon,
   type CategoryIconName,
 } from "../components/CategoryIcon";
-import { ColorPickerRow } from "../components/common";
+import { AppButton, ColorPickerRow } from "../components/common";
 import { SkeletonRows } from "../components/SkeletonRows";
 import {
   CATEGORY_COLOR_PRESETS,
@@ -31,6 +31,7 @@ interface CategoriesViewProps {
   theme: ThemePalette;
   t: Translations;
   isDesktop: boolean;
+  onBack?: () => void;
 }
 
 export function CategoriesView({
@@ -38,6 +39,7 @@ export function CategoriesView({
   theme,
   t,
   isDesktop,
+  onBack,
 }: CategoriesViewProps) {
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -97,12 +99,27 @@ export function CategoriesView({
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.header}>
-        <Text style={[styles.title, { color: theme.text }]}>
-          {t.customCategories}
-        </Text>
-        <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-          {t.categoriesSubtitle}
-        </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          {!isDesktop && onBack ? (
+            <AppButton
+              label=""
+              icon="arrow-left"
+              variant="outline"
+              size="sm"
+              accessibilityLabel={t.prev}
+              theme={theme}
+              onPress={onBack}
+            />
+          ) : null}
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.title, { color: theme.text }]}>
+              {t.customCategories}
+            </Text>
+            <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+              {t.categoriesSubtitle}
+            </Text>
+          </View>
+        </View>
       </View>
 
       <View

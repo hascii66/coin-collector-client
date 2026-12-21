@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Image,
   Platform,
@@ -25,7 +25,11 @@ import { SlipPreviewSheet } from "./src/components/SlipPreviewSheet";
 import { SlipPrivacyNoticeSheet } from "./src/components/SlipPrivacyNoticeSheet";
 import { SplashScreen } from "./src/components/SplashScreen";
 import { SyncStatusBar } from "./src/components/SyncStatusBar";
-import { NavigationShell, type AppTab } from "./src/components/TabBar";
+import {
+  isMobileSubPageRoute,
+  NavigationShell,
+  type AppTab,
+} from "./src/components/TabBar";
 import { TransactionFormModal } from "./src/components/TransactionFormModal";
 import { LockProvider, useAppLock } from "./src/hooks/useAppLock";
 import { useAccountFilter } from "./src/hooks/useAccountFilter";
@@ -60,7 +64,10 @@ import { CategoriesView } from "./src/views/CategoriesView";
 import { RecurringView } from "./src/views/RecurringView";
 import { ReportsView } from "./src/views/ReportsView";
 import { SearchView } from "./src/views/SearchView";
-import { SettingsView } from "./src/views/SettingsView";
+import {
+  resetSettingsScrollPosition,
+  SettingsView,
+} from "./src/views/SettingsView";
 import { TransactionsView } from "./src/views/TransactionsView";
 import { TripDetailView } from "./src/views/TripDetailView";
 import { TripsListView } from "./src/views/TripsListView";
@@ -88,6 +95,7 @@ function AuthLockedRoot() {
 
 function AppShell({ authVM }: { authVM: AuthViewModel }) {
   const [tab, setTab] = useState<AppTab>("transactions");
+  const prevRootTabRef = useRef<AppTab>("transactions");
   const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
   const [invitesSheetOpen, setInvitesSheetOpen] = useState(false);
   const [showRecurring, setShowRecurring] = useState(false);
@@ -292,6 +300,14 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
   }, [authed, lockVM.lockState, lockVM.recordActivity]);
 
   const handleSelectTab = (next: AppTab) => {
+    if (
+      tab === "transactions" ||
+      tab === "trips" ||
+      tab === "reports" ||
+      tab === "settings"
+    ) {
+      prevRootTabRef.current = tab;
+    }
     setTab(next);
     if (next !== "trips") {
       setSelectedTripId(null);
@@ -386,6 +402,7 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
             setSelectedTripId(null);
             setTab("trips");
           }}
+          onBack={() => handleSelectTab(prevRootTabRef.current)}
         />
       )}
       {tab === "trips" &&
@@ -430,6 +447,7 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
           theme={theme}
           t={t}
           isDesktop={isDesktop}
+          onBack={() => handleSelectTab("settings")}
         />
       )}
       {tab === "budgets" && (
@@ -444,10 +462,17 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
           theme={theme}
           t={t}
           isDesktop={isDesktop}
+          onBack={() => handleSelectTab("settings")}
         />
       )}
       {tab === "categories" && (
-        <CategoriesView vm={catVM} theme={theme} t={t} isDesktop={isDesktop} />
+        <CategoriesView
+          vm={catVM}
+          theme={theme}
+          t={t}
+          isDesktop={isDesktop}
+          onBack={() => handleSelectTab("settings")}
+        />
       )}
       {tab === "reports" && (
         <ReportsView
@@ -511,6 +536,7 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
             userEmail={authVM.user.email}
             isDesktop={isDesktop}
             onSignOut={async () => {
+              resetSettingsScrollPosition();
               await lockVM.clearLockOnSignOut();
               await authVM.signOut();
             }}
@@ -534,6 +560,12 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
   );
 
   const isLocked = authed && lockVM.lockState === "locked";
+  const isMobileSubPage = isMobileSubPageRoute(
+    tab,
+    selectedTripId,
+    showAccounts,
+    showRecurring,
+  );
 
   return (
     <SafeAreaView
@@ -623,60 +655,64 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
         </View>
       ) : (
         <View style={styles.mobileShell}>
-          <View
-            style={[
-              styles.mobileTopBar,
-              Platform.OS === "web" &&
-                ({
-                  paddingTop: "calc(11px + env(safe-area-inset-top))",
-                } as object),
-              { backgroundColor: theme.card, borderColor: theme.border },
-            ]}
-          >
-            <View style={styles.mobileBrandRow}>
-              <Image source={APP_ICON} style={styles.mobileBrandIcon} />
-              <Text style={[styles.mobileBrand, { color: theme.text }]}>
-                {t.appName}
-              </Text>
-            </View>
-            <View style={styles.mobileTopRight}>
-              <Text style={[styles.mobileMeta, { color: theme.textMuted }]}>
-                {settings.currency} · {t.dayPrefix} {settings.firstDayOfMonth}
-              </Text>
-              <AppButton
-                label=""
-                iconNode={<QuickFxIcon size={16} color={theme.text} />}
-                variant="outline"
-                size="sm"
-                theme={theme}
-                accessibilityLabel={t.quickFx}
-                onPress={quickFxVM.open}
-                style={styles.mobileQuickFxBtn}
-              />
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t.navSearch}
-                onPress={() =>
-                  handleSelectTab(tab === "search" ? "transactions" : "search")
-                }
-                style={[
-                  styles.mobileSearchBtn,
-                  {
-                    backgroundColor:
-                      tab === "search" ? theme.actionSoft : theme.surface,
-                  },
-                ]}
-              >
-                <Feather
-                  name="search"
-                  size={16}
-                  color={
-                    tab === "search" ? theme.actionInk : theme.textSecondary
-                  }
+          {!isMobileSubPage && (
+            <View
+              style={[
+                styles.mobileTopBar,
+                Platform.OS === "web" &&
+                  ({
+                    paddingTop: "calc(11px + env(safe-area-inset-top))",
+                  } as object),
+                { backgroundColor: theme.card, borderColor: theme.border },
+              ]}
+            >
+              <View style={styles.mobileBrandRow}>
+                <Image source={APP_ICON} style={styles.mobileBrandIcon} />
+                <Text style={[styles.mobileBrand, { color: theme.text }]}>
+                  {t.appName}
+                </Text>
+              </View>
+              <View style={styles.mobileTopRight}>
+                <Text style={[styles.mobileMeta, { color: theme.textMuted }]}>
+                  {settings.currency} · {t.dayPrefix} {settings.firstDayOfMonth}
+                </Text>
+                <AppButton
+                  label=""
+                  iconNode={<QuickFxIcon size={16} color={theme.text} />}
+                  variant="outline"
+                  size="sm"
+                  theme={theme}
+                  accessibilityLabel={t.quickFx}
+                  onPress={quickFxVM.open}
+                  style={styles.mobileQuickFxBtn}
                 />
-              </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t.navSearch}
+                  onPress={() =>
+                    handleSelectTab(
+                      tab === "search" ? prevRootTabRef.current : "search",
+                    )
+                  }
+                  style={[
+                    styles.mobileSearchBtn,
+                    {
+                      backgroundColor:
+                        tab === "search" ? theme.actionSoft : theme.surface,
+                    },
+                  ]}
+                >
+                  <Feather
+                    name="search"
+                    size={16}
+                    color={
+                      tab === "search" ? theme.actionInk : theme.textSecondary
+                    }
+                  />
+                </Pressable>
+              </View>
             </View>
-          </View>
+          )}
 
           <SyncStatusBar vm={offlineVM} theme={theme} t={t} />
           {authVM.verificationStatus === "verified" && (
@@ -735,20 +771,34 @@ function AppShell({ authVM }: { authVM: AuthViewModel }) {
             onPress={() => setInvitesSheetOpen(true)}
           />
 
-          <View style={styles.mobileBody}>{activeScreen}</View>
+          <View
+            style={[
+              styles.mobileBody,
+              isMobileSubPage &&
+                Platform.OS === "web" &&
+                ({
+                  paddingTop: "env(safe-area-inset-top)",
+                  paddingBottom: "env(safe-area-inset-bottom)",
+                } as object),
+            ]}
+          >
+            {activeScreen}
+          </View>
 
-          <NavigationShell
-            active={tab}
-            onSelect={handleSelectTab}
-            onQuickAdd={openQuickAdd}
-            isDesktop={false}
-            theme={theme}
-            t={t}
-            userEmail={authVM.user.email}
-            currency={settings.currency}
-            firstDayOfMonth={settings.firstDayOfMonth}
-            onOpenQuickFx={quickFxVM.open}
-          />
+          {!isMobileSubPage && (
+            <NavigationShell
+              active={tab}
+              onSelect={handleSelectTab}
+              onQuickAdd={openQuickAdd}
+              isDesktop={false}
+              theme={theme}
+              t={t}
+              userEmail={authVM.user.email}
+              currency={settings.currency}
+              firstDayOfMonth={settings.firstDayOfMonth}
+              onOpenQuickFx={quickFxVM.open}
+            />
+          )}
         </View>
       )}
 
